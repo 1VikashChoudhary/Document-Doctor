@@ -132,6 +132,12 @@ class SettingsNotifier extends Notifier<AppSettings> {
     SettingsRepository.saveSettings(state);
   }
 
+  Future<void> resetOutputDirectory() async {
+    final defaultDir = await FileService.getDefaultOutputDirectory();
+    state = state.copyWith(defaultOutputDirectory: defaultDir);
+    await SettingsRepository.saveSettings(state);
+  }
+
   void setDefaultQuality(int q) {
     state = state.copyWith(defaultCompressionQuality: q);
     SettingsRepository.saveSettings(state);

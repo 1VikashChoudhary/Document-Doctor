@@ -192,9 +192,9 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     }
 
     final settings = ref.read(settingsProvider);
-    final outDir = settings.defaultOutputDirectory.isNotEmpty
-        ? settings.defaultOutputDirectory
-        : await FileService.getDefaultOutputDirectory();
+    final outDir = await FileService.getEffectiveOutputDirectory(
+      settings.defaultOutputDirectory,
+    );
 
     final baseName = _fileNameController.text.trim().isEmpty
         ? 'Converted_Document'

@@ -64,9 +64,9 @@ class _ImageResizerScreenState extends ConsumerState<ImageResizerScreen> {
     if (_images.isEmpty) return;
 
     final settings = ref.read(settingsProvider);
-    final outDir = settings.defaultOutputDirectory.isNotEmpty
-        ? settings.defaultOutputDirectory
-        : await FileService.getDefaultOutputDirectory();
+    final outDir = await FileService.getEffectiveOutputDirectory(
+      settings.defaultOutputDirectory,
+    );
 
     final targetW = int.tryParse(_widthController.text) ?? 1920;
     final targetH = int.tryParse(_heightController.text) ?? 1080;

@@ -57,9 +57,9 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
     if (_images.isEmpty) return;
 
     final settings = ref.read(settingsProvider);
-    final outDir = settings.defaultOutputDirectory.isNotEmpty
-        ? settings.defaultOutputDirectory
-        : await FileService.getDefaultOutputDirectory();
+    final outDir = await FileService.getEffectiveOutputDirectory(
+      settings.defaultOutputDirectory,
+    );
 
     final config = _config.copyWith(
       customPrefix: _prefixController.text.trim().isEmpty

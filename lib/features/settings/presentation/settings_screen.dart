@@ -127,7 +127,9 @@ class SettingsScreen extends ConsumerWidget {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            settings.defaultOutputDirectory,
+                            settings.defaultOutputDirectory.isNotEmpty
+                                ? settings.defaultOutputDirectory
+                                : 'Resolving default destination folder...',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -135,6 +137,25 @@ class SettingsScreen extends ConsumerWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.restore, size: 18),
+                          tooltip: 'Reset to Default Folder',
+                          onPressed: () async {
+                            await ref
+                                .read(settingsProvider.notifier)
+                                .resetOutputDirectory();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Destination folder reset to system default.',
+                                  ),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          },
                         ),
                         IconButton(
                           icon: const Icon(Icons.edit_outlined, size: 18),

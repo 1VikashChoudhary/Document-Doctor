@@ -156,11 +156,37 @@ class FileService {
     }
   }
 
-  /// Gets the default application output directory (Documents/ImageToPdf or Downloads)
+  /// Gets the default application output directory:
+  /// - Desktop (Windows, macOS, Linux): Downloads/ImageToPdf_Output
+  /// - Mobile (Android): Public Download/ImageToPdf (if writable) or app-specific external storage
+  /// - Fallback: Documents/ImageToPdf_Output or Temporary directory
   static Future<String> getDefaultOutputDirectory() async {
     try {
       Directory? dir;
+
       if (Platform.isAndroid) {
+        // 1. Try public Download folder (/storage/emulated/0/Download/ImageToPdf) first
+        try {
+          const publicDownloadPath = '/storage/emulated/0/Download';
+          final publicDownloadDir = Directory(publicDownloadPath);
+          if (publicDownloadDir.existsSync()) {
+            final targetDir = Directory(p.join(publicDownloadPath, 'ImageToPdf'));
+            if (!targetDir.existsSync()) {
+              targetDir.createSync(recursive: true);
+            }
+            // Probe write permission to ensure Scoped Storage doesn't block it
+            final probe = File(
+              p.join(targetDir.path, '.probe_${DateTime.now().microsecondsSinceEpoch}'),
+            );
+            probe.writeAsStringSync('ok');
+            probe.deleteSync();
+            return targetDir.path;
+          }
+        } catch (_) {
+          // If Scoped Storage restricts direct raw writes to public Downloads, fall back
+        }
+
+        // 2. Fall back to app-specific external files directory (guaranteed safe on all Android versions)
         dir = await getExternalStorageDirectory();
         dir ??= await getApplicationDocumentsDirectory();
       } else if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
@@ -179,6 +205,29 @@ class FileService {
       final temp = await getTemporaryDirectory();
       return temp.path;
     }
+  }
+
+  /// Returns the effective output directory, verifying that the configured path
+  /// exists and is writable. If not configured or not accessible, safely falls back
+  /// to the system default output directory.
+  static Future<String> getEffectiveOutputDirectory([String? configuredDir]) async {
+    if (configuredDir != null && configuredDir.trim().isNotEmpty) {
+      try {
+        final dir = Directory(configuredDir.trim());
+        if (!dir.existsSync()) {
+          dir.createSync(recursive: true);
+        }
+        final probe = File(
+          p.join(dir.path, '.probe_${DateTime.now().microsecondsSinceEpoch}'),
+        );
+        probe.writeAsStringSync('ok');
+        probe.deleteSync();
+        return dir.path;
+      } catch (_) {
+        // Fall back to system default if configured directory is unavailable or read-only
+      }
+    }
+    return await getDefaultOutputDirectory();
   }
 
   /// Gets a clean temporary directory for intermediate isolate computations

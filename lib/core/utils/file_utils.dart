@@ -68,12 +68,21 @@ class FileUtils {
     return matchesA.length.compareTo(matchesB.length);
   }
 
-  /// Ensures unique filename in directory without overwriting existing files
+  /// Ensures unique filename in directory without overwriting existing files,
+  /// and guarantees that the target directory exists on disk.
   static String getSafeUniquePath(
     String directoryPath,
     String baseName,
     String extension,
   ) {
+    if (directoryPath.trim().isNotEmpty) {
+      try {
+        final dir = Directory(directoryPath);
+        if (!dir.existsSync()) {
+          dir.createSync(recursive: true);
+        }
+      } catch (_) {}
+    }
     final ext = extension.startsWith('.') ? extension : '.$extension';
     var candidatePath = p.join(directoryPath, '$baseName$ext');
     var counter = 1;

@@ -469,13 +469,13 @@ class DashboardScreen extends ConsumerWidget {
                             size: 18,
                           ),
                           tooltip: 'Open Output Directory',
-                          onPressed: () => FileService.openDirectory(
-                            FileUtils.getSafeUniquePath(
+                          onPressed: () async {
+                            final outDir =
+                                await FileService.getEffectiveOutputDirectory(
                               settings.defaultOutputDirectory,
-                              '',
-                              '',
-                            ),
-                          ),
+                            );
+                            FileService.openDirectory(outDir);
+                          },
                         ),
                         IconButton(
                           icon: const Icon(Icons.share_outlined, size: 18),
@@ -568,7 +568,7 @@ class DashboardScreen extends ConsumerWidget {
           const Divider(height: 1),
           const SizedBox(height: 12),
           Text(
-            'Default Folder: ${settings.defaultOutputDirectory}',
+            'Default Folder: ${settings.defaultOutputDirectory.isNotEmpty ? settings.defaultOutputDirectory : 'Resolving default location...'}',
             style: TextStyle(
               fontSize: 11.5,
               color: theme.colorScheme.onSurface.withOpacity(0.55),

@@ -71,7 +71,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       return;
     }
 
-    final outDir = ref.read(settingsProvider).defaultOutputDirectory;
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
     final outPath = FileUtils.getSafeUniquePath(
       outDir,
       'Merged_Document',
@@ -99,7 +99,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     final files = await FileService.pickPdfFiles(allowMultiple: false);
     if (!mounted || files.isEmpty) return;
 
-    final outDir = ref.read(settingsProvider).defaultOutputDirectory;
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
 
     setState(() => _isProcessing = true);
     try {
@@ -128,7 +128,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     final files = await FileService.pickPdfFiles(allowMultiple: false);
     if (!mounted || files.isEmpty) return;
 
-    final outDir = ref.read(settingsProvider).defaultOutputDirectory;
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
     final base = FileUtils.getFileNameWithoutExtension(files.first);
     final outPath = FileUtils.getSafeUniquePath(
       outDir,
@@ -200,7 +200,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
 
     if (pageNums.isEmpty) return;
 
-    final outDir = ref.read(settingsProvider).defaultOutputDirectory;
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
     final outPath = FileUtils.getSafeUniquePath(
       outDir,
       'Extracted_Pages',
@@ -274,7 +274,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
 
     if (confirmed != true || !mounted) return;
 
-    final outDir = ref.read(settingsProvider).defaultOutputDirectory;
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
     final outPath = FileUtils.getSafeUniquePath(
       outDir,
       'Rotated_Document',
@@ -345,7 +345,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
 
     if (pagesToRemove.isEmpty) return;
 
-    final outDir = ref.read(settingsProvider).defaultOutputDirectory;
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
     final outPath = FileUtils.getSafeUniquePath(
       outDir,
       'Removed_Pages_Document',
@@ -377,7 +377,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     final files = await FileService.pickPdfFiles(allowMultiple: false);
     if (!mounted || files.isEmpty) return;
 
-    final outDir = ref.read(settingsProvider).defaultOutputDirectory;
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
     final outPath = FileUtils.getSafeUniquePath(
       outDir,
       'Numbered_Document',
@@ -432,7 +432,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
 
     if (confirmed != true || textCtrl.text.trim().isEmpty || !mounted) return;
 
-    final outDir = ref.read(settingsProvider).defaultOutputDirectory;
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
     final outPath = FileUtils.getSafeUniquePath(
       outDir,
       'Watermarked_Document',
@@ -491,7 +491,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
 
     if (confirmed != true || pwdCtrl.text.isEmpty || !mounted) return;
 
-    final outDir = ref.read(settingsProvider).defaultOutputDirectory;
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
     final outPath = FileUtils.getSafeUniquePath(
       outDir,
       'Protected_Document',
@@ -548,7 +548,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
 
     if (confirmed != true || pwdCtrl.text.isEmpty || !mounted) return;
 
-    final outDir = ref.read(settingsProvider).defaultOutputDirectory;
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
     final outPath = FileUtils.getSafeUniquePath(
       outDir,
       'Unlocked_Document',
