@@ -39,6 +39,33 @@ class FileUtils {
     return ext == 'pdf';
   }
 
+  /// Natural human/alphanumeric comparison (e.g. 1.jpg, 2.jpg ... 10.jpg, 11.jpg)
+  static int naturalCompare(String a, String b) {
+    final regex = RegExp(r'(\d+|\D+)');
+    final matchesA = regex.allMatches(a).map((m) => m.group(0)!).toList();
+    final matchesB = regex.allMatches(b).map((m) => m.group(0)!).toList();
+
+    final minLength = matchesA.length < matchesB.length ? matchesA.length : matchesB.length;
+
+    for (int i = 0; i < minLength; i++) {
+      final tokenA = matchesA[i];
+      final tokenB = matchesB[i];
+
+      final numA = BigInt.tryParse(tokenA);
+      final numB = BigInt.tryParse(tokenB);
+
+      if (numA != null && numB != null) {
+        final comp = numA.compareTo(numB);
+        if (comp != 0) return comp;
+      } else {
+        final comp = tokenA.toLowerCase().compareTo(tokenB.toLowerCase());
+        if (comp != 0) return comp;
+      }
+    }
+
+    return matchesA.length.compareTo(matchesB.length);
+  }
+
   /// Ensures unique filename in directory without overwriting existing files
   static String getSafeUniquePath(String directoryPath, String baseName, String extension) {
     final ext = extension.startsWith('.') ? extension : '.$extension';

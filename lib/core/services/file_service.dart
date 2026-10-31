@@ -23,7 +23,9 @@ class FileService {
       return [];
     }
 
-    return files.map((f) => f.path).whereType<String>().where((path) => File(path).existsSync()).toList();
+    final paths = files.map((f) => f.path).whereType<String>().where((path) => File(path).existsSync()).toList();
+    paths.sort((a, b) => FileUtils.naturalCompare(p.basename(a), p.basename(b)));
+    return paths;
   }
 
   /// Picks a single image file
@@ -74,7 +76,7 @@ class FileService {
       }
     }
 
-    imagePaths.sort((a, b) => p.basename(a).compareTo(p.basename(b)));
+    imagePaths.sort((a, b) => FileUtils.naturalCompare(p.basename(a), p.basename(b)));
     return imagePaths;
   }
 
@@ -104,7 +106,9 @@ class FileService {
       return [];
     }
 
-    return files.map((f) => f.path).whereType<String>().where((path) => File(path).existsSync()).toList();
+    final paths = files.map((f) => f.path).whereType<String>().where((path) => File(path).existsSync()).toList();
+    paths.sort((a, b) => FileUtils.naturalCompare(p.basename(a), p.basename(b)));
+    return paths;
   }
 
   /// Prompts user to pick an output directory

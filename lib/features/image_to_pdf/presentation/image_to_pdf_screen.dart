@@ -58,7 +58,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
   Future<void> _importFiles(List<String> paths) async {
     setState(() => _isLoadingImages = true);
 
-    for (final path in paths) {
+    final sortedPaths = List<String>.from(paths)
+      ..sort((a, b) => FileUtils.naturalCompare(FileUtils.getFileName(a), FileUtils.getFileName(b)));
+
+    for (final path in sortedPaths) {
       if (FileUtils.isImageFile(path)) {
         final imgFile = await ImageUtils.inspectAndLoadImage(path);
         setState(() {
@@ -75,6 +78,43 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
       final cur = _images[index];
       final newAngle = (cur.rotationDegrees + delta) % 360;
       _images[index] = cur.copyWith(rotationDegrees: newAngle);
+    });
+  }
+
+  void _sortImages(String sortType) {
+    setState(() {
+      switch (sortType) {
+        case 'name_asc':
+          _images.sort((a, b) => FileUtils.naturalCompare(a.name, b.name));
+          break;
+        case 'name_desc':
+          _images.sort((a, b) => FileUtils.naturalCompare(b.name, a.name));
+          break;
+        case 'size_desc':
+          _images.sort((a, b) => b.sizeBytes.compareTo(a.sizeBytes));
+          break;
+        case 'size_asc':
+          _images.sort((a, b) => a.sizeBytes.compareTo(b.sizeBytes));
+          break;
+        case 'date_desc':
+          _images.sort((a, b) {
+            final fA = File(a.path);
+            final fB = File(b.path);
+            final dA = fA.existsSync() ? fA.lastModifiedSync() : DateTime.fromMillisecondsSinceEpoch(0);
+            final dB = fB.existsSync() ? fB.lastModifiedSync() : DateTime.fromMillisecondsSinceEpoch(0);
+            return dB.compareTo(dA);
+          });
+          break;
+        case 'date_asc':
+          _images.sort((a, b) {
+            final fA = File(a.path);
+            final fB = File(b.path);
+            final dA = fA.existsSync() ? fA.lastModifiedSync() : DateTime.fromMillisecondsSinceEpoch(0);
+            final dB = fB.existsSync() ? fB.lastModifiedSync() : DateTime.fromMillisecondsSinceEpoch(0);
+            return dA.compareTo(dB);
+          });
+          break;
+      }
     });
   }
 
@@ -420,9 +460,108 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Page Order (Drag to Reorder)',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          children: [
+                            const Text(
+                              'Page Order (Drag to Reorder)',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                            ),
+                            PopupMenuButton<String>(
+                              tooltip: 'Auto Arrange / Sort Pages',
+                              onSelected: _sortImages,
+                              itemBuilder: (ctx) => [
+                                const PopupMenuItem(
+                                  value: 'name_asc',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.sort_by_alpha, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('Sort by Name (1-9, A-Z)'),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'name_desc',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.sort_by_alpha, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('Sort by Name (9-1, Z-A)'),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuDivider(),
+                                const PopupMenuItem(
+                                  value: 'date_asc',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.calendar_today_outlined, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('Sort by Date (Oldest First)'),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'date_desc',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.calendar_month, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('Sort by Date (Newest First)'),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuDivider(),
+                                const PopupMenuItem(
+                                  value: 'size_asc',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.arrow_upward, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('Sort by File Size (Smallest)'),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'size_desc',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.arrow_downward, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('Sort by File Size (Largest)'),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryBlue.withOpacity(0.08),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: AppColors.primaryBlue.withOpacity(0.3)),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.sort, size: 16, color: AppColors.primaryBlue),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      'Auto Arrange',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primaryBlue,
+                                      ),
+                                    ),
+                                    SizedBox(width: 4),
+                                    Icon(Icons.arrow_drop_down, size: 16, color: AppColors.primaryBlue),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         Text(
                           'Rotate or inspect pages individually',
