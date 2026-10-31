@@ -1,0 +1,95 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/constants/app_constants.dart';
+import 'core/theme/app_theme.dart';
+import 'features/common/widgets/app_scaffold.dart';
+import 'features/dashboard/presentation/dashboard_screen.dart';
+import 'features/history/presentation/history_screen.dart';
+import 'features/image_compressor/presentation/image_compressor_screen.dart';
+import 'features/image_converter/presentation/image_converter_screen.dart';
+import 'features/image_resizer/presentation/image_resizer_screen.dart';
+import 'features/image_to_pdf/presentation/image_to_pdf_screen.dart';
+import 'features/pdf_tools/presentation/pdf_tools_screen.dart';
+import 'features/settings/data/settings_controller.dart';
+import 'features/settings/presentation/settings_screen.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(
+    const ProviderScope(
+      child: ImageToPdfApp(),
+    ),
+  );
+}
+
+class ImageToPdfApp extends ConsumerWidget {
+  const ImageToPdfApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider);
+
+    return MaterialApp(
+      title: AppConstants.appName,
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: settings.themeMode,
+      home: const MainNavigationHost(),
+    );
+  }
+}
+
+class MainNavigationHost extends StatefulWidget {
+  const MainNavigationHost({super.key});
+
+  @override
+  State<MainNavigationHost> createState() => _MainNavigationHostState();
+}
+
+class _MainNavigationHostState extends State<MainNavigationHost> {
+  int _selectedIndex = 0;
+  List<String>? _queuedImportFiles;
+
+  void _navigateToTab(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
+  void _handleQuickImport(List<String> paths) {
+    setState(() {
+      _queuedImportFiles = paths;
+      _selectedIndex = 1; // Jump to Image to PDF
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final children = [
+      DashboardScreen(
+        onNavigate: _navigateToTab,
+        onQuickImport: _handleQuickImport,
+      ),
+      ImageToPdfScreen(
+        initialFiles: _queuedImportFiles,
+      ),
+      const ImageConverterScreen(),
+      const ImageResizerScreen(),
+      const ImageCompressorScreen(),
+      const PdfToolsScreen(),
+      const HistoryScreen(),
+      const SettingsScreen(),
+    ];
+
+    return AppScaffold(
+      selectedIndex: _selectedIndex,
+      onDestinationSelected: (idx) {
+        setState(() {
+          _selectedIndex = idx;
+        });
+      },
+      children: children,
+    );
+  }
+}

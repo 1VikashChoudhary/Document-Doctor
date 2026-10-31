@@ -1,0 +1,859 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:printing/printing.dart';
+import '../../../core/models/app_image_file.dart';
+import '../../../core/services/file_service.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/file_utils.dart';
+import '../../../core/utils/image_utils.dart';
+import '../../common/widgets/app_card.dart';
+import '../../common/widgets/drop_target_zone.dart';
+import '../../common/widgets/image_preview_dialog.dart';
+import '../../common/widgets/metric_badge.dart';
+import '../../history/data/history_repository.dart';
+import '../../history/domain/models/history_entry.dart';
+import '../../settings/data/settings_controller.dart';
+import '../domain/models/pdf_creation_config.dart';
+import '../domain/models/pdf_optimization_result.dart';
+import '../domain/services/pdf_creation_service.dart';
+
+class ImageToPdfScreen extends ConsumerStatefulWidget {
+  final List<String>? initialFiles;
+
+  const ImageToPdfScreen({
+    super.key,
+    this.initialFiles,
+  });
+
+  @override
+  ConsumerState<ImageToPdfScreen> createState() => _ImageToPdfScreenState();
+}
+
+class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
+  final List<AppImageFile> _images = [];
+  bool _isLoadingImages = false;
+  bool _isConverting = false;
+
+  PdfCreationConfig _config = const PdfCreationConfig();
+  final TextEditingController _fileNameController = TextEditingController(text: 'My_Document');
+  final TextEditingController _targetSizeController = TextEditingController(text: '5');
+  String _targetUnit = 'MB';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialFiles != null && widget.initialFiles!.isNotEmpty) {
+      _importFiles(widget.initialFiles!);
+    }
+  }
+
+  @override
+  void dispose() {
+    _fileNameController.dispose();
+    _targetSizeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _importFiles(List<String> paths) async {
+    setState(() => _isLoadingImages = true);
+
+    for (final path in paths) {
+      if (FileUtils.isImageFile(path)) {
+        final imgFile = await ImageUtils.inspectAndLoadImage(path);
+        setState(() {
+          _images.add(imgFile);
+        });
+      }
+    }
+
+    setState(() => _isLoadingImages = false);
+  }
+
+  void _rotateImage(int index, int delta) {
+    setState(() {
+      final cur = _images[index];
+      final newAngle = (cur.rotationDegrees + delta) % 360;
+      _images[index] = cur.copyWith(rotationDegrees: newAngle);
+    });
+  }
+
+  void _removeImage(int index) {
+    setState(() {
+      _images.removeAt(index);
+    });
+  }
+
+  void _clearAll() {
+    setState(() {
+      _images.clear();
+    });
+  }
+
+  int _calculateTargetSizeKb() {
+    final val = double.tryParse(_targetSizeController.text) ?? 5.0;
+    if (_targetUnit == 'MB') {
+      return (val * 1024).round();
+    }
+    return val.round().clamp(50, 1000000);
+  }
+
+  Future<void> _startConversion() async {
+    if (_images.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please add at least one image.')),
+      );
+      return;
+    }
+
+    final settings = ref.read(settingsProvider);
+    final outDir = settings.defaultOutputDirectory.isNotEmpty
+        ? settings.defaultOutputDirectory
+        : await FileService.getDefaultOutputDirectory();
+
+    final baseName = _fileNameController.text.trim().isEmpty
+        ? 'Converted_Document'
+        : _fileNameController.text.trim();
+    final outPath = FileUtils.getSafeUniquePath(outDir, baseName, 'pdf');
+
+    final effectiveConfig = _config.copyWith(
+      outputFileName: baseName,
+      targetSizeKb: _calculateTargetSizeKb(),
+    );
+
+    setState(() => _isConverting = true);
+
+    try {
+      final result = await PdfCreationService.createPdf(
+        images: _images,
+        config: effectiveConfig,
+        outputPath: outPath,
+      );
+
+      setState(() => _isConverting = false);
+
+      // Record to History
+      await ref.read(historyListProvider.notifier).addEntry(
+            HistoryEntry(
+              id: DateTime.now().millisecondsSinceEpoch.toString(),
+              operationType: effectiveConfig.compressionMode == PdfCompressionMode.targetSize
+                  ? 'Target Size PDF'
+                  : 'Image to PDF',
+              inputFiles: _images.map((e) => e.path).toList(),
+              outputFile: outPath,
+              inputTotalBytes: result.originalSizeBytes,
+              outputBytes: result.finalSizeBytes,
+              timestamp: DateTime.now(),
+              duration: result.duration,
+              isSuccess: result.isSuccess,
+              notes: result.message,
+            ),
+          );
+
+      if (mounted) {
+        _showResultDialog(result);
+      }
+    } catch (e) {
+      setState(() => _isConverting = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error generating PDF: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  void _showResultDialog(PdfOptimizationResult result) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              Icon(
+                result.targetAchieved ? Icons.check_circle : Icons.warning_amber_rounded,
+                color: result.targetAchieved ? AppColors.successGreen : AppColors.warningOrange,
+                size: 28,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                result.targetAchieved ? 'Conversion Complete' : 'Optimized with Limitations',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  result.message,
+                  style: const TextStyle(fontSize: 13.5),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withOpacity(0.4),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    children: [
+                      _buildMetricRow('Original Total Size:', FileUtils.formatBytes(result.originalSizeBytes)),
+                      const SizedBox(height: 6),
+                      if (result.targetSizeBytes != null) ...[
+                        _buildMetricRow('Target PDF Limit:', FileUtils.formatBytes(result.targetSizeBytes!)),
+                        const SizedBox(height: 6),
+                      ],
+                      _buildMetricRow(
+                        'Final Output Size:',
+                        FileUtils.formatBytes(result.finalSizeBytes),
+                        isHighlight: true,
+                      ),
+                      const SizedBox(height: 6),
+                      _buildMetricRow('Size Reduction:', '${result.reductionPercentage.toStringAsFixed(1)}%'),
+                      const SizedBox(height: 6),
+                      _buildMetricRow('Quality Profile Used:', result.qualityLevelUsed),
+                      const SizedBox(height: 6),
+                      _buildMetricRow('Processing Duration:', '${result.duration.inMilliseconds} ms'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => FileService.shareFile(result.outputPath),
+              icon: const Icon(Icons.share, size: 16),
+              label: const Text('Share'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                FileService.openFile(result.outputPath);
+              },
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('Open PDF'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildMetricRow(String label, String value, {bool isHighlight = false}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 13, color: Colors.grey)),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: isHighlight ? FontWeight.bold : FontWeight.w600,
+            color: isHighlight ? AppColors.primaryBlue : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showLivePreview() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          height: MediaQuery.of(context).size.height * 0.9,
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Live PDF Preview',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: PdfPreview(
+                  build: (format) => PdfCreationService.generatePreviewBytes(
+                    images: _images,
+                    config: _config,
+                  ),
+                  allowPrinting: true,
+                  allowSharing: true,
+                  canChangePageFormat: false,
+                  canChangeOrientation: false,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final size = MediaQuery.of(context).size;
+    final isDesktop = size.width >= 950;
+
+    final totalBytes = _images.fold<int>(0, (sum, f) => sum + f.sizeBytes);
+
+    return Scaffold(
+      body: Row(
+        children: [
+          // Left: Image Workspace & Grid
+          Expanded(
+            flex: 3,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Header & Action Bar
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Image to PDF Converter',
+                              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Selected ${_images.length} images (${FileUtils.formatBytes(totalBytes)})',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: theme.colorScheme.onSurface.withOpacity(0.6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          if (_images.isNotEmpty) ...[
+                            OutlinedButton.icon(
+                              onPressed: _showLivePreview,
+                              icon: const Icon(Icons.preview_outlined, size: 16),
+                              label: const Text('Live Preview'),
+                            ),
+                            TextButton.icon(
+                              onPressed: _clearAll,
+                              style: TextButton.styleFrom(foregroundColor: Colors.red),
+                              icon: const Icon(Icons.clear_all, size: 16),
+                              label: const Text('Clear All'),
+                            ),
+                          ],
+                          ElevatedButton.icon(
+                            onPressed: () async {
+                              final picked = await FileService.pickImages();
+                              if (picked.isNotEmpty) {
+                                _importFiles(picked);
+                              }
+                            },
+                            icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                            label: const Text('Add Images'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Drag & Drop Area
+                  DropTargetZone(
+                    isCompact: _images.isNotEmpty,
+                    title: _images.isEmpty ? 'Drag & Drop Images to Start' : 'Drop More Images Here',
+                    onFilesDropped: _importFiles,
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  if (_isLoadingImages)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+
+                  // Image Grid / List
+                  if (_images.isNotEmpty) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Page Order (Drag to Reorder)',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          'Rotate or inspect pages individually',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurface.withOpacity(0.55),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    ReorderableListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _images.length,
+                      onReorder: (oldIndex, newIndex) {
+                        setState(() {
+                          if (oldIndex < newIndex) newIndex -= 1;
+                          final item = _images.removeAt(oldIndex);
+                          _images.insert(newIndex, item);
+                        });
+                      },
+                      itemBuilder: (context, index) {
+                        final img = _images[index];
+                        return AppCard(
+                          key: ValueKey(img.id),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          child: Row(
+                            children: [
+                              // Reorder handle
+                              const Icon(Icons.drag_indicator, color: Colors.grey, size: 20),
+                              const SizedBox(width: 8),
+
+                              // Page Number Badge
+                              Container(
+                                width: 28,
+                                height: 28,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryBlue.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '${index + 1}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primaryBlue,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+
+                              // Thumbnail
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: Container(
+                                  width: 52,
+                                  height: 52,
+                                  color: Colors.black12,
+                                  child: RotatedBox(
+                                    quarterTurns: (img.rotationDegrees ~/ 90) % 4,
+                                    child: img.thumbnailBytes != null
+                                        ? Image.memory(img.thumbnailBytes!, fit: BoxFit.cover)
+                                        : Image.file(File(img.path), fit: BoxFit.cover),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+
+                              // File Info
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      img.name,
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        MetricBadge(label: img.format.toUpperCase()),
+                                        const SizedBox(width: 6),
+                                        MetricBadge(label: FileUtils.formatBytes(img.sizeBytes)),
+                                        if (img.width > 0 && img.height > 0) ...[
+                                          const SizedBox(width: 6),
+                                          MetricBadge(label: '${img.width}×${img.height}'),
+                                        ],
+                                        if (img.rotationDegrees != 0) ...[
+                                          const SizedBox(width: 6),
+                                          MetricBadge(label: '${img.rotationDegrees}°'),
+                                        ],
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              // Action Buttons
+                              IconButton(
+                                icon: const Icon(Icons.rotate_left, size: 18),
+                                tooltip: 'Rotate Left',
+                                onPressed: () => _rotateImage(index, 270),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.rotate_right, size: 18),
+                                tooltip: 'Rotate Right',
+                                onPressed: () => _rotateImage(index, 90),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.visibility_outlined, size: 18),
+                                tooltip: 'Inspect Preview',
+                                onPressed: () {
+                                  ImagePreviewDialog.show(
+                                    context,
+                                    imageFile: img,
+                                    onRotateLeft: () => _rotateImage(index, 270),
+                                    onRotateRight: () => _rotateImage(index, 90),
+                                    onDelete: () => _removeImage(index),
+                                  );
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                                tooltip: 'Remove Page',
+                                onPressed: () => _removeImage(index),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+
+          // Right: PDF Settings & Advanced Optimizer Sidebar
+          Container(
+            width: isDesktop ? 360 : 300,
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardTheme.color,
+              border: Border(
+                left: BorderSide(
+                  color: Theme.of(context).dividerColor,
+                  width: 1,
+                ),
+              ),
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'PDF Configuration',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Document Name
+                  TextField(
+                    controller: _fileNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Output Filename',
+                      suffixText: '.pdf',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Page Size
+                  DropdownButtonFormField<AppPdfPageSize>(
+                    isExpanded: true,
+                    value: _config.pageSize,
+                    decoration: const InputDecoration(labelText: 'Page Size'),
+                    items: AppPdfPageSize.values.map((s) {
+                      return DropdownMenuItem(value: s, child: Text(s.label, overflow: TextOverflow.ellipsis));
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _config = _config.copyWith(pageSize: val));
+                    },
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Orientation
+                  DropdownButtonFormField<AppPdfOrientation>(
+                    isExpanded: true,
+                    value: _config.orientation,
+                    decoration: const InputDecoration(labelText: 'Orientation'),
+                    items: AppPdfOrientation.values.map((o) {
+                      return DropdownMenuItem(value: o, child: Text(o.label, overflow: TextOverflow.ellipsis));
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _config = _config.copyWith(orientation: val));
+                    },
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Margins
+                  DropdownButtonFormField<AppPdfMargins>(
+                    isExpanded: true,
+                    value: _config.margins,
+                    decoration: const InputDecoration(labelText: 'Margins'),
+                    items: AppPdfMargins.values.map((m) {
+                      return DropdownMenuItem(value: m, child: Text(m.label, overflow: TextOverflow.ellipsis));
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _config = _config.copyWith(margins: val));
+                    },
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Image Fit
+                  DropdownButtonFormField<AppPdfImageFit>(
+                    isExpanded: true,
+                    value: _config.imageFit,
+                    decoration: const InputDecoration(labelText: 'Image Fit Mode'),
+                    items: AppPdfImageFit.values.map((f) {
+                      return DropdownMenuItem(value: f, child: Text(f.label, overflow: TextOverflow.ellipsis));
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _config = _config.copyWith(imageFit: val));
+                    },
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Images per page
+                  DropdownButtonFormField<AppPdfImagesPerPage>(
+                    isExpanded: true,
+                    value: _config.imagesPerPage,
+                    decoration: const InputDecoration(labelText: 'Images per Page'),
+                    items: AppPdfImagesPerPage.values.map((p) {
+                      return DropdownMenuItem(value: p, child: Text(p.label, overflow: TextOverflow.ellipsis));
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _config = _config.copyWith(imagesPerPage: val));
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Options Switches
+                  Material(
+                    color: Colors.transparent,
+                    child: SwitchListTile(
+                      title: const Text('Add Page Numbers', style: TextStyle(fontSize: 13.5)),
+                      value: _config.showPageNumbers,
+                      onChanged: (v) => setState(() => _config = _config.copyWith(showPageNumbers: v)),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  Material(
+                    color: Colors.transparent,
+                    child: SwitchListTile(
+                      title: const Text('Convert to Grayscale', style: TextStyle(fontSize: 13.5)),
+                      value: _config.grayscale,
+                      onChanged: (v) => setState(() => _config = _config.copyWith(grayscale: v)),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+
+                  const Divider(height: 28),
+
+                  // ==========================================
+                  // SECTION 4: ADVANCED TARGET SIZE OPTIMIZER
+                  // ==========================================
+                  Row(
+                    children: [
+                      const Icon(Icons.speed_outlined, color: AppColors.primaryBlue, size: 20),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'File Size Optimizer',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  DropdownButtonFormField<PdfCompressionMode>(
+                    isExpanded: true,
+                    value: _config.compressionMode,
+                    decoration: const InputDecoration(labelText: 'Compression Strategy'),
+                    items: PdfCompressionMode.values.map((m) {
+                      return DropdownMenuItem(value: m, child: Text(m.label, overflow: TextOverflow.ellipsis));
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _config = _config.copyWith(compressionMode: val));
+                    },
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (_config.compressionMode == PdfCompressionMode.targetSize) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryBlue.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.primaryBlue.withOpacity(0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.auto_awesome, size: 16, color: AppColors.primaryBlue),
+                              SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Iterative Target Compression',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12.5,
+                                    color: AppColors.primaryBlue,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Iteratively adjusts resolution & quality until the output PDF strictly meets your maximum target.',
+                            style: TextStyle(fontSize: 11.5),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Target size input & unit toggle
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: TextField(
+                                  controller: _targetSizeController,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Target Limit',
+                                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: DropdownButtonFormField<String>(
+                                  isExpanded: true,
+                                  value: _targetUnit,
+                                  decoration: const InputDecoration(
+                                    contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem(value: 'MB', child: Text('MB')),
+                                    DropdownMenuItem(value: 'KB', child: Text('KB')),
+                                  ],
+                                  onChanged: (val) {
+                                    if (val != null) setState(() => _targetUnit = val);
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Presets
+                          const Text('Quick Presets:', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              _presetChip('500 KB', 500, 'KB'),
+                              _presetChip('1 MB', 1, 'MB'),
+                              _presetChip('2 MB', 2, 'MB'),
+                              _presetChip('5 MB', 5, 'MB'),
+                              _presetChip('10 MB', 10, 'MB'),
+                              _presetChip('20 MB', 20, 'MB'),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 28),
+
+                  // Conversion Execution Button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton.icon(
+                      onPressed: _isConverting ? null : _startConversion,
+                      icon: _isConverting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.picture_as_pdf, size: 20),
+                      label: Text(
+                        _isConverting
+                            ? 'Processing & Verifying Size...'
+                            : 'Generate PDF (${_images.length} pages)',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _presetChip(String label, int val, String unit) {
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _targetSizeController.text = val.toString();
+          _targetUnit = unit;
+        });
+      },
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.grey.withOpacity(0.3)),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
