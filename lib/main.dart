@@ -13,11 +13,16 @@ import 'features/pdf_tools/presentation/pdf_tools_screen.dart';
 import 'features/settings/data/settings_controller.dart';
 import 'features/settings/presentation/settings_screen.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final initialSettings = await SettingsRepository.loadSettings();
+
   runApp(
-    const ProviderScope(
-      child: ImageToPdfApp(),
+    ProviderScope(
+      overrides: [
+        settingsProvider.overrideWith(() => SettingsNotifier(initialSettings)),
+      ],
+      child: const ImageToPdfApp(),
     ),
   );
 }

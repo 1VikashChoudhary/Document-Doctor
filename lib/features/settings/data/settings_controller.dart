@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import '../../../core/services/file_service.dart';
 
 class AppSettings {
@@ -28,35 +32,99 @@ class AppSettings {
       autoOpenAfterProcessing: autoOpenAfterProcessing ?? this.autoOpenAfterProcessing,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'themeMode': themeMode.name,
+        'defaultOutputDirectory': defaultOutputDirectory,
+        'defaultCompressionQuality': defaultCompressionQuality,
+        'autoOpenAfterProcessing': autoOpenAfterProcessing,
+      };
+
+  factory AppSettings.fromJson(Map<String, dynamic> json) {
+    final themeStr = json['themeMode'] as String?;
+    final theme = ThemeMode.values.firstWhere(
+      (e) => e.name == themeStr,
+      orElse: () => ThemeMode.system,
+    );
+
+    return AppSettings(
+      themeMode: theme,
+      defaultOutputDirectory: json['defaultOutputDirectory'] as String? ?? '',
+      defaultCompressionQuality: json['defaultCompressionQuality'] as int? ?? 80,
+      autoOpenAfterProcessing: json['autoOpenAfterProcessing'] as bool? ?? true,
+    );
+  }
+}
+
+class SettingsRepository {
+  static Future<File> _getSettingsFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File(p.join(dir.path, 'imagetopdf_settings.json'));
+  }
+
+  static Future<AppSettings> loadSettings() async {
+    try {
+      final file = await _getSettingsFile();
+      if (file.existsSync()) {
+        final content = await file.readAsString();
+        final Map<String, dynamic> data = jsonDecode(content);
+        return AppSettings.fromJson(data);
+      }
+    } catch (_) {}
+    return const AppSettings();
+  }
+
+  static Future<void> saveSettings(AppSettings settings) async {
+    try {
+      final file = await _getSettingsFile();
+      final content = jsonEncode(settings.toJson());
+      await file.writeAsString(content, flush: true);
+    } catch (_) {}
+  }
 }
 
 final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(SettingsNotifier.new);
 
 class SettingsNotifier extends Notifier<AppSettings> {
+  final AppSettings? _initialSettings;
+
+  SettingsNotifier([this._initialSettings]);
+
   @override
   AppSettings build() {
-    _initDefaults();
+    if (_initialSettings != null) {
+      return _initialSettings!;
+    }
+    _loadFromDisk();
     return const AppSettings();
   }
 
-  Future<void> _initDefaults() async {
-    final dir = await FileService.getDefaultOutputDirectory();
-    state = state.copyWith(defaultOutputDirectory: dir);
+  Future<void> _loadFromDisk() async {
+    final loaded = await SettingsRepository.loadSettings();
+    String dir = loaded.defaultOutputDirectory;
+    if (dir.isEmpty) {
+      dir = await FileService.getDefaultOutputDirectory();
+    }
+    state = loaded.copyWith(defaultOutputDirectory: dir);
   }
 
   void setThemeMode(ThemeMode mode) {
     state = state.copyWith(themeMode: mode);
+    SettingsRepository.saveSettings(state);
   }
 
   void setOutputDirectory(String dir) {
     state = state.copyWith(defaultOutputDirectory: dir);
+    SettingsRepository.saveSettings(state);
   }
 
   void setDefaultQuality(int q) {
     state = state.copyWith(defaultCompressionQuality: q);
+    SettingsRepository.saveSettings(state);
   }
 
   void setAutoOpen(bool val) {
     state = state.copyWith(autoOpenAfterProcessing: val);
+    SettingsRepository.saveSettings(state);
   }
 }
