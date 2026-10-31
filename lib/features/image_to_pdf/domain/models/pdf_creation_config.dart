@@ -80,7 +80,8 @@ class PdfCreationConfig {
   final String subject;
   final String keywords;
   final PdfCompressionMode compressionMode;
-  final int targetSizeKb; // Target file size in KB if compressionMode == targetSize
+  final int
+  targetSizeKb; // Target file size in KB if compressionMode == targetSize
 
   const PdfCreationConfig({
     this.outputFileName = 'Converted_Document',

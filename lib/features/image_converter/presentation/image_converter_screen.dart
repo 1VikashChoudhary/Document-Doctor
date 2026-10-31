@@ -21,7 +21,8 @@ class ImageConverterScreen extends ConsumerStatefulWidget {
   const ImageConverterScreen({super.key});
 
   @override
-  ConsumerState<ImageConverterScreen> createState() => _ImageConverterScreenState();
+  ConsumerState<ImageConverterScreen> createState() =>
+      _ImageConverterScreenState();
 }
 
 class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
@@ -61,8 +62,12 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
         : await FileService.getDefaultOutputDirectory();
 
     final config = _config.copyWith(
-      customPrefix: _prefixController.text.trim().isEmpty ? null : _prefixController.text.trim(),
-      customSuffix: _suffixController.text.trim().isEmpty ? null : _suffixController.text.trim(),
+      customPrefix: _prefixController.text.trim().isEmpty
+          ? null
+          : _prefixController.text.trim(),
+      customSuffix: _suffixController.text.trim().isEmpty
+          ? null
+          : _suffixController.text.trim(),
       outputDirectory: outDir,
     );
 
@@ -78,7 +83,9 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
       final img = _images[i];
       final taskId = 'conv_${DateTime.now().millisecondsSinceEpoch}_$i';
 
-      ref.read(batchEngineProvider.notifier).addTask(
+      ref
+          .read(batchEngineProvider.notifier)
+          .addTask(
             BatchTask(
               id: taskId,
               title: img.name,
@@ -97,16 +104,21 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
 
       if (result.isSuccess) {
         successCount++;
-        ref.read(batchEngineProvider.notifier).completeTask(
+        ref
+            .read(batchEngineProvider.notifier)
+            .completeTask(
               taskId: taskId,
               outputFilePath: result.outputPath,
               outputSizeBytes: result.convertedBytes,
             );
 
-        await ref.read(historyListProvider.notifier).addEntry(
+        await ref
+            .read(historyListProvider.notifier)
+            .addEntry(
               HistoryEntry(
                 id: taskId,
-                operationType: 'Format Convert (${config.targetFormat.extension.toUpperCase()})',
+                operationType:
+                    'Format Convert (${config.targetFormat.extension.toUpperCase()})',
                 inputFiles: [img.path],
                 outputFile: result.outputPath,
                 inputTotalBytes: result.originalBytes,
@@ -117,7 +129,9 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
               ),
             );
       } else {
-        ref.read(batchEngineProvider.notifier).failTask(
+        ref
+            .read(batchEngineProvider.notifier)
+            .failTask(
               taskId: taskId,
               errorMessage: result.errorMessage ?? 'Conversion failed',
             );
@@ -133,7 +147,9 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Successfully converted $successCount of $total images to ${config.targetFormat.extension.toUpperCase()}.'),
+          content: Text(
+            'Successfully converted $successCount of $total images to ${config.targetFormat.extension.toUpperCase()}.',
+          ),
           backgroundColor: AppColors.successGreen,
           action: SnackBarAction(
             label: 'Open Folder',
@@ -171,14 +187,19 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                           children: [
                             const Text(
                               'Image Format Converter',
-                              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Batch convert between JPG, PNG, WEBP, BMP, TIFF, GIF without quality loss',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                color: theme.colorScheme.onSurface.withOpacity(
+                                  0.6,
+                                ),
                               ),
                             ),
                           ],
@@ -191,7 +212,9 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                           if (_images.isNotEmpty)
                             TextButton.icon(
                               onPressed: () => setState(() => _images.clear()),
-                              style: TextButton.styleFrom(foregroundColor: Colors.red),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.red,
+                              ),
                               icon: const Icon(Icons.clear_all, size: 16),
                               label: const Text('Clear All'),
                             ),
@@ -200,7 +223,10 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                               final picked = await FileService.pickImages();
                               if (picked.isNotEmpty) _importFiles(picked);
                             },
-                            icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                            icon: const Icon(
+                              Icons.add_photo_alternate_outlined,
+                              size: 18,
+                            ),
                             label: const Text('Add Images'),
                           ),
                         ],
@@ -225,7 +251,10 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Converting images...', style: TextStyle(fontWeight: FontWeight.bold)),
+                              const Text(
+                                'Converting images...',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
                               Text('${(_conversionProgress * 100).round()}%'),
                             ],
                           ),
@@ -244,7 +273,10 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                   if (_images.isNotEmpty) ...[
                     Text(
                       'Selected Images (${_images.length})',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 12),
 
@@ -256,7 +288,10 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                       itemBuilder: (context, index) {
                         final img = _images[index];
                         return AppCard(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           child: Row(
                             children: [
                               ClipRRect(
@@ -266,8 +301,14 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                                   height: 48,
                                   color: Colors.black12,
                                   child: img.thumbnailBytes != null
-                                      ? Image.memory(img.thumbnailBytes!, fit: BoxFit.cover)
-                                      : Image.file(File(img.path), fit: BoxFit.cover),
+                                      ? Image.memory(
+                                          img.thumbnailBytes!,
+                                          fit: BoxFit.cover,
+                                        )
+                                      : Image.file(
+                                          File(img.path),
+                                          fit: BoxFit.cover,
+                                        ),
                                 ),
                               ),
                               const SizedBox(width: 14),
@@ -277,22 +318,37 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                                   children: [
                                     Text(
                                       img.name,
-                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13.5,
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 4),
                                     Row(
                                       children: [
-                                        MetricBadge(label: img.format.toUpperCase()),
-                                        const SizedBox(width: 6),
-                                        MetricBadge(label: FileUtils.formatBytes(img.sizeBytes)),
-                                        const SizedBox(width: 6),
-                                        const Icon(Icons.arrow_forward, size: 12, color: Colors.grey),
+                                        MetricBadge(
+                                          label: img.format.toUpperCase(),
+                                        ),
                                         const SizedBox(width: 6),
                                         MetricBadge(
-                                          label: _config.targetFormat.extension.toUpperCase(),
-                                          color: AppColors.primaryBlue.withOpacity(0.12),
+                                          label: FileUtils.formatBytes(
+                                            img.sizeBytes,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        const Icon(
+                                          Icons.arrow_forward,
+                                          size: 12,
+                                          color: Colors.grey,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        MetricBadge(
+                                          label: _config.targetFormat.extension
+                                              .toUpperCase(),
+                                          color: AppColors.primaryBlue
+                                              .withOpacity(0.12),
                                           textColor: AppColors.primaryBlue,
                                         ),
                                       ],
@@ -301,8 +357,13 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.close, size: 18, color: Colors.grey),
-                                onPressed: () => setState(() => _images.removeAt(index)),
+                                icon: const Icon(
+                                  Icons.close,
+                                  size: 18,
+                                  color: Colors.grey,
+                                ),
+                                onPressed: () =>
+                                    setState(() => _images.removeAt(index)),
                               ),
                             ],
                           ),
@@ -320,7 +381,12 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
             width: isDesktop ? 350 : 290,
             decoration: BoxDecoration(
               color: Theme.of(context).cardTheme.color,
-              border: Border(left: BorderSide(color: Theme.of(context).dividerColor, width: 1)),
+              border: Border(
+                left: BorderSide(
+                  color: Theme.of(context).dividerColor,
+                  width: 1,
+                ),
+              ),
             ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -336,12 +402,20 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                   DropdownButtonFormField<TargetImageFormat>(
                     isExpanded: true,
                     initialValue: _config.targetFormat,
-                    decoration: const InputDecoration(labelText: 'Convert To Format'),
+                    decoration: const InputDecoration(
+                      labelText: 'Convert To Format',
+                    ),
                     items: TargetImageFormat.values.map((f) {
-                      return DropdownMenuItem(value: f, child: Text(f.label, overflow: TextOverflow.ellipsis));
+                      return DropdownMenuItem(
+                        value: f,
+                        child: Text(f.label, overflow: TextOverflow.ellipsis),
+                      );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _config = _config.copyWith(targetFormat: val));
+                      if (val != null)
+                        setState(
+                          () => _config = _config.copyWith(targetFormat: val),
+                        );
                     },
                   ),
                   const SizedBox(height: 16),
@@ -352,7 +426,10 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('JPEG Quality:'),
-                        Text('${_config.jpegQuality}%', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text(
+                          '${_config.jpegQuality}%',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ],
                     ),
                     Slider(
@@ -360,14 +437,20 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                       min: 10,
                       max: 100,
                       divisions: 90,
-                      onChanged: (v) => setState(() => _config = _config.copyWith(jpegQuality: v.round())),
+                      onChanged: (v) => setState(
+                        () =>
+                            _config = _config.copyWith(jpegQuality: v.round()),
+                      ),
                     ),
                   ] else if (_config.targetFormat == TargetImageFormat.png) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('Compression Level:'),
-                        Text('${_config.pngCompressionLevel}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text(
+                          '${_config.pngCompressionLevel}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ],
                     ),
                     Slider(
@@ -375,15 +458,25 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                       min: 0,
                       max: 9,
                       divisions: 9,
-                      onChanged: (v) => setState(() => _config = _config.copyWith(pngCompressionLevel: v.round())),
+                      onChanged: (v) => setState(
+                        () => _config = _config.copyWith(
+                          pngCompressionLevel: v.round(),
+                        ),
+                      ),
                     ),
-                  ] else if (_config.targetFormat == TargetImageFormat.webp) ...[
+                  ] else if (_config.targetFormat ==
+                      TargetImageFormat.webp) ...[
                     Material(
                       color: Colors.transparent,
                       child: SwitchListTile(
-                        title: const Text('Lossless WebP', style: TextStyle(fontSize: 13.5)),
+                        title: const Text(
+                          'Lossless WebP',
+                          style: TextStyle(fontSize: 13.5),
+                        ),
                         value: _config.webpLossless,
-                        onChanged: (v) => setState(() => _config = _config.copyWith(webpLossless: v)),
+                        onChanged: (v) => setState(
+                          () => _config = _config.copyWith(webpLossless: v),
+                        ),
                         contentPadding: EdgeInsets.zero,
                       ),
                     ),
@@ -392,7 +485,10 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text('WebP Quality:'),
-                          Text('${_config.webpQuality}%', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text(
+                            '${_config.webpQuality}%',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ],
                       ),
                       Slider(
@@ -400,23 +496,36 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                         min: 10,
                         max: 100,
                         divisions: 90,
-                        onChanged: (v) => setState(() => _config = _config.copyWith(webpQuality: v.round())),
+                        onChanged: (v) => setState(
+                          () => _config = _config.copyWith(
+                            webpQuality: v.round(),
+                          ),
+                        ),
                       ),
                     ],
                   ],
 
                   const Divider(height: 28),
 
-                  const Text('Filename Customization', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  const Text(
+                    'Filename Customization',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _prefixController,
-                    decoration: const InputDecoration(labelText: 'Filename Prefix (Optional)', hintText: 'e.g. converted_'),
+                    decoration: const InputDecoration(
+                      labelText: 'Filename Prefix (Optional)',
+                      hintText: 'e.g. converted_',
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _suffixController,
-                    decoration: const InputDecoration(labelText: 'Filename Suffix (Optional)', hintText: 'e.g. _hd'),
+                    decoration: const InputDecoration(
+                      labelText: 'Filename Suffix (Optional)',
+                      hintText: 'e.g. _hd',
+                    ),
                   ),
 
                   const SizedBox(height: 28),
@@ -425,12 +534,23 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton.icon(
-                      onPressed: _isConverting || _images.isEmpty ? null : _startBatchConversion,
+                      onPressed: _isConverting || _images.isEmpty
+                          ? null
+                          : _startBatchConversion,
                       icon: _isConverting
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
                           : const Icon(Icons.sync_alt, size: 20),
                       label: Text(
-                        _isConverting ? 'Converting...' : 'Convert ${_images.length} Images',
+                        _isConverting
+                            ? 'Converting...'
+                            : 'Convert ${_images.length} Images',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),

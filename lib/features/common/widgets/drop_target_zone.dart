@@ -29,6 +29,7 @@ class DropTargetZone extends StatefulWidget {
 
 class _DropTargetZoneState extends State<DropTargetZone> {
   bool _isDragging = false;
+  bool _isPicking = false;
 
   void _handleDropFiles(List<String> paths) {
     final validPaths = paths.where((p) {
@@ -43,21 +44,53 @@ class _DropTargetZoneState extends State<DropTargetZone> {
     }
   }
 
+  Future<void> _pickFiles() async {
+    if (_isPicking) return;
+    setState(() => _isPicking = true);
+    try {
+      final files = await FileService.pickImages();
+      if (files.isNotEmpty && mounted) {
+        widget.onFilesDropped(files);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isPicking = false);
+      }
+    }
+  }
+
+  Future<void> _pickFolder() async {
+    if (_isPicking) return;
+    setState(() => _isPicking = true);
+    try {
+      final files = await FileService.pickImagesFromFolder();
+      if (files.isNotEmpty && mounted) {
+        widget.onFilesDropped(files);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isPicking = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final childWidget = AnimatedContainer(
+    final cardContent = AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       padding: EdgeInsets.symmetric(
         horizontal: 24,
-        vertical: widget.isCompact ? 24 : 40,
+        vertical: widget.isCompact ? 24 : 36,
       ),
       decoration: BoxDecoration(
         color: _isDragging
             ? AppColors.primaryBlue.withOpacity(0.08)
-            : (isDark ? AppColors.darkSurfaceSecondary : AppColors.lightSurfaceSecondary),
+            : (isDark
+                  ? AppColors.darkSurfaceSecondary
+                  : AppColors.lightSurfaceSecondary),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: _isDragging
@@ -76,13 +109,17 @@ class _DropTargetZoneState extends State<DropTargetZone> {
               decoration: BoxDecoration(
                 color: _isDragging
                     ? AppColors.primaryBlue.withOpacity(0.2)
-                    : (isDark ? Colors.white10 : Colors.black.withOpacity(0.04)),
+                    : (isDark
+                          ? Colors.white10
+                          : Colors.black.withOpacity(0.04)),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 widget.icon,
                 size: widget.isCompact ? 28 : 42,
-                color: _isDragging ? AppColors.primaryBlue : theme.colorScheme.primary,
+                color: _isDragging
+                    ? AppColors.primaryBlue
+                    : theme.colorScheme.primary,
               ),
             ),
             const SizedBox(height: 16),
@@ -110,24 +147,23 @@ class _DropTargetZoneState extends State<DropTargetZone> {
               alignment: WrapAlignment.center,
               children: [
                 ElevatedButton.icon(
-                  onPressed: () async {
-                    final files = await FileService.pickImages();
-                    if (files.isNotEmpty) {
-                      widget.onFilesDropped(files);
-                    }
-                  },
-                  icon: const Icon(Icons.file_open_outlined, size: 18),
-                  label: const Text('Browse Files'),
+                  onPressed: _isPicking ? null : _pickFiles,
+                  icon: _isPicking
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.file_open_outlined, size: 18),
+                  label: Text(_isPicking ? 'Selecting...' : 'Browse Files'),
                 ),
                 if (widget.showFolderButton &&
-                    (Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid))
+                    (Platform.isWindows ||
+                        Platform.isLinux ||
+                        Platform.isMacOS ||
+                        Platform.isAndroid))
                   OutlinedButton.icon(
-                    onPressed: () async {
-                      final files = await FileService.pickImagesFromFolder();
-                      if (files.isNotEmpty) {
-                        widget.onFilesDropped(files);
-                      }
-                    },
+                    onPressed: _isPicking ? null : _pickFolder,
                     icon: const Icon(Icons.folder_open_outlined, size: 18),
                     label: const Text('Browse Folder'),
                   ),
@@ -146,7 +182,16 @@ class _DropTargetZoneState extends State<DropTargetZone> {
         final paths = details.files.map((e) => e.path).toList();
         _handleDropFiles(paths);
       },
-      child: childWidget,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _isPicking ? null : _pickFiles,
+          borderRadius: BorderRadius.circular(16),
+          splashColor: AppColors.primaryBlue.withOpacity(0.06),
+          highlightColor: Colors.transparent,
+          child: cardContent,
+        ),
+      ),
     );
   }
 }

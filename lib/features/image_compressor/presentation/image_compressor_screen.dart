@@ -22,7 +22,8 @@ class ImageCompressorScreen extends ConsumerStatefulWidget {
   const ImageCompressorScreen({super.key});
 
   @override
-  ConsumerState<ImageCompressorScreen> createState() => _ImageCompressorScreenState();
+  ConsumerState<ImageCompressorScreen> createState() =>
+      _ImageCompressorScreenState();
 }
 
 class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
@@ -31,7 +32,9 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
   bool _isCompressing = false;
 
   CompressorConfig _config = const CompressorConfig();
-  final TextEditingController _targetSizeController = TextEditingController(text: '300');
+  final TextEditingController _targetSizeController = TextEditingController(
+    text: '300',
+  );
   String _unit = 'KB';
 
   @override
@@ -65,9 +68,7 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
         ? settings.defaultOutputDirectory
         : await FileService.getDefaultOutputDirectory();
 
-    final config = _config.copyWith(
-      targetSizeKb: _calculateTargetKb(),
-    );
+    final config = _config.copyWith(targetSizeKb: _calculateTargetKb());
 
     setState(() => _isCompressing = true);
     int successCount = 0;
@@ -76,7 +77,9 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
       final img = _images[i];
       final taskId = 'comp_${DateTime.now().millisecondsSinceEpoch}_$i';
 
-      ref.read(batchEngineProvider.notifier).addTask(
+      ref
+          .read(batchEngineProvider.notifier)
+          .addTask(
             BatchTask(
               id: taskId,
               title: img.name,
@@ -95,13 +98,17 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
 
       if (result.isSuccess) {
         successCount++;
-        ref.read(batchEngineProvider.notifier).completeTask(
+        ref
+            .read(batchEngineProvider.notifier)
+            .completeTask(
               taskId: taskId,
               outputFilePath: result.outputPath,
               outputSizeBytes: result.compressedBytes,
             );
 
-        await ref.read(historyListProvider.notifier).addEntry(
+        await ref
+            .read(historyListProvider.notifier)
+            .addEntry(
               HistoryEntry(
                 id: taskId,
                 operationType: 'Image Compress',
@@ -116,10 +123,9 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
               ),
             );
       } else {
-        ref.read(batchEngineProvider.notifier).failTask(
-              taskId: taskId,
-              errorMessage: result.message,
-            );
+        ref
+            .read(batchEngineProvider.notifier)
+            .failTask(taskId: taskId, errorMessage: result.message);
       }
     }
 
@@ -128,7 +134,9 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Successfully compressed $successCount of ${_images.length} images.'),
+          content: Text(
+            'Successfully compressed $successCount of ${_images.length} images.',
+          ),
           backgroundColor: AppColors.successGreen,
           action: SnackBarAction(
             label: 'Open Folder',
@@ -167,12 +175,20 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                         children: [
                           const Text(
                             'Image Compressor',
-                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Reduce image size dramatically with target file-size optimization or quality controls',
-                            style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: theme.colorScheme.onSurface.withOpacity(
+                                0.6,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -182,7 +198,9 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                           if (_images.isNotEmpty)
                             TextButton.icon(
                               onPressed: () => setState(() => _images.clear()),
-                              style: TextButton.styleFrom(foregroundColor: Colors.red),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.red,
+                              ),
                               icon: const Icon(Icons.clear_all, size: 16),
                               label: const Text('Clear All'),
                             ),
@@ -191,7 +209,10 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                               final picked = await FileService.pickImages();
                               if (picked.isNotEmpty) _importFiles(picked);
                             },
-                            icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                            icon: const Icon(
+                              Icons.add_photo_alternate_outlined,
+                              size: 18,
+                            ),
                             label: const Text('Add Images'),
                           ),
                         ],
@@ -214,11 +235,17 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                       children: [
                         Text(
                           'Selected Images (${_images.length})',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         Text(
                           'Combined size: ${FileUtils.formatBytes(totalBytes)}',
-                          style: TextStyle(fontSize: 12.5, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: theme.colorScheme.onSurface.withOpacity(0.6),
+                          ),
                         ),
                       ],
                     ),
@@ -232,7 +259,10 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                       itemBuilder: (context, index) {
                         final img = _images[index];
                         return AppCard(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           child: Row(
                             children: [
                               ClipRRect(
@@ -242,8 +272,14 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                                   height: 48,
                                   color: Colors.black12,
                                   child: img.thumbnailBytes != null
-                                      ? Image.memory(img.thumbnailBytes!, fit: BoxFit.cover)
-                                      : Image.file(File(img.path), fit: BoxFit.cover),
+                                      ? Image.memory(
+                                          img.thumbnailBytes!,
+                                          fit: BoxFit.cover,
+                                        )
+                                      : Image.file(
+                                          File(img.path),
+                                          fit: BoxFit.cover,
+                                        ),
                                 ),
                               ),
                               const SizedBox(width: 14),
@@ -253,23 +289,39 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                                   children: [
                                     Text(
                                       img.name,
-                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13.5,
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 4),
                                     Row(
                                       children: [
-                                        MetricBadge(label: img.format.toUpperCase()),
+                                        MetricBadge(
+                                          label: img.format.toUpperCase(),
+                                        ),
                                         const SizedBox(width: 6),
-                                        MetricBadge(label: FileUtils.formatBytes(img.sizeBytes)),
-                                        if (_config.mode == CompressMode.targetFileSize) ...[
+                                        MetricBadge(
+                                          label: FileUtils.formatBytes(
+                                            img.sizeBytes,
+                                          ),
+                                        ),
+                                        if (_config.mode ==
+                                            CompressMode.targetFileSize) ...[
                                           const SizedBox(width: 6),
-                                          const Icon(Icons.arrow_forward, size: 12, color: Colors.grey),
+                                          const Icon(
+                                            Icons.arrow_forward,
+                                            size: 12,
+                                            color: Colors.grey,
+                                          ),
                                           const SizedBox(width: 6),
                                           MetricBadge(
-                                            label: 'Target: ${_calculateTargetKb()} KB',
-                                            color: AppColors.primaryBlue.withOpacity(0.12),
+                                            label:
+                                                'Target: ${_calculateTargetKb()} KB',
+                                            color: AppColors.primaryBlue
+                                                .withOpacity(0.12),
                                             textColor: AppColors.primaryBlue,
                                           ),
                                         ],
@@ -279,8 +331,13 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.close, size: 18, color: Colors.grey),
-                                onPressed: () => setState(() => _images.removeAt(index)),
+                                icon: const Icon(
+                                  Icons.close,
+                                  size: 18,
+                                  color: Colors.grey,
+                                ),
+                                onPressed: () =>
+                                    setState(() => _images.removeAt(index)),
                               ),
                             ],
                           ),
@@ -298,25 +355,39 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
             width: isDesktop ? 350 : 290,
             decoration: BoxDecoration(
               color: Theme.of(context).cardTheme.color,
-              border: Border(left: BorderSide(color: Theme.of(context).dividerColor, width: 1)),
+              border: Border(
+                left: BorderSide(
+                  color: Theme.of(context).dividerColor,
+                  width: 1,
+                ),
+              ),
             ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Compression Strategy', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Compression Strategy',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 16),
 
                   DropdownButtonFormField<CompressMode>(
                     isExpanded: true,
                     initialValue: _config.mode,
-                    decoration: const InputDecoration(labelText: 'Compression Method'),
+                    decoration: const InputDecoration(
+                      labelText: 'Compression Method',
+                    ),
                     items: CompressMode.values.map((m) {
-                      return DropdownMenuItem(value: m, child: Text(m.label, overflow: TextOverflow.ellipsis));
+                      return DropdownMenuItem(
+                        value: m,
+                        child: Text(m.label, overflow: TextOverflow.ellipsis),
+                      );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _config = _config.copyWith(mode: val));
+                      if (val != null)
+                        setState(() => _config = _config.copyWith(mode: val));
                     },
                   ),
                   const SizedBox(height: 16),
@@ -327,14 +398,20 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.primaryBlue.withOpacity(0.08),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.primaryBlue.withOpacity(0.3)),
+                        border: Border.all(
+                          color: AppColors.primaryBlue.withOpacity(0.3),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
                             'Strict Target Output Size',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primaryBlue),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: AppColors.primaryBlue,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           const Text(
@@ -351,7 +428,10 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                                   keyboardType: TextInputType.number,
                                   decoration: const InputDecoration(
                                     labelText: 'Target Limit',
-                                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 8,
+                                    ),
                                   ),
                                   onChanged: (_) => setState(() {}),
                                 ),
@@ -363,14 +443,24 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                                   isExpanded: true,
                                   value: _unit,
                                   decoration: const InputDecoration(
-                                    contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 8,
+                                    ),
                                   ),
                                   items: const [
-                                    DropdownMenuItem(value: 'KB', child: Text('KB')),
-                                    DropdownMenuItem(value: 'MB', child: Text('MB')),
+                                    DropdownMenuItem(
+                                      value: 'KB',
+                                      child: Text('KB'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'MB',
+                                      child: Text('MB'),
+                                    ),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setState(() => _unit = val);
+                                    if (val != null)
+                                      setState(() => _unit = val);
                                   },
                                 ),
                               ),
@@ -396,7 +486,10 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('Quality Level:'),
-                        Text('${_config.quality}%', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text(
+                          '${_config.quality}%',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ],
                     ),
                     Slider(
@@ -404,7 +497,9 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                       min: 10,
                       max: 100,
                       divisions: 90,
-                      onChanged: (v) => setState(() => _config = _config.copyWith(quality: v.round())),
+                      onChanged: (v) => setState(
+                        () => _config = _config.copyWith(quality: v.round()),
+                      ),
                     ),
                   ],
 
@@ -414,7 +509,10 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('Resolution Scale:'),
-                      Text('${(_config.maxResolutionScale * 100).round()}%', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text(
+                        '${(_config.maxResolutionScale * 100).round()}%',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     ],
                   ),
                   Slider(
@@ -422,16 +520,26 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                     min: 0.2,
                     max: 1.0,
                     divisions: 16,
-                    onChanged: (v) => setState(() => _config = _config.copyWith(maxResolutionScale: v)),
+                    onChanged: (v) => setState(
+                      () => _config = _config.copyWith(maxResolutionScale: v),
+                    ),
                   ),
 
                   Material(
                     color: Colors.transparent,
                     child: SwitchListTile(
-                      title: const Text('Strip EXIF Metadata', style: TextStyle(fontSize: 13.5)),
-                      subtitle: const Text('Saves space & protects privacy', style: TextStyle(fontSize: 11)),
+                      title: const Text(
+                        'Strip EXIF Metadata',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
+                      subtitle: const Text(
+                        'Saves space & protects privacy',
+                        style: TextStyle(fontSize: 11),
+                      ),
                       value: _config.stripMetadata,
-                      onChanged: (v) => setState(() => _config = _config.copyWith(stripMetadata: v)),
+                      onChanged: (v) => setState(
+                        () => _config = _config.copyWith(stripMetadata: v),
+                      ),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -442,12 +550,23 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton.icon(
-                      onPressed: _isCompressing || _images.isEmpty ? null : _startBatchCompression,
+                      onPressed: _isCompressing || _images.isEmpty
+                          ? null
+                          : _startBatchCompression,
                       icon: _isCompressing
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
                           : const Icon(Icons.compress, size: 20),
                       label: Text(
-                        _isCompressing ? 'Compressing...' : 'Compress ${_images.length} Images',
+                        _isCompressing
+                            ? 'Compressing...'
+                            : 'Compress ${_images.length} Images',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -477,7 +596,10 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: Colors.grey.withOpacity(0.3)),
         ),
-        child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }

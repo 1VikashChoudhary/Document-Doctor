@@ -27,7 +27,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final reportFile = File('${tempDir}/processing_report.txt');
     await reportFile.writeAsString(reportText);
 
-    await FileService.shareFile(reportFile.path, text: 'Image to PDF Pro - Processing Report');
+    await FileService.shareFile(
+      reportFile.path,
+      text: 'Image to PDF Pro - Processing Report',
+    );
   }
 
   @override
@@ -37,7 +40,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
     final filtered = _selectedFilter == 'All'
         ? history
-        : history.where((item) => item.operationType.contains(_selectedFilter)).toList();
+        : history
+              .where((item) => item.operationType.contains(_selectedFilter))
+              .toList();
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -51,11 +56,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Processing History', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                    const Text(
+                      'Processing History',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       'All local operations and generated documents are logged here',
-                      style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurface.withOpacity(0.6),
+                      ),
                     ),
                   ],
                 ),
@@ -69,8 +83,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         label: const Text('Export Report'),
                       ),
                       TextButton.icon(
-                        onPressed: () => ref.read(historyListProvider.notifier).clearAll(),
-                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                        onPressed: () =>
+                            ref.read(historyListProvider.notifier).clearAll(),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.red,
+                        ),
                         icon: const Icon(Icons.delete_sweep_outlined, size: 16),
                         label: const Text('Clear All'),
                       ),
@@ -84,7 +101,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             // Filter Chips
             Wrap(
               spacing: 8,
-              children: ['All', 'PDF', 'Convert', 'Resize', 'Compress'].map((f) {
+              children: ['All', 'PDF', 'Convert', 'Resize', 'Compress'].map((
+                f,
+              ) {
                 final isSelected = _selectedFilter == f;
                 return ChoiceChip(
                   label: Text(f),
@@ -97,20 +116,34 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
             if (filtered.isEmpty)
               AppCard(
-                padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 48,
+                  horizontal: 24,
+                ),
                 child: Center(
                   child: Column(
                     children: [
-                      Icon(Icons.history_toggle_off, size: 48, color: theme.colorScheme.onSurface.withOpacity(0.3)),
+                      Icon(
+                        Icons.history_toggle_off,
+                        size: 48,
+                        color: theme.colorScheme.onSurface.withOpacity(0.3),
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'No history records found',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface.withOpacity(0.7)),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.onSurface.withOpacity(0.7),
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Convert images or run PDF tools to see detailed logs here.',
-                        style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface.withOpacity(0.5)),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: theme.colorScheme.onSurface.withOpacity(0.5),
+                        ),
                       ),
                     ],
                   ),
@@ -127,7 +160,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   final fileExists = File(item.outputFile).existsSync();
 
                   return AppCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
                     child: Row(
                       children: [
                         Container(
@@ -139,8 +175,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Icon(
-                            item.isSuccess ? Icons.description_outlined : Icons.error_outline,
-                            color: item.isSuccess ? AppColors.primaryBlue : Colors.red,
+                            item.isSuccess
+                                ? Icons.description_outlined
+                                : Icons.error_outline,
+                            color: item.isSuccess
+                                ? AppColors.primaryBlue
+                                : Colors.red,
                             size: 22,
                           ),
                         ),
@@ -151,7 +191,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             children: [
                               Text(
                                 FileUtils.getFileName(item.outputFile),
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -161,22 +204,39 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 runSpacing: 4,
                                 children: [
                                   MetricBadge(label: item.operationType),
-                                  MetricBadge(label: FileUtils.formatBytes(item.outputBytes)),
+                                  MetricBadge(
+                                    label: FileUtils.formatBytes(
+                                      item.outputBytes,
+                                    ),
+                                  ),
                                   if (item.reductionPercentage > 0)
                                     MetricBadge(
-                                      label: '-${item.reductionPercentage.toStringAsFixed(1)}%',
+                                      label:
+                                          '-${item.reductionPercentage.toStringAsFixed(1)}%',
                                       color: Colors.green.withOpacity(0.12),
                                       textColor: Colors.green.shade700,
                                     ),
-                                  MetricBadge(label: '${item.duration.inMilliseconds} ms'),
-                                  MetricBadge(label: item.timestamp.toLocal().toString().split('.').first),
+                                  MetricBadge(
+                                    label: '${item.duration.inMilliseconds} ms',
+                                  ),
+                                  MetricBadge(
+                                    label: item.timestamp
+                                        .toLocal()
+                                        .toString()
+                                        .split('.')
+                                        .first,
+                                  ),
                                 ],
                               ),
                               if (item.notes != null) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   item.notes!,
-                                  style: TextStyle(fontSize: 11.5, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: theme.colorScheme.onSurface
+                                        .withOpacity(0.6),
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -188,12 +248,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           IconButton(
                             icon: const Icon(Icons.share_outlined, size: 18),
                             tooltip: 'Share File',
-                            onPressed: () => FileService.shareFile(item.outputFile),
+                            onPressed: () =>
+                                FileService.shareFile(item.outputFile),
                           ),
                           IconButton(
                             icon: const Icon(Icons.open_in_new, size: 18),
                             tooltip: 'Open File',
-                            onPressed: () => FileService.openFile(item.outputFile),
+                            onPressed: () =>
+                                FileService.openFile(item.outputFile),
                           ),
                         ],
                       ],

@@ -55,7 +55,9 @@ class ImageCompressorService {
     final startTime = DateTime.now();
 
     final baseName = FileUtils.getFileNameWithoutExtension(imageFile.path);
-    final ext = config.convertToJpeg ? 'jpg' : FileUtils.getFileExtension(imageFile.path);
+    final ext = config.convertToJpeg
+        ? 'jpg'
+        : FileUtils.getFileExtension(imageFile.path);
 
     final safePath = FileUtils.getSafeUniquePath(
       outputDirectory,
@@ -78,7 +80,9 @@ class ImageCompressorService {
         outputPath: safePath,
         originalBytes: imageFile.sizeBytes,
         compressedBytes: res.compressedBytes,
-        targetBytes: config.mode == CompressMode.targetFileSize ? config.targetSizeKb * 1024 : null,
+        targetBytes: config.mode == CompressMode.targetFileSize
+            ? config.targetSizeKb * 1024
+            : null,
         targetAchieved: res.targetAchieved,
         isSuccess: res.isSuccess,
         message: res.message,
@@ -121,17 +125,28 @@ class ImageCompressorService {
 
       if (config.mode == CompressMode.targetFileSize) {
         final targetBytes = config.targetSizeKb * 1024;
-        return _iterativeTargetCompress(originalImg, params.outputPath, targetBytes);
+        return _iterativeTargetCompress(
+          originalImg,
+          params.outputPath,
+          targetBytes,
+        );
       } else {
         // Direct Quality Slider Mode
         var image = originalImg;
         if (config.maxResolutionScale < 0.98) {
           final nw = (image.width * config.maxResolutionScale).round();
           final nh = (image.height * config.maxResolutionScale).round();
-          image = img.copyResize(image, width: nw, height: nh, interpolation: img.Interpolation.linear);
+          image = img.copyResize(
+            image,
+            width: nw,
+            height: nh,
+            interpolation: img.Interpolation.linear,
+          );
         }
 
-        final encoded = Uint8List.fromList(img.encodeJpg(image, quality: config.quality));
+        final encoded = Uint8List.fromList(
+          img.encodeJpg(image, quality: config.quality),
+        );
         final outFile = File(params.outputPath);
         outFile.writeAsBytesSync(encoded, flush: true);
         final size = outFile.lengthSync();
@@ -140,7 +155,8 @@ class ImageCompressorService {
           compressedBytes: size,
           targetAchieved: true,
           isSuccess: true,
-          message: 'Compressed to ${FileUtils.formatBytes(size)} at ${config.quality}% quality.',
+          message:
+              'Compressed to ${FileUtils.formatBytes(size)} at ${config.quality}% quality.',
         );
       }
     } catch (e) {
@@ -176,10 +192,17 @@ class ImageCompressorService {
       if (scale < 0.98) {
         final nw = (source.width * scale).round();
         final nh = (source.height * scale).round();
-        trialImg = img.copyResize(source, width: nw, height: nh, interpolation: img.Interpolation.linear);
+        trialImg = img.copyResize(
+          source,
+          width: nw,
+          height: nh,
+          interpolation: img.Interpolation.linear,
+        );
       }
 
-      final encoded = Uint8List.fromList(img.encodeJpg(trialImg, quality: quality));
+      final encoded = Uint8List.fromList(
+        img.encodeJpg(trialImg, quality: quality),
+      );
       final size = encoded.lengthInBytes;
 
       if (size <= targetBytes) {
@@ -205,8 +228,15 @@ class ImageCompressorService {
       // Fallback: maximum downscale and lowest quality
       final nw = (source.width * 0.20).round();
       final nh = (source.height * 0.20).round();
-      final lowestImg = img.copyResize(source, width: nw, height: nh, interpolation: img.Interpolation.linear);
-      final lowestEncoded = Uint8List.fromList(img.encodeJpg(lowestImg, quality: 15));
+      final lowestImg = img.copyResize(
+        source,
+        width: nw,
+        height: nh,
+        interpolation: img.Interpolation.linear,
+      );
+      final lowestEncoded = Uint8List.fromList(
+        img.encodeJpg(lowestImg, quality: 15),
+      );
 
       final outFile = File(outputPath);
       outFile.writeAsBytesSync(lowestEncoded, flush: true);
@@ -230,7 +260,8 @@ class ImageCompressorService {
       compressedBytes: verifiedSize,
       targetAchieved: verifiedSize <= targetBytes,
       isSuccess: true,
-      message: 'Target achieved: Final size ${FileUtils.formatBytes(verifiedSize)} <= ${FileUtils.formatBytes(targetBytes)}.',
+      message:
+          'Target achieved: Final size ${FileUtils.formatBytes(verifiedSize)} <= ${FileUtils.formatBytes(targetBytes)}.',
     );
   }
 }

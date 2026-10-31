@@ -18,9 +18,7 @@ void main() {
     pdfDoc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
-        build: (context) => pw.Center(
-          child: pw.Image(pdfImage),
-        ),
+        build: (context) => pw.Center(child: pw.Image(pdfImage)),
       ),
     );
     final pdfBytes = await pdfDoc.save();

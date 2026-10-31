@@ -1,10 +1,4 @@
-enum BatchTaskStatus {
-  waiting,
-  processing,
-  completed,
-  failed,
-  cancelled,
-}
+enum BatchTaskStatus { waiting, processing, completed, failed, cancelled }
 
 class BatchTask {
   final String id;

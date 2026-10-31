@@ -146,9 +146,12 @@ class ImageResizerService {
       if (config.fitMode == FitMode.fillAndCrop) {
         processed = img.copyResizeCropSquare(
           image,
-          size: targetDims.width < targetDims.height ? targetDims.width : targetDims.height,
+          size: targetDims.width < targetDims.height
+              ? targetDims.width
+              : targetDims.height,
         );
-        if (processed.width != targetDims.width || processed.height != targetDims.height) {
+        if (processed.width != targetDims.width ||
+            processed.height != targetDims.height) {
           processed = img.copyResize(
             processed,
             width: targetDims.width,
@@ -169,11 +172,7 @@ class ImageResizerService {
       if (config.sharpenAfterResize) {
         processed = img.convolution(
           processed,
-          filter: [
-            0, -1, 0,
-            -1, 5, -1,
-            0, -1, 0,
-          ],
+          filter: [0, -1, 0, -1, 5, -1, 0, -1, 0],
           div: 1,
         );
       }
@@ -184,13 +183,17 @@ class ImageResizerService {
       if (ext == 'png') {
         encoded = Uint8List.fromList(img.encodePng(processed));
       } else if (ext == 'webp') {
-        encoded = Uint8List.fromList(img.WebPEncoder(quality: config.outputQuality).encode(processed));
+        encoded = Uint8List.fromList(
+          img.WebPEncoder(quality: config.outputQuality).encode(processed),
+        );
       } else if (ext == 'bmp') {
         encoded = Uint8List.fromList(img.encodeBmp(processed));
       } else if (ext == 'tiff' || ext == 'tif') {
         encoded = Uint8List.fromList(img.encodeTiff(processed));
       } else {
-        encoded = Uint8List.fromList(img.encodeJpg(processed, quality: config.outputQuality));
+        encoded = Uint8List.fromList(
+          img.encodeJpg(processed, quality: config.outputQuality),
+        );
       }
 
       final outFile = File(params.outputPath);

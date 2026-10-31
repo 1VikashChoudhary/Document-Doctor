@@ -45,7 +45,9 @@ class FileUtils {
     final matchesA = regex.allMatches(a).map((m) => m.group(0)!).toList();
     final matchesB = regex.allMatches(b).map((m) => m.group(0)!).toList();
 
-    final minLength = matchesA.length < matchesB.length ? matchesA.length : matchesB.length;
+    final minLength = matchesA.length < matchesB.length
+        ? matchesA.length
+        : matchesB.length;
 
     for (int i = 0; i < minLength; i++) {
       final tokenA = matchesA[i];
@@ -67,7 +69,11 @@ class FileUtils {
   }
 
   /// Ensures unique filename in directory without overwriting existing files
-  static String getSafeUniquePath(String directoryPath, String baseName, String extension) {
+  static String getSafeUniquePath(
+    String directoryPath,
+    String baseName,
+    String extension,
+  ) {
     final ext = extension.startsWith('.') ? extension : '.$extension';
     var candidatePath = p.join(directoryPath, '$baseName$ext');
     var counter = 1;

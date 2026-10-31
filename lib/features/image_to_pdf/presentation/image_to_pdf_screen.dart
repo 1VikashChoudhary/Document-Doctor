@@ -20,10 +20,12 @@ import '../domain/services/pdf_creation_service.dart';
 
 class ImageToPdfScreen extends ConsumerStatefulWidget {
   final List<String>? initialFiles;
+  final VoidCallback? onInitialFilesConsumed;
 
   const ImageToPdfScreen({
     super.key,
     this.initialFiles,
+    this.onInitialFilesConsumed,
   });
 
   @override
@@ -36,8 +38,12 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
   bool _isConverting = false;
 
   PdfCreationConfig _config = const PdfCreationConfig();
-  final TextEditingController _fileNameController = TextEditingController(text: 'My_Document');
-  final TextEditingController _targetSizeController = TextEditingController(text: '5');
+  final TextEditingController _fileNameController = TextEditingController(
+    text: 'My_Document',
+  );
+  final TextEditingController _targetSizeController = TextEditingController(
+    text: '5',
+  );
   String _targetUnit = 'MB';
 
   @override
@@ -45,6 +51,18 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     super.initState();
     if (widget.initialFiles != null && widget.initialFiles!.isNotEmpty) {
       _importFiles(widget.initialFiles!);
+      widget.onInitialFilesConsumed?.call();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ImageToPdfScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialFiles != null &&
+        widget.initialFiles!.isNotEmpty &&
+        widget.initialFiles != oldWidget.initialFiles) {
+      _importFiles(widget.initialFiles!);
+      widget.onInitialFilesConsumed?.call();
     }
   }
 
@@ -59,7 +77,12 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     setState(() => _isLoadingImages = true);
 
     final sortedPaths = List<String>.from(paths)
-      ..sort((a, b) => FileUtils.naturalCompare(FileUtils.getFileName(a), FileUtils.getFileName(b)));
+      ..sort(
+        (a, b) => FileUtils.naturalCompare(
+          FileUtils.getFileName(a),
+          FileUtils.getFileName(b),
+        ),
+      );
 
     for (final path in sortedPaths) {
       if (FileUtils.isImageFile(path)) {
@@ -100,8 +123,12 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
           _images.sort((a, b) {
             final fA = File(a.path);
             final fB = File(b.path);
-            final dA = fA.existsSync() ? fA.lastModifiedSync() : DateTime.fromMillisecondsSinceEpoch(0);
-            final dB = fB.existsSync() ? fB.lastModifiedSync() : DateTime.fromMillisecondsSinceEpoch(0);
+            final dA = fA.existsSync()
+                ? fA.lastModifiedSync()
+                : DateTime.fromMillisecondsSinceEpoch(0);
+            final dB = fB.existsSync()
+                ? fB.lastModifiedSync()
+                : DateTime.fromMillisecondsSinceEpoch(0);
             return dB.compareTo(dA);
           });
           break;
@@ -109,8 +136,12 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
           _images.sort((a, b) {
             final fA = File(a.path);
             final fB = File(b.path);
-            final dA = fA.existsSync() ? fA.lastModifiedSync() : DateTime.fromMillisecondsSinceEpoch(0);
-            final dB = fB.existsSync() ? fB.lastModifiedSync() : DateTime.fromMillisecondsSinceEpoch(0);
+            final dA = fA.existsSync()
+                ? fA.lastModifiedSync()
+                : DateTime.fromMillisecondsSinceEpoch(0);
+            final dB = fB.existsSync()
+                ? fB.lastModifiedSync()
+                : DateTime.fromMillisecondsSinceEpoch(0);
             return dA.compareTo(dB);
           });
           break;
@@ -181,10 +212,14 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
       setState(() => _isConverting = false);
 
       // Record to History
-      await ref.read(historyListProvider.notifier).addEntry(
+      await ref
+          .read(historyListProvider.notifier)
+          .addEntry(
             HistoryEntry(
               id: DateTime.now().millisecondsSinceEpoch.toString(),
-              operationType: effectiveConfig.compressionMode == PdfCompressionMode.targetSize
+              operationType:
+                  effectiveConfig.compressionMode ==
+                      PdfCompressionMode.targetSize
                   ? 'Target Size PDF'
                   : 'Image to PDF',
               inputFiles: _images.map((e) => e.path).toList(),
@@ -205,7 +240,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
       setState(() => _isConverting = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error generating PDF: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('Error generating PDF: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
@@ -217,18 +255,29 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
       barrierDismissible: false,
       builder: (ctx) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Row(
             children: [
               Icon(
-                result.targetAchieved ? Icons.check_circle : Icons.warning_amber_rounded,
-                color: result.targetAchieved ? AppColors.successGreen : AppColors.warningOrange,
+                result.targetAchieved
+                    ? Icons.check_circle
+                    : Icons.warning_amber_rounded,
+                color: result.targetAchieved
+                    ? AppColors.successGreen
+                    : AppColors.warningOrange,
                 size: 28,
               ),
               const SizedBox(width: 10),
               Text(
-                result.targetAchieved ? 'Conversion Complete' : 'Optimized with Limitations',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                result.targetAchieved
+                    ? 'Conversion Complete'
+                    : 'Optimized with Limitations',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -238,23 +287,28 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  result.message,
-                  style: const TextStyle(fontSize: 13.5),
-                ),
+                Text(result.message, style: const TextStyle(fontSize: 13.5)),
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withOpacity(0.4),
+                    color: Theme.of(
+                      ctx,
+                    ).colorScheme.surfaceContainerHighest.withOpacity(0.4),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Column(
                     children: [
-                      _buildMetricRow('Original Total Size:', FileUtils.formatBytes(result.originalSizeBytes)),
+                      _buildMetricRow(
+                        'Original Total Size:',
+                        FileUtils.formatBytes(result.originalSizeBytes),
+                      ),
                       const SizedBox(height: 6),
                       if (result.targetSizeBytes != null) ...[
-                        _buildMetricRow('Target PDF Limit:', FileUtils.formatBytes(result.targetSizeBytes!)),
+                        _buildMetricRow(
+                          'Target PDF Limit:',
+                          FileUtils.formatBytes(result.targetSizeBytes!),
+                        ),
                         const SizedBox(height: 6),
                       ],
                       _buildMetricRow(
@@ -263,11 +317,20 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                         isHighlight: true,
                       ),
                       const SizedBox(height: 6),
-                      _buildMetricRow('Size Reduction:', '${result.reductionPercentage.toStringAsFixed(1)}%'),
+                      _buildMetricRow(
+                        'Size Reduction:',
+                        '${result.reductionPercentage.toStringAsFixed(1)}%',
+                      ),
                       const SizedBox(height: 6),
-                      _buildMetricRow('Quality Profile Used:', result.qualityLevelUsed),
+                      _buildMetricRow(
+                        'Quality Profile Used:',
+                        result.qualityLevelUsed,
+                      ),
                       const SizedBox(height: 6),
-                      _buildMetricRow('Processing Duration:', '${result.duration.inMilliseconds} ms'),
+                      _buildMetricRow(
+                        'Processing Duration:',
+                        '${result.duration.inMilliseconds} ms',
+                      ),
                     ],
                   ),
                 ),
@@ -298,7 +361,11 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     );
   }
 
-  Widget _buildMetricRow(String label, String value, {bool isHighlight = false}) {
+  Widget _buildMetricRow(
+    String label,
+    String value, {
+    bool isHighlight = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -330,13 +397,19 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 14,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       'Live PDF Preview (${_images.length} ${_images.length == 1 ? "page" : "pages"})',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
@@ -394,14 +467,19 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                           children: [
                             const Text(
                               'Image to PDF Converter',
-                              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Selected ${_images.length} images (${FileUtils.formatBytes(totalBytes)})',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                color: theme.colorScheme.onSurface.withOpacity(
+                                  0.6,
+                                ),
                               ),
                             ),
                           ],
@@ -414,12 +492,17 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                           if (_images.isNotEmpty) ...[
                             OutlinedButton.icon(
                               onPressed: _showLivePreview,
-                              icon: const Icon(Icons.preview_outlined, size: 16),
+                              icon: const Icon(
+                                Icons.preview_outlined,
+                                size: 16,
+                              ),
                               label: const Text('Live Preview'),
                             ),
                             TextButton.icon(
                               onPressed: _clearAll,
-                              style: TextButton.styleFrom(foregroundColor: Colors.red),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.red,
+                              ),
                               icon: const Icon(Icons.clear_all, size: 16),
                               label: const Text('Clear All'),
                             ),
@@ -431,7 +514,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                                 _importFiles(picked);
                               }
                             },
-                            icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                            icon: const Icon(
+                              Icons.add_photo_alternate_outlined,
+                              size: 18,
+                            ),
                             label: const Text('Add Images'),
                           ),
                         ],
@@ -443,7 +529,9 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                   // Drag & Drop Area
                   DropTargetZone(
                     isCompact: _images.isNotEmpty,
-                    title: _images.isEmpty ? 'Drag & Drop Images to Start' : 'Drop More Images Here',
+                    title: _images.isEmpty
+                        ? 'Drag & Drop Images to Start'
+                        : 'Drop More Images Here',
                     onFilesDropped: _importFiles,
                   ),
 
@@ -457,8 +545,11 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
 
                   // Image Grid / List
                   if (_images.isNotEmpty) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 8,
                       children: [
                         Wrap(
                           crossAxisAlignment: WrapCrossAlignment.center,
@@ -466,7 +557,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                           children: [
                             const Text(
                               'Page Order (Drag to Reorder)',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                             PopupMenuButton<String>(
                               tooltip: 'Auto Arrange / Sort Pages',
@@ -497,7 +591,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                                   value: 'date_asc',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.calendar_today_outlined, size: 18),
+                                      Icon(
+                                        Icons.calendar_today_outlined,
+                                        size: 18,
+                                      ),
                                       SizedBox(width: 10),
                                       Text('Sort by Date (Oldest First)'),
                                     ],
@@ -536,16 +633,29 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                                 ),
                               ],
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryBlue.withOpacity(0.08),
+                                  color: AppColors.primaryBlue.withOpacity(
+                                    0.08,
+                                  ),
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: AppColors.primaryBlue.withOpacity(0.3)),
+                                  border: Border.all(
+                                    color: AppColors.primaryBlue.withOpacity(
+                                      0.3,
+                                    ),
+                                  ),
                                 ),
                                 child: const Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.sort, size: 16, color: AppColors.primaryBlue),
+                                    Icon(
+                                      Icons.sort,
+                                      size: 16,
+                                      color: AppColors.primaryBlue,
+                                    ),
                                     SizedBox(width: 6),
                                     Text(
                                       'Auto Arrange',
@@ -556,7 +666,11 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                                       ),
                                     ),
                                     SizedBox(width: 4),
-                                    Icon(Icons.arrow_drop_down, size: 16, color: AppColors.primaryBlue),
+                                    Icon(
+                                      Icons.arrow_drop_down,
+                                      size: 16,
+                                      color: AppColors.primaryBlue,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -567,7 +681,9 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                           'Rotate or inspect pages individually',
                           style: TextStyle(
                             fontSize: 12,
-                            color: theme.colorScheme.onSurface.withOpacity(0.55),
+                            color: theme.colorScheme.onSurface.withOpacity(
+                              0.55,
+                            ),
                           ),
                         ),
                       ],
@@ -579,15 +695,20 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                       physics: const NeverScrollableScrollPhysics(),
                       buildDefaultDragHandles: false,
                       itemCount: _images.length,
-                      proxyDecorator: (Widget child, int index, Animation<double> animation) {
-                        return Material(
-                          elevation: 6,
-                          color: Colors.transparent,
-                          shadowColor: Colors.black45,
-                          borderRadius: BorderRadius.circular(12),
-                          child: child,
-                        );
-                      },
+                      proxyDecorator:
+                          (
+                            Widget child,
+                            int index,
+                            Animation<double> animation,
+                          ) {
+                            return Material(
+                              elevation: 6,
+                              color: Colors.transparent,
+                              shadowColor: Colors.black45,
+                              borderRadius: BorderRadius.circular(12),
+                              child: child,
+                            );
+                          },
                       onReorder: (oldIndex, newIndex) {
                         setState(() {
                           if (oldIndex < newIndex) newIndex -= 1;
@@ -599,7 +720,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                         final img = _images[index];
                         return AppCard(
                           key: ValueKey(img.id),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           child: Row(
                             children: [
                               // Interactive Drag & Drop Reorder Handle
@@ -608,22 +732,32 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                                 child: MouseRegion(
                                   cursor: SystemMouseCursors.grab,
                                   child: Tooltip(
-                                    message: 'Click & drag to rearrange page position',
+                                    message:
+                                        'Click & drag to rearrange page position',
                                     child: Container(
                                       color: Colors.transparent,
-                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 6,
+                                      ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(Icons.drag_indicator, color: AppColors.primaryBlue, size: 22),
+                                          const Icon(
+                                            Icons.drag_indicator,
+                                            color: AppColors.primaryBlue,
+                                            size: 22,
+                                          ),
                                           const SizedBox(width: 8),
                                           Container(
                                             width: 28,
                                             height: 28,
                                             alignment: Alignment.center,
                                             decoration: BoxDecoration(
-                                              color: AppColors.primaryBlue.withOpacity(0.12),
-                                              borderRadius: BorderRadius.circular(6),
+                                              color: AppColors.primaryBlue
+                                                  .withOpacity(0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
                                             ),
                                             child: Text(
                                               '${index + 1}',
@@ -650,10 +784,17 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                                   height: 52,
                                   color: Colors.black12,
                                   child: RotatedBox(
-                                    quarterTurns: (img.rotationDegrees ~/ 90) % 4,
+                                    quarterTurns:
+                                        (img.rotationDegrees ~/ 90) % 4,
                                     child: img.thumbnailBytes != null
-                                        ? Image.memory(img.thumbnailBytes!, fit: BoxFit.cover)
-                                        : Image.file(File(img.path), fit: BoxFit.cover),
+                                        ? Image.memory(
+                                            img.thumbnailBytes!,
+                                            fit: BoxFit.cover,
+                                          )
+                                        : Image.file(
+                                            File(img.path),
+                                            fit: BoxFit.cover,
+                                          ),
                                   ),
                                 ),
                               ),
@@ -666,23 +807,37 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                                   children: [
                                     Text(
                                       img.name,
-                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13.5,
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 4),
                                     Row(
                                       children: [
-                                        MetricBadge(label: img.format.toUpperCase()),
+                                        MetricBadge(
+                                          label: img.format.toUpperCase(),
+                                        ),
                                         const SizedBox(width: 6),
-                                        MetricBadge(label: FileUtils.formatBytes(img.sizeBytes)),
-                                        if (img.width > 0 && img.height > 0) ...[
+                                        MetricBadge(
+                                          label: FileUtils.formatBytes(
+                                            img.sizeBytes,
+                                          ),
+                                        ),
+                                        if (img.width > 0 &&
+                                            img.height > 0) ...[
                                           const SizedBox(width: 6),
-                                          MetricBadge(label: '${img.width}×${img.height}'),
+                                          MetricBadge(
+                                            label: '${img.width}×${img.height}',
+                                          ),
                                         ],
                                         if (img.rotationDegrees != 0) ...[
                                           const SizedBox(width: 6),
-                                          MetricBadge(label: '${img.rotationDegrees}°'),
+                                          MetricBadge(
+                                            label: '${img.rotationDegrees}°',
+                                          ),
                                         ],
                                       ],
                                     ),
@@ -694,12 +849,19 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                               IconButton(
                                 icon: const Icon(Icons.arrow_upward, size: 18),
                                 tooltip: 'Move Page Up',
-                                onPressed: index > 0 ? () => _moveImage(index, index - 1) : null,
+                                onPressed: index > 0
+                                    ? () => _moveImage(index, index - 1)
+                                    : null,
                               ),
                               IconButton(
-                                icon: const Icon(Icons.arrow_downward, size: 18),
+                                icon: const Icon(
+                                  Icons.arrow_downward,
+                                  size: 18,
+                                ),
                                 tooltip: 'Move Page Down',
-                                onPressed: index < _images.length - 1 ? () => _moveImage(index, index + 1) : null,
+                                onPressed: index < _images.length - 1
+                                    ? () => _moveImage(index, index + 1)
+                                    : null,
                               ),
                               IconButton(
                                 icon: const Icon(Icons.rotate_left, size: 18),
@@ -712,20 +874,29 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                                 onPressed: () => _rotateImage(index, 90),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.visibility_outlined, size: 18),
+                                icon: const Icon(
+                                  Icons.visibility_outlined,
+                                  size: 18,
+                                ),
                                 tooltip: 'Inspect Preview',
                                 onPressed: () {
                                   ImagePreviewDialog.show(
                                     context,
                                     imageFile: img,
-                                    onRotateLeft: () => _rotateImage(index, 270),
-                                    onRotateRight: () => _rotateImage(index, 90),
+                                    onRotateLeft: () =>
+                                        _rotateImage(index, 270),
+                                    onRotateRight: () =>
+                                        _rotateImage(index, 90),
                                     onDelete: () => _removeImage(index),
                                   );
                                 },
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                  color: Colors.redAccent,
+                                ),
                                 tooltip: 'Remove Page',
                                 onPressed: () => _removeImage(index),
                               ),
@@ -779,10 +950,16 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                     value: _config.pageSize,
                     decoration: const InputDecoration(labelText: 'Page Size'),
                     items: AppPdfPageSize.values.map((s) {
-                      return DropdownMenuItem(value: s, child: Text(s.label, overflow: TextOverflow.ellipsis));
+                      return DropdownMenuItem(
+                        value: s,
+                        child: Text(s.label, overflow: TextOverflow.ellipsis),
+                      );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _config = _config.copyWith(pageSize: val));
+                      if (val != null)
+                        setState(
+                          () => _config = _config.copyWith(pageSize: val),
+                        );
                     },
                   ),
                   const SizedBox(height: 14),
@@ -793,10 +970,16 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                     value: _config.orientation,
                     decoration: const InputDecoration(labelText: 'Orientation'),
                     items: AppPdfOrientation.values.map((o) {
-                      return DropdownMenuItem(value: o, child: Text(o.label, overflow: TextOverflow.ellipsis));
+                      return DropdownMenuItem(
+                        value: o,
+                        child: Text(o.label, overflow: TextOverflow.ellipsis),
+                      );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _config = _config.copyWith(orientation: val));
+                      if (val != null)
+                        setState(
+                          () => _config = _config.copyWith(orientation: val),
+                        );
                     },
                   ),
                   const SizedBox(height: 14),
@@ -807,10 +990,16 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                     value: _config.margins,
                     decoration: const InputDecoration(labelText: 'Margins'),
                     items: AppPdfMargins.values.map((m) {
-                      return DropdownMenuItem(value: m, child: Text(m.label, overflow: TextOverflow.ellipsis));
+                      return DropdownMenuItem(
+                        value: m,
+                        child: Text(m.label, overflow: TextOverflow.ellipsis),
+                      );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _config = _config.copyWith(margins: val));
+                      if (val != null)
+                        setState(
+                          () => _config = _config.copyWith(margins: val),
+                        );
                     },
                   ),
                   const SizedBox(height: 14),
@@ -819,12 +1008,20 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                   DropdownButtonFormField<AppPdfImageFit>(
                     isExpanded: true,
                     value: _config.imageFit,
-                    decoration: const InputDecoration(labelText: 'Image Fit Mode'),
+                    decoration: const InputDecoration(
+                      labelText: 'Image Fit Mode',
+                    ),
                     items: AppPdfImageFit.values.map((f) {
-                      return DropdownMenuItem(value: f, child: Text(f.label, overflow: TextOverflow.ellipsis));
+                      return DropdownMenuItem(
+                        value: f,
+                        child: Text(f.label, overflow: TextOverflow.ellipsis),
+                      );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _config = _config.copyWith(imageFit: val));
+                      if (val != null)
+                        setState(
+                          () => _config = _config.copyWith(imageFit: val),
+                        );
                     },
                   ),
                   const SizedBox(height: 14),
@@ -833,12 +1030,20 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                   DropdownButtonFormField<AppPdfImagesPerPage>(
                     isExpanded: true,
                     value: _config.imagesPerPage,
-                    decoration: const InputDecoration(labelText: 'Images per Page'),
+                    decoration: const InputDecoration(
+                      labelText: 'Images per Page',
+                    ),
                     items: AppPdfImagesPerPage.values.map((p) {
-                      return DropdownMenuItem(value: p, child: Text(p.label, overflow: TextOverflow.ellipsis));
+                      return DropdownMenuItem(
+                        value: p,
+                        child: Text(p.label, overflow: TextOverflow.ellipsis),
+                      );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _config = _config.copyWith(imagesPerPage: val));
+                      if (val != null)
+                        setState(
+                          () => _config = _config.copyWith(imagesPerPage: val),
+                        );
                     },
                   ),
                   const SizedBox(height: 16),
@@ -847,18 +1052,28 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                   Material(
                     color: Colors.transparent,
                     child: SwitchListTile(
-                      title: const Text('Add Page Numbers', style: TextStyle(fontSize: 13.5)),
+                      title: const Text(
+                        'Add Page Numbers',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
                       value: _config.showPageNumbers,
-                      onChanged: (v) => setState(() => _config = _config.copyWith(showPageNumbers: v)),
+                      onChanged: (v) => setState(
+                        () => _config = _config.copyWith(showPageNumbers: v),
+                      ),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
                   Material(
                     color: Colors.transparent,
                     child: SwitchListTile(
-                      title: const Text('Convert to Grayscale', style: TextStyle(fontSize: 13.5)),
+                      title: const Text(
+                        'Convert to Grayscale',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
                       value: _config.grayscale,
-                      onChanged: (v) => setState(() => _config = _config.copyWith(grayscale: v)),
+                      onChanged: (v) => setState(
+                        () => _config = _config.copyWith(grayscale: v),
+                      ),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -870,11 +1085,18 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                   // ==========================================
                   Row(
                     children: [
-                      const Icon(Icons.speed_outlined, color: AppColors.primaryBlue, size: 20),
+                      const Icon(
+                        Icons.speed_outlined,
+                        color: AppColors.primaryBlue,
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
                       const Text(
                         'File Size Optimizer',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),
@@ -883,30 +1105,46 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                   DropdownButtonFormField<PdfCompressionMode>(
                     isExpanded: true,
                     value: _config.compressionMode,
-                    decoration: const InputDecoration(labelText: 'Compression Strategy'),
+                    decoration: const InputDecoration(
+                      labelText: 'Compression Strategy',
+                    ),
                     items: PdfCompressionMode.values.map((m) {
-                      return DropdownMenuItem(value: m, child: Text(m.label, overflow: TextOverflow.ellipsis));
+                      return DropdownMenuItem(
+                        value: m,
+                        child: Text(m.label, overflow: TextOverflow.ellipsis),
+                      );
                     }).toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _config = _config.copyWith(compressionMode: val));
+                      if (val != null)
+                        setState(
+                          () =>
+                              _config = _config.copyWith(compressionMode: val),
+                        );
                     },
                   ),
                   const SizedBox(height: 12),
 
-                  if (_config.compressionMode == PdfCompressionMode.targetSize) ...[
+                  if (_config.compressionMode ==
+                      PdfCompressionMode.targetSize) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppColors.primaryBlue.withOpacity(0.08),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.primaryBlue.withOpacity(0.3)),
+                        border: Border.all(
+                          color: AppColors.primaryBlue.withOpacity(0.3),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.auto_awesome, size: 16, color: AppColors.primaryBlue),
+                              Icon(
+                                Icons.auto_awesome,
+                                size: 16,
+                                color: AppColors.primaryBlue,
+                              ),
                               SizedBox(width: 6),
                               Expanded(
                                 child: Text(
@@ -938,7 +1176,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                                   keyboardType: TextInputType.number,
                                   decoration: const InputDecoration(
                                     labelText: 'Target Limit',
-                                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 8,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -949,14 +1190,24 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                                   isExpanded: true,
                                   value: _targetUnit,
                                   decoration: const InputDecoration(
-                                    contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 8,
+                                    ),
                                   ),
                                   items: const [
-                                    DropdownMenuItem(value: 'MB', child: Text('MB')),
-                                    DropdownMenuItem(value: 'KB', child: Text('KB')),
+                                    DropdownMenuItem(
+                                      value: 'MB',
+                                      child: Text('MB'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'KB',
+                                      child: Text('KB'),
+                                    ),
                                   ],
                                   onChanged: (val) {
-                                    if (val != null) setState(() => _targetUnit = val);
+                                    if (val != null)
+                                      setState(() => _targetUnit = val);
                                   },
                                 ),
                               ),
@@ -965,7 +1216,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                           const SizedBox(height: 12),
 
                           // Presets
-                          const Text('Quick Presets:', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          const Text(
+                            'Quick Presets:',
+                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
                           const SizedBox(height: 6),
                           Wrap(
                             spacing: 6,
@@ -996,7 +1250,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                           ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
                           : const Icon(Icons.picture_as_pdf, size: 20),
                       label: Text(

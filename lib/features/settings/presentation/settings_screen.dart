@@ -25,11 +25,17 @@ class SettingsScreen extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Settings & Preferences', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                const Text(
+                  'Settings & Preferences',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   'Configure appearance, output directories, and default processing options',
-                  style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: theme.colorScheme.onSurface.withOpacity(0.6),
+                  ),
                 ),
               ],
             ),
@@ -40,11 +46,17 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Appearance', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Text(
+                    'Appearance',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Choose how Image to PDF looks on your device',
-                    style: TextStyle(fontSize: 12.5, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   SegmentedButton<ThemeMode>(
@@ -67,7 +79,9 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                     selected: {settings.themeMode},
                     onSelectionChanged: (set) {
-                      ref.read(settingsProvider.notifier).setThemeMode(set.first);
+                      ref
+                          .read(settingsProvider.notifier)
+                          .setThemeMode(set.first);
                     },
                   ),
                 ],
@@ -80,27 +94,45 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Default Destination Directory', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Text(
+                    'Default Destination Directory',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Converted files and generated PDFs are saved here by default',
-                    style: TextStyle(fontSize: 12.5, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.4),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest.withOpacity(0.4),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.folder_open, color: AppColors.primaryBlue, size: 20),
+                        const Icon(
+                          Icons.folder_open,
+                          color: AppColors.primaryBlue,
+                          size: 20,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             settings.defaultOutputDirectory,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -109,9 +141,12 @@ class SettingsScreen extends ConsumerWidget {
                           icon: const Icon(Icons.edit_outlined, size: 18),
                           tooltip: 'Change Destination Folder',
                           onPressed: () async {
-                            final chosen = await FileService.pickOutputDirectory();
+                            final chosen =
+                                await FileService.pickOutputDirectory();
                             if (chosen != null && chosen.isNotEmpty) {
-                              ref.read(settingsProvider.notifier).setOutputDirectory(chosen);
+                              ref
+                                  .read(settingsProvider.notifier)
+                                  .setOutputDirectory(chosen);
                             }
                           },
                         ),
@@ -122,9 +157,13 @@ class SettingsScreen extends ConsumerWidget {
                   Material(
                     color: Colors.transparent,
                     child: SwitchListTile(
-                      title: const Text('Auto-open file after processing', style: TextStyle(fontSize: 13.5)),
+                      title: const Text(
+                        'Auto-open file after processing',
+                        style: TextStyle(fontSize: 13.5),
+                      ),
                       value: settings.autoOpenAfterProcessing,
-                      onChanged: (v) => ref.read(settingsProvider.notifier).setAutoOpen(v),
+                      onChanged: (v) =>
+                          ref.read(settingsProvider.notifier).setAutoOpen(v),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -138,11 +177,17 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Maintenance & Privacy', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Text(
+                    'Maintenance & Privacy',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     '100% offline application. No analytics, tracking, or cloud uploads.',
-                    style: TextStyle(fontSize: 12.5, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                    ),
                   ),
                   const SizedBox(height: 14),
                   OutlinedButton.icon(
@@ -150,11 +195,18 @@ class SettingsScreen extends ConsumerWidget {
                       await FileService.cleanTempProcessingDirectory();
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Temporary processing cache cleared successfully.')),
+                          const SnackBar(
+                            content: Text(
+                              'Temporary processing cache cleared successfully.',
+                            ),
+                          ),
                         );
                       }
                     },
-                    icon: const Icon(Icons.cleaning_services_outlined, size: 18),
+                    icon: const Icon(
+                      Icons.cleaning_services_outlined,
+                      size: 18,
+                    ),
                     label: const Text('Clear Temporary Cache'),
                   ),
                 ],
@@ -167,21 +219,45 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('System Information & Platform Support', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Text(
+                    'System Information & Platform Support',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
                   const SizedBox(height: 12),
                   _infoRow('Application Name', AppConstants.appName),
-                  _infoRow('Version', '${AppConstants.appVersion} (Production Build)'),
-                  _infoRow('Operating System', Platform.operatingSystem.toUpperCase()),
+                  _infoRow(
+                    'Version',
+                    '${AppConstants.appVersion} (Production Build)',
+                  ),
+                  _infoRow(
+                    'Operating System',
+                    Platform.operatingSystem.toUpperCase(),
+                  ),
                   _infoRow('Dart / Flutter SDK', '3.12 / Flutter Stable'),
-                  _infoRow('Execution Architecture', 'Local CPU Isolates (Offline)'),
-                  _infoRow('Storage Security', 'Scoped Storage / Desktop Sandbox Verified'),
+                  _infoRow(
+                    'Execution Architecture',
+                    'Local CPU Isolates (Offline)',
+                  ),
+                  _infoRow(
+                    'Storage Security',
+                    'Scoped Storage / Desktop Sandbox Verified',
+                  ),
                   const SizedBox(height: 12),
-                  const Text('Fully Supported Image Encoders & Decoders:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  const Text(
+                    'Fully Supported Image Encoders & Decoders:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: AppConstants.supportedImageExtensions.map((e) => MetricBadge(label: e.toUpperCase())).toList(),
+                    children: AppConstants.supportedImageExtensions
+                        .map((e) => MetricBadge(label: e.toUpperCase()))
+                        .toList(),
                   ),
                 ],
               ),
@@ -199,7 +275,10 @@ class SettingsScreen extends ConsumerWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(fontSize: 13, color: Colors.grey)),
-          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
         ],
       ),
     );

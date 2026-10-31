@@ -100,7 +100,8 @@ class _AppScaffoldState extends State<AppScaffold> {
     if (!isDesktop) {
       // Mobile / Compact Layout
       return Scaffold(
-        appBar: widget.appBar ??
+        appBar:
+            widget.appBar ??
             AppBar(
               leading: Padding(
                 padding: const EdgeInsets.all(8.0),
@@ -109,7 +110,10 @@ class _AppScaffoldState extends State<AppScaffold> {
                   child: Image.asset(
                     'asset/icon.png',
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.picture_as_pdf, color: AppColors.primaryBlue),
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.picture_as_pdf,
+                      color: AppColors.primaryBlue,
+                    ),
                   ),
                 ),
               ),
@@ -216,7 +220,10 @@ class _AppScaffoldState extends State<AppScaffold> {
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
-                                  colors: [AppColors.primaryBlue, AppColors.accentCyan],
+                                  colors: [
+                                    AppColors.primaryBlue,
+                                    AppColors.accentCyan,
+                                  ],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                 ),
@@ -267,7 +274,10 @@ class _AppScaffoldState extends State<AppScaffold> {
                 // Nav Items
                 Expanded(
                   child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 10,
+                    ),
                     itemCount: AppScaffold.sections.length,
                     separatorBuilder: (_, idx) {
                       if (idx == 5) {
@@ -294,8 +304,8 @@ class _AppScaffoldState extends State<AppScaffold> {
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? (isDark
-                                    ? AppColors.primaryBlue.withOpacity(0.2)
-                                    : AppColors.primaryBlue.withOpacity(0.1))
+                                      ? AppColors.primaryBlue.withOpacity(0.2)
+                                      : AppColors.primaryBlue.withOpacity(0.1))
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
@@ -315,7 +325,9 @@ class _AppScaffoldState extends State<AppScaffold> {
                                 size: 20,
                                 color: isSelected
                                     ? AppColors.primaryBlue
-                                    : theme.colorScheme.onSurface.withOpacity(0.7),
+                                    : theme.colorScheme.onSurface.withOpacity(
+                                        0.7,
+                                      ),
                               ),
                               if (!_isSidebarCollapsed) ...[
                                 const SizedBox(width: 12),
@@ -359,7 +371,9 @@ class _AppScaffoldState extends State<AppScaffold> {
                             'v${AppConstants.appVersion} • Offline',
                             style: TextStyle(
                               fontSize: 11,
-                              color: theme.colorScheme.onSurface.withOpacity(0.4),
+                              color: theme.colorScheme.onSurface.withOpacity(
+                                0.4,
+                              ),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

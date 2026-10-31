@@ -33,7 +33,9 @@ class PdfCreationService {
     required String outputPath,
   }) async {
     final startTime = DateTime.now();
-    final validImages = images.where((img) => img.isValid && File(img.path).existsSync()).toList();
+    final validImages = images
+        .where((img) => img.isValid && File(img.path).existsSync())
+        .toList();
 
     if (validImages.isEmpty) {
       return PdfOptimizationResult(
@@ -48,7 +50,10 @@ class PdfCreationService {
       );
     }
 
-    final totalOriginalBytes = validImages.fold<int>(0, (sum, f) => sum + f.sizeBytes);
+    final totalOriginalBytes = validImages.fold<int>(
+      0,
+      (sum, f) => sum + f.sizeBytes,
+    );
 
     final params = PdfCreationParams(
       imagePaths: validImages.map((e) => e.path).toList(),
@@ -83,14 +88,19 @@ class PdfCreationService {
     required List<AppImageFile> images,
     required PdfCreationConfig config,
   }) async {
-    final validImages = images.where((i) => i.isValid && File(i.path).existsSync()).toList();
+    final validImages = images
+        .where((i) => i.isValid && File(i.path).existsSync())
+        .toList();
     if (validImages.isEmpty) {
       final doc = pw.Document();
       doc.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a4,
           build: (ctx) => pw.Center(
-            child: pw.Text('No images selected', style: const pw.TextStyle(fontSize: 18)),
+            child: pw.Text(
+              'No images selected',
+              style: const pw.TextStyle(fontSize: 18),
+            ),
           ),
         ),
       );
@@ -112,7 +122,9 @@ class PdfCreationService {
   // ISOLATE IMPLEMENTATIONS
   // -------------------------------------------------------------
 
-  static Future<_IsolateResult> _runPdfGenerationIsolate(PdfCreationParams params) async {
+  static Future<_IsolateResult> _runPdfGenerationIsolate(
+    PdfCreationParams params,
+  ) async {
     try {
       final config = params.config;
       final targetBytes = config.targetSizeKb * 1024;
@@ -122,7 +134,9 @@ class PdfCreationService {
       } else {
         // Standard quality modes: Best Quality (92), Balanced (80), Smallest (55)
         final quality = config.compressionMode.defaultQuality;
-        final scale = config.compressionMode == PdfCompressionMode.smallestSize ? 0.75 : 1.0;
+        final scale = config.compressionMode == PdfCompressionMode.smallestSize
+            ? 0.75
+            : 1.0;
 
         final pdfBytes = await _buildPdfBytes(
           params: params,
@@ -140,7 +154,8 @@ class PdfCreationService {
           qualityLevelUsed: '${config.compressionMode.label} ($quality%)',
           targetAchieved: true,
           isSuccess: true,
-          message: 'PDF generated successfully with ${config.compressionMode.label}.',
+          message:
+              'PDF generated successfully with ${config.compressionMode.label}.',
           outputPath: params.outputPath,
           iterationsCount: 1,
         );
@@ -320,12 +335,19 @@ class PdfCreationService {
         final newW = (image.width * scale).round();
         final newH = (image.height * scale).round();
         if (newW > 10 && newH > 10) {
-          image = img.copyResize(image, width: newW, height: newH, interpolation: img.Interpolation.linear);
+          image = img.copyResize(
+            image,
+            width: newW,
+            height: newH,
+            interpolation: img.Interpolation.linear,
+          );
         }
       }
 
       // Encode as JPEG with selected quality
-      final compressedJpg = Uint8List.fromList(img.encodeJpg(image, quality: quality));
+      final compressedJpg = Uint8List.fromList(
+        img.encodeJpg(image, quality: quality),
+      );
       preparedImages.add(pw.MemoryImage(compressedJpg));
     }
 
@@ -366,9 +388,7 @@ class PdfCreationService {
                 fit = pw.BoxFit.fill;
               }
 
-              content = pw.Center(
-                child: pw.Image(imgWidget, fit: fit),
-              );
+              content = pw.Center(child: pw.Image(imgWidget, fit: fit));
             } else {
               // Multi-image grid layout
               content = pw.GridView(
@@ -399,7 +419,10 @@ class PdfCreationService {
                     alignment: pw.Alignment.bottomCenter,
                     child: pw.Text(
                       'Page ${context.pageNumber} of ${context.pagesCount}',
-                      style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+                      style: const pw.TextStyle(
+                        fontSize: 9,
+                        color: PdfColors.grey700,
+                      ),
                     ),
                   ),
                 ),
@@ -413,7 +436,9 @@ class PdfCreationService {
     return await pdf.save();
   }
 
-  static Future<Uint8List> _generatePreviewInIsolate(PdfCreationParams params) async {
+  static Future<Uint8List> _generatePreviewInIsolate(
+    PdfCreationParams params,
+  ) async {
     return await _buildPdfBytes(
       params: params,
       quality: 75,

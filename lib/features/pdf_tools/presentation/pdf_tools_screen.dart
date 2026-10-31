@@ -64,13 +64,19 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     if (!mounted) return;
     if (files.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select at least 2 PDF files to merge.')),
+        const SnackBar(
+          content: Text('Please select at least 2 PDF files to merge.'),
+        ),
       );
       return;
     }
 
     final outDir = ref.read(settingsProvider).defaultOutputDirectory;
-    final outPath = FileUtils.getSafeUniquePath(outDir, 'Merged_Document', 'pdf');
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      'Merged_Document',
+      'pdf',
+    );
 
     setState(() => _isProcessing = true);
     try {
@@ -98,12 +104,18 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     setState(() => _isProcessing = true);
     try {
       final startTime = DateTime.now();
-      final generated = await PdfToolsService.splitPdf(inputPath: files.first, outputDirectory: outDir);
+      final generated = await PdfToolsService.splitPdf(
+        inputPath: files.first,
+        outputDirectory: outDir,
+      );
       final duration = DateTime.now().difference(startTime);
 
       await _recordHistory('Split PDF', files, generated.first, duration);
       if (mounted) {
-        _showSuccessDialog('PDF Split into ${generated.length} pages', generated.first);
+        _showSuccessDialog(
+          'PDF Split into ${generated.length} pages',
+          generated.first,
+        );
       }
     } catch (e) {
       _showError('Split failed: $e');
@@ -118,12 +130,19 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
 
     final outDir = ref.read(settingsProvider).defaultOutputDirectory;
     final base = FileUtils.getFileNameWithoutExtension(files.first);
-    final outPath = FileUtils.getSafeUniquePath(outDir, '${base}_compressed', 'pdf');
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      '${base}_compressed',
+      'pdf',
+    );
 
     setState(() => _isProcessing = true);
     try {
       final startTime = DateTime.now();
-      await PdfToolsService.compressPdf(inputPath: files.first, outputPath: outPath);
+      await PdfToolsService.compressPdf(
+        inputPath: files.first,
+        outputPath: outPath,
+      );
       final duration = DateTime.now().difference(startTime);
 
       await _recordHistory('Compress PDF', files, outPath, duration);
@@ -159,8 +178,14 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Extract')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Extract'),
+          ),
         ],
       ),
     );
@@ -176,7 +201,11 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     if (pageNums.isEmpty) return;
 
     final outDir = ref.read(settingsProvider).defaultOutputDirectory;
-    final outPath = FileUtils.getSafeUniquePath(outDir, 'Extracted_Pages', 'pdf');
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      'Extracted_Pages',
+      'pdf',
+    );
 
     setState(() => _isProcessing = true);
     try {
@@ -223,14 +252,21 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
                     ButtonSegment(value: 270, label: Text('270° CCW')),
                   ],
                   selected: {selectedAngle},
-                  onSelectionChanged: (set) => setDState(() => selectedAngle = set.first),
+                  onSelectionChanged: (set) =>
+                      setDState(() => selectedAngle = set.first),
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Rotate')),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Rotate'),
+            ),
           ],
         ),
       ),
@@ -239,7 +275,11 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     if (confirmed != true || !mounted) return;
 
     final outDir = ref.read(settingsProvider).defaultOutputDirectory;
-    final outPath = FileUtils.getSafeUniquePath(outDir, 'Rotated_Document', 'pdf');
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      'Rotated_Document',
+      'pdf',
+    );
 
     setState(() => _isProcessing = true);
     try {
@@ -284,8 +324,14 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Remove')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Remove'),
+          ),
         ],
       ),
     );
@@ -300,7 +346,11 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     if (pagesToRemove.isEmpty) return;
 
     final outDir = ref.read(settingsProvider).defaultOutputDirectory;
-    final outPath = FileUtils.getSafeUniquePath(outDir, 'Removed_Pages_Document', 'pdf');
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      'Removed_Pages_Document',
+      'pdf',
+    );
 
     setState(() => _isProcessing = true);
     try {
@@ -328,12 +378,19 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     if (!mounted || files.isEmpty) return;
 
     final outDir = ref.read(settingsProvider).defaultOutputDirectory;
-    final outPath = FileUtils.getSafeUniquePath(outDir, 'Numbered_Document', 'pdf');
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      'Numbered_Document',
+      'pdf',
+    );
 
     setState(() => _isProcessing = true);
     try {
       final startTime = DateTime.now();
-      await PdfToolsService.addPageNumbers(inputPath: files.first, outputPath: outPath);
+      await PdfToolsService.addPageNumbers(
+        inputPath: files.first,
+        outputPath: outPath,
+      );
       final duration = DateTime.now().difference(startTime);
 
       await _recordHistory('Add Page Numbers', files, outPath, duration);
@@ -361,8 +418,14 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
           decoration: const InputDecoration(labelText: 'Watermark Text'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Apply')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Apply'),
+          ),
         ],
       ),
     );
@@ -370,7 +433,11 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     if (confirmed != true || textCtrl.text.trim().isEmpty || !mounted) return;
 
     final outDir = ref.read(settingsProvider).defaultOutputDirectory;
-    final outPath = FileUtils.getSafeUniquePath(outDir, 'Watermarked_Document', 'pdf');
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      'Watermarked_Document',
+      'pdf',
+    );
 
     setState(() => _isProcessing = true);
     try {
@@ -405,11 +472,19 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         content: TextField(
           controller: pwdCtrl,
           obscureText: true,
-          decoration: const InputDecoration(labelText: 'Document Open Password'),
+          decoration: const InputDecoration(
+            labelText: 'Document Open Password',
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Encrypt')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Encrypt'),
+          ),
         ],
       ),
     );
@@ -417,7 +492,11 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     if (confirmed != true || pwdCtrl.text.isEmpty || !mounted) return;
 
     final outDir = ref.read(settingsProvider).defaultOutputDirectory;
-    final outPath = FileUtils.getSafeUniquePath(outDir, 'Protected_Document', 'pdf');
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      'Protected_Document',
+      'pdf',
+    );
 
     setState(() => _isProcessing = true);
     try {
@@ -455,8 +534,14 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
           decoration: const InputDecoration(labelText: 'Authorized Password'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Unlock')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Unlock'),
+          ),
         ],
       ),
     );
@@ -464,7 +549,11 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     if (confirmed != true || pwdCtrl.text.isEmpty || !mounted) return;
 
     final outDir = ref.read(settingsProvider).defaultOutputDirectory;
-    final outPath = FileUtils.getSafeUniquePath(outDir, 'Unlocked_Document', 'pdf');
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      'Unlocked_Document',
+      'pdf',
+    );
 
     setState(() => _isProcessing = true);
     try {
@@ -511,16 +600,25 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
                 _metaRow('Author:', meta.author),
                 _metaRow('Subject:', meta.subject),
                 _metaRow('Total Pages:', '${meta.pageCount}'),
-                _metaRow('File Size:', FileUtils.formatBytes(meta.fileSizeBytes)),
+                _metaRow(
+                  'File Size:',
+                  FileUtils.formatBytes(meta.fileSizeBytes),
+                ),
                 _metaRow('Creator / Tool:', meta.creator),
                 _metaRow('Producer:', meta.producer),
                 if (meta.creationDate != null)
-                  _metaRow('Creation Date:', meta.creationDate!.toLocal().toString()),
+                  _metaRow(
+                    'Creation Date:',
+                    meta.creationDate!.toLocal().toString(),
+                  ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
           ],
         ),
       );
@@ -541,7 +639,14 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         children: [
           SizedBox(
             width: 110,
-            child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: Colors.grey,
+              ),
+            ),
           ),
           Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
         ],
@@ -549,11 +654,21 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     );
   }
 
-  Future<void> _recordHistory(String op, List<String> inputs, String output, Duration dur) async {
+  Future<void> _recordHistory(
+    String op,
+    List<String> inputs,
+    String output,
+    Duration dur,
+  ) async {
     final outBytes = File(output).existsSync() ? File(output).lengthSync() : 0;
-    final inBytes = inputs.fold<int>(0, (s, p) => s + (File(p).existsSync() ? File(p).lengthSync() : 0));
+    final inBytes = inputs.fold<int>(
+      0,
+      (s, p) => s + (File(p).existsSync() ? File(p).lengthSync() : 0),
+    );
 
-    await ref.read(historyListProvider.notifier).addEntry(
+    await ref
+        .read(historyListProvider.notifier)
+        .addEntry(
           HistoryEntry(
             id: DateTime.now().millisecondsSinceEpoch.toString(),
             operationType: op,
@@ -574,14 +689,24 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.check_circle, color: AppColors.successGreen, size: 24),
+            const Icon(
+              Icons.check_circle,
+              color: AppColors.successGreen,
+              size: 24,
+            ),
             const SizedBox(width: 8),
-            Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         content: Text('File created at:\n$outputPath'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
           OutlinedButton.icon(
             onPressed: () => FileService.shareFile(outputPath),
             icon: const Icon(Icons.share, size: 16),
@@ -602,9 +727,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
 
   void _showError(String msg) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: Colors.red),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
     }
   }
 
@@ -623,11 +748,20 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('PDF Tools Suite', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                    const Text(
+                      'PDF Tools Suite',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       'Comprehensive offline PDF utilities for merging, splitting, compressing, watermarking & protecting',
-                      style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurface.withOpacity(0.6),
+                      ),
                     ),
                   ],
                 ),
@@ -656,8 +790,8 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
                 final cols = constraints.maxWidth > 950
                     ? 3
                     : constraints.maxWidth > 650
-                        ? 2
-                        : 1;
+                    ? 2
+                    : 1;
 
                 return GridView.count(
                   crossAxisCount: cols,
@@ -668,7 +802,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
                   childAspectRatio: cols == 1 ? 2.8 : 1.7,
                   children: PdfToolType.values.map((tool) {
                     return AppCard(
-                      onTap: _isProcessing ? null : () => _handleToolSelected(tool),
+                      onTap: _isProcessing
+                          ? null
+                          : () => _handleToolSelected(tool),
                       padding: const EdgeInsets.all(18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -683,19 +819,39 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
                                   color: AppColors.primaryBlue.withOpacity(0.1),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: Icon(tool.icon, color: AppColors.primaryBlue, size: 22),
+                                child: Icon(
+                                  tool.icon,
+                                  color: AppColors.primaryBlue,
+                                  size: 22,
+                                ),
                               ),
-                              Icon(Icons.arrow_forward_rounded, size: 16, color: theme.colorScheme.onSurface.withOpacity(0.4)),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 16,
+                                color: theme.colorScheme.onSurface.withOpacity(
+                                  0.4,
+                                ),
+                              ),
                             ],
                           ),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(tool.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                              Text(
+                                tool.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
                               const SizedBox(height: 4),
                               Text(
                                 tool.description,
-                                style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.colorScheme.onSurface
+                                      .withOpacity(0.6),
+                                ),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),

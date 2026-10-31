@@ -42,11 +42,17 @@ class HistoryEntry {
     return HistoryEntry(
       id: json['id'] as String,
       operationType: json['operationType'] as String,
-      inputFiles: (json['inputFiles'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
+      inputFiles:
+          (json['inputFiles'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
       outputFile: json['outputFile'] as String? ?? '',
       inputTotalBytes: json['inputTotalBytes'] as int? ?? 0,
       outputBytes: json['outputBytes'] as int? ?? 0,
-      timestamp: DateTime.tryParse(json['timestamp'] as String? ?? '') ?? DateTime.now(),
+      timestamp:
+          DateTime.tryParse(json['timestamp'] as String? ?? '') ??
+          DateTime.now(),
       duration: Duration(milliseconds: json['durationMs'] as int? ?? 0),
       isSuccess: json['isSuccess'] as bool? ?? true,
       notes: json['notes'] as String?,

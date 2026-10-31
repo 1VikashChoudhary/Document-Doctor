@@ -63,9 +63,16 @@ class _MainNavigationHostState extends State<MainNavigationHost> {
   }
 
   void _handleQuickImport(List<String> paths) {
+    if (paths.isEmpty) return;
     setState(() {
-      _queuedImportFiles = paths;
+      _queuedImportFiles = List<String>.from(paths);
       _selectedIndex = 1; // Jump to Image to PDF
+    });
+  }
+
+  void _clearQueuedImport() {
+    setState(() {
+      _queuedImportFiles = null;
     });
   }
 
@@ -78,6 +85,7 @@ class _MainNavigationHostState extends State<MainNavigationHost> {
       ),
       ImageToPdfScreen(
         initialFiles: _queuedImportFiles,
+        onInitialFilesConsumed: _clearQueuedImport,
       ),
       const ImageConverterScreen(),
       const ImageResizerScreen(),

@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/models/batch_task.dart';
 
-final batchEngineProvider = NotifierProvider<BatchEngineNotifier, List<BatchTask>>(BatchEngineNotifier.new);
+final batchEngineProvider =
+    NotifierProvider<BatchEngineNotifier, List<BatchTask>>(
+      BatchEngineNotifier.new,
+    );
 
 class BatchEngineNotifier extends Notifier<List<BatchTask>> {
   @override
@@ -24,7 +27,7 @@ class BatchEngineNotifier extends Notifier<List<BatchTask>> {
             progress: progress.clamp(0.0, 1.0),
           )
         else
-          task
+          task,
     ];
   }
 
@@ -44,14 +47,11 @@ class BatchEngineNotifier extends Notifier<List<BatchTask>> {
             completedAt: DateTime.now(),
           )
         else
-          task
+          task,
     ];
   }
 
-  void failTask({
-    required String taskId,
-    required String errorMessage,
-  }) {
+  void failTask({required String taskId, required String errorMessage}) {
     state = [
       for (final task in state)
         if (task.id == taskId)
@@ -61,7 +61,7 @@ class BatchEngineNotifier extends Notifier<List<BatchTask>> {
             completedAt: DateTime.now(),
           )
         else
-          task
+          task,
     ];
   }
 
@@ -69,31 +69,35 @@ class BatchEngineNotifier extends Notifier<List<BatchTask>> {
     state = [
       for (final task in state)
         if (task.id == taskId &&
-            (task.status == BatchTaskStatus.waiting || task.status == BatchTaskStatus.processing))
+            (task.status == BatchTaskStatus.waiting ||
+                task.status == BatchTaskStatus.processing))
           task.copyWith(
             status: BatchTaskStatus.cancelled,
             completedAt: DateTime.now(),
           )
         else
-          task
+          task,
     ];
   }
 
   void cancelAll() {
     state = [
       for (final task in state)
-        if (task.status == BatchTaskStatus.waiting || task.status == BatchTaskStatus.processing)
+        if (task.status == BatchTaskStatus.waiting ||
+            task.status == BatchTaskStatus.processing)
           task.copyWith(
             status: BatchTaskStatus.cancelled,
             completedAt: DateTime.now(),
           )
         else
-          task
+          task,
     ];
   }
 
   void clearCompleted() {
-    state = state.where((task) => task.status != BatchTaskStatus.completed).toList();
+    state = state
+        .where((task) => task.status != BatchTaskStatus.completed)
+        .toList();
   }
 
   void clearAll() {

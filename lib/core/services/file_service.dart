@@ -11,113 +11,149 @@ import 'permission_service.dart';
 class FileService {
   /// Picks multiple image files using the native file picker
   static Future<List<String>> pickImages() async {
-    await PermissionService.requestStoragePermission();
+    try {
+      await PermissionService.requestStoragePermission();
 
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: AppConstants.supportedImageExtensions,
-      dialogTitle: 'Select Images to Convert',
-    );
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: AppConstants.supportedImageExtensions,
+        dialogTitle: 'Select Images to Convert',
+      );
 
-    if (files.isEmpty) {
+      if (files.isEmpty) {
+        return [];
+      }
+
+      final paths = files
+          .map((f) => f.path)
+          .whereType<String>()
+          .where((path) => File(path).existsSync())
+          .toList();
+      paths.sort(
+        (a, b) => FileUtils.naturalCompare(p.basename(a), p.basename(b)),
+      );
+      return paths;
+    } catch (_) {
       return [];
     }
-
-    final paths = files.map((f) => f.path).whereType<String>().where((path) => File(path).existsSync()).toList();
-    paths.sort((a, b) => FileUtils.naturalCompare(p.basename(a), p.basename(b)));
-    return paths;
   }
 
   /// Picks a single image file
   static Future<String?> pickSingleImage() async {
-    await PermissionService.requestStoragePermission();
+    try {
+      await PermissionService.requestStoragePermission();
 
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: AppConstants.supportedImageExtensions,
-      dialogTitle: 'Select Image',
-    );
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: AppConstants.supportedImageExtensions,
+        dialogTitle: 'Select Image',
+      );
 
-    if (file == null || file.path == null) {
+      if (file == null || file.path == null) {
+        return null;
+      }
+
+      final path = file.path!;
+      if (File(path).existsSync()) {
+        return path;
+      }
+      return null;
+    } catch (_) {
       return null;
     }
-
-    final path = file.path!;
-    if (File(path).existsSync()) {
-      return path;
-    }
-    return null;
   }
 
   /// Imports all supported images from a chosen directory
   static Future<List<String>> pickImagesFromFolder() async {
-    await PermissionService.requestStoragePermission();
+    try {
+      await PermissionService.requestStoragePermission();
 
-    final folderPath = await FilePicker.getDirectoryPath(
-      dialogTitle: 'Select Folder Containing Images',
-    );
+      final folderPath = await FilePicker.getDirectoryPath(
+        dialogTitle: 'Select Folder Containing Images',
+      );
 
-    if (folderPath == null || folderPath.isEmpty) {
-      return [];
-    }
+      if (folderPath == null || folderPath.isEmpty) {
+        return [];
+      }
 
-    final dir = Directory(folderPath);
-    if (!dir.existsSync()) {
-      return [];
-    }
+      final dir = Directory(folderPath);
+      if (!dir.existsSync()) {
+        return [];
+      }
 
-    final List<String> imagePaths = [];
-    final entries = dir.listSync(recursive: false, followLinks: false);
-    for (final entity in entries) {
-      if (entity is File) {
-        if (FileUtils.isImageFile(entity.path)) {
-          imagePaths.add(entity.path);
+      final List<String> imagePaths = [];
+      final entries = dir.listSync(recursive: false, followLinks: false);
+      for (final entity in entries) {
+        if (entity is File) {
+          if (FileUtils.isImageFile(entity.path)) {
+            imagePaths.add(entity.path);
+          }
         }
       }
-    }
 
-    imagePaths.sort((a, b) => FileUtils.naturalCompare(p.basename(a), p.basename(b)));
-    return imagePaths;
+      imagePaths.sort(
+        (a, b) => FileUtils.naturalCompare(p.basename(a), p.basename(b)),
+      );
+      return imagePaths;
+    } catch (_) {
+      return [];
+    }
   }
 
   /// Picks one or more PDF files
   static Future<List<String>> pickPdfFiles({bool allowMultiple = true}) async {
-    await PermissionService.requestStoragePermission();
+    try {
+      await PermissionService.requestStoragePermission();
 
-    if (!allowMultiple) {
-      final file = await FilePicker.pickFile(
+      if (!allowMultiple) {
+        final file = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: ['pdf'],
+          dialogTitle: 'Select PDF Document',
+        );
+        if (file != null &&
+            file.path != null &&
+            File(file.path!).existsSync()) {
+          return [file.path!];
+        }
+        return [];
+      }
+
+      final files = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
-        dialogTitle: 'Select PDF Document',
+        dialogTitle: 'Select PDF Documents',
       );
-      if (file != null && file.path != null && File(file.path!).existsSync()) {
-        return [file.path!];
+
+      if (files.isEmpty) {
+        return [];
       }
+
+      final paths = files
+          .map((f) => f.path)
+          .whereType<String>()
+          .where((path) => File(path).existsSync())
+          .toList();
+      paths.sort(
+        (a, b) => FileUtils.naturalCompare(p.basename(a), p.basename(b)),
+      );
+      return paths;
+    } catch (_) {
       return [];
     }
-
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf'],
-      dialogTitle: 'Select PDF Documents',
-    );
-
-    if (files.isEmpty) {
-      return [];
-    }
-
-    final paths = files.map((f) => f.path).whereType<String>().where((path) => File(path).existsSync()).toList();
-    paths.sort((a, b) => FileUtils.naturalCompare(p.basename(a), p.basename(b)));
-    return paths;
   }
 
   /// Prompts user to pick an output directory
   static Future<String?> pickOutputDirectory() async {
-    await PermissionService.requestStoragePermission();
+    try {
+      await PermissionService.requestStoragePermission();
 
-    return await FilePicker.getDirectoryPath(
-      dialogTitle: 'Select Destination Folder',
-    );
+      return await FilePicker.getDirectoryPath(
+        dialogTitle: 'Select Destination Folder',
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Gets the default application output directory (Documents/ImageToPdf or Downloads)

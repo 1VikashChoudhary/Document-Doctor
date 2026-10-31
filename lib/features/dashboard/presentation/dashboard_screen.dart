@@ -27,8 +27,14 @@ class DashboardScreen extends ConsumerWidget {
     final history = ref.watch(historyListProvider);
     final settings = ref.watch(settingsProvider);
 
-    final totalConvertedBytes = history.fold<int>(0, (sum, e) => sum + e.outputBytes);
-    final totalOriginalBytes = history.fold<int>(0, (sum, e) => sum + e.inputTotalBytes);
+    final totalConvertedBytes = history.fold<int>(
+      0,
+      (sum, e) => sum + e.outputBytes,
+    );
+    final totalOriginalBytes = history.fold<int>(
+      0,
+      (sum, e) => sum + e.inputTotalBytes,
+    );
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -80,7 +86,10 @@ class DashboardScreen extends ConsumerWidget {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppColors.primaryBlue.withOpacity(0.12),
                                 borderRadius: BorderRadius.circular(20),
@@ -88,7 +97,11 @@ class DashboardScreen extends ConsumerWidget {
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.shield_outlined, size: 13, color: AppColors.primaryBlue),
+                                  Icon(
+                                    Icons.shield_outlined,
+                                    size: 13,
+                                    color: AppColors.primaryBlue,
+                                  ),
                                   SizedBox(width: 5),
                                   Text(
                                     '100% Local & Offline • Zero Cloud Uploads',
@@ -117,7 +130,9 @@ class DashboardScreen extends ConsumerWidget {
                           'Professional PDF creation, exact target-size compression, format conversion, and multi-file batch processing.',
                           style: TextStyle(
                             fontSize: 14,
-                            color: theme.colorScheme.onSurface.withOpacity(0.65),
+                            color: theme.colorScheme.onSurface.withOpacity(
+                              0.65,
+                            ),
                           ),
                         ),
                       ],
@@ -132,8 +147,10 @@ class DashboardScreen extends ConsumerWidget {
             // Drag and Drop Upload Canvas
             DropTargetZone(
               onFilesDropped: (paths) {
-                onQuickImport(paths);
-                onNavigate(1); // Navigate to Image to PDF
+                if (paths.isNotEmpty) {
+                  onQuickImport(paths);
+                  onNavigate(1);
+                } // Navigate to Image to PDF
               },
             ),
 
@@ -155,8 +172,8 @@ class DashboardScreen extends ConsumerWidget {
                 final crossAxisCount = constraints.maxWidth > 950
                     ? 4
                     : constraints.maxWidth > 600
-                        ? 2
-                        : 1;
+                    ? 2
+                    : 1;
 
                 return GridView.count(
                   crossAxisCount: crossAxisCount,
@@ -168,7 +185,8 @@ class DashboardScreen extends ConsumerWidget {
                   children: [
                     _FeatureQuickCard(
                       title: 'Image to PDF',
-                      subtitle: 'Target size optimizer, layouts, margins & metadata',
+                      subtitle:
+                          'Target size optimizer, layouts, margins & metadata',
                       icon: Icons.picture_as_pdf_outlined,
                       color: AppColors.primaryBlue,
                       onTap: () => onNavigate(1),
@@ -189,7 +207,8 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                     _FeatureQuickCard(
                       title: 'Image Compressor',
-                      subtitle: 'Strict target KB/MB reduction & quality tuning',
+                      subtitle:
+                          'Strict target KB/MB reduction & quality tuning',
                       icon: Icons.compress_outlined,
                       color: AppColors.successGreen,
                       onTap: () => onNavigate(4),
@@ -209,14 +228,26 @@ class DashboardScreen extends ConsumerWidget {
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(child: _buildStorageCard(context, settings, totalConvertedBytes, totalOriginalBytes)),
+                          Expanded(
+                            child: _buildStorageCard(
+                              context,
+                              settings,
+                              totalConvertedBytes,
+                              totalOriginalBytes,
+                            ),
+                          ),
                           const SizedBox(width: 16),
                           Expanded(child: _buildSupportedFormatsCard(context)),
                         ],
                       )
                     : Column(
                         children: [
-                          _buildStorageCard(context, settings, totalConvertedBytes, totalOriginalBytes),
+                          _buildStorageCard(
+                            context,
+                            settings,
+                            totalConvertedBytes,
+                            totalOriginalBytes,
+                          ),
                           const SizedBox(height: 16),
                           _buildSupportedFormatsCard(context),
                         ],
@@ -250,11 +281,18 @@ class DashboardScreen extends ConsumerWidget {
 
             if (history.isEmpty)
               AppCard(
-                padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 36,
+                  horizontal: 20,
+                ),
                 child: Center(
                   child: Column(
                     children: [
-                      Icon(Icons.history_toggle_off, size: 40, color: theme.colorScheme.onSurface.withOpacity(0.3)),
+                      Icon(
+                        Icons.history_toggle_off,
+                        size: 40,
+                        color: theme.colorScheme.onSurface.withOpacity(0.3),
+                      ),
                       const SizedBox(height: 10),
                       Text(
                         'No conversions yet',
@@ -285,7 +323,10 @@ class DashboardScreen extends ConsumerWidget {
                 itemBuilder: (context, index) {
                   final item = history[index];
                   return AppCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
                     child: Row(
                       children: [
                         Container(
@@ -294,7 +335,11 @@ class DashboardScreen extends ConsumerWidget {
                             color: AppColors.primaryBlue.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.description_outlined, color: AppColors.primaryBlue, size: 20),
+                          child: const Icon(
+                            Icons.description_outlined,
+                            color: AppColors.primaryBlue,
+                            size: 20,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -303,7 +348,10 @@ class DashboardScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 FileUtils.getFileName(item.outputFile),
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -312,11 +360,16 @@ class DashboardScreen extends ConsumerWidget {
                                 children: [
                                   MetricBadge(label: item.operationType),
                                   const SizedBox(width: 8),
-                                  MetricBadge(label: FileUtils.formatBytes(item.outputBytes)),
+                                  MetricBadge(
+                                    label: FileUtils.formatBytes(
+                                      item.outputBytes,
+                                    ),
+                                  ),
                                   if (item.reductionPercentage > 0) ...[
                                     const SizedBox(width: 8),
                                     MetricBadge(
-                                      label: '-${item.reductionPercentage.toStringAsFixed(1)}%',
+                                      label:
+                                          '-${item.reductionPercentage.toStringAsFixed(1)}%',
                                       color: Colors.green.withOpacity(0.12),
                                       textColor: Colors.green.shade700,
                                     ),
@@ -327,16 +380,24 @@ class DashboardScreen extends ConsumerWidget {
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.folder_open_outlined, size: 18),
+                          icon: const Icon(
+                            Icons.folder_open_outlined,
+                            size: 18,
+                          ),
                           tooltip: 'Open Output Directory',
                           onPressed: () => FileService.openDirectory(
-                            FileUtils.getSafeUniquePath(settings.defaultOutputDirectory, '', ''),
+                            FileUtils.getSafeUniquePath(
+                              settings.defaultOutputDirectory,
+                              '',
+                              '',
+                            ),
                           ),
                         ),
                         IconButton(
                           icon: const Icon(Icons.share_outlined, size: 18),
                           tooltip: 'Share File',
-                          onPressed: () => FileService.shareFile(item.outputFile),
+                          onPressed: () =>
+                              FileService.shareFile(item.outputFile),
                         ),
                       ],
                     ),
@@ -362,7 +423,11 @@ class DashboardScreen extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.folder_outlined, color: AppColors.primaryBlue, size: 20),
+              const Icon(
+                Icons.folder_outlined,
+                color: AppColors.primaryBlue,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               const Text(
                 'Storage & Output',
@@ -376,11 +441,17 @@ class DashboardScreen extends ConsumerWidget {
             children: [
               Text(
                 'Processed Total:',
-                style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.65), fontSize: 13),
+                style: TextStyle(
+                  color: theme.colorScheme.onSurface.withOpacity(0.65),
+                  fontSize: 13,
+                ),
               ),
               Text(
                 FileUtils.formatBytes(totalConverted),
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
             ],
           ),
@@ -390,11 +461,20 @@ class DashboardScreen extends ConsumerWidget {
             children: [
               Text(
                 'Saved Data Space:',
-                style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.65), fontSize: 13),
+                style: TextStyle(
+                  color: theme.colorScheme.onSurface.withOpacity(0.65),
+                  fontSize: 13,
+                ),
               ),
               Text(
-                totalOriginal > totalConverted ? FileUtils.formatBytes(totalOriginal - totalConverted) : '0 B',
-                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.successGreen, fontSize: 13),
+                totalOriginal > totalConverted
+                    ? FileUtils.formatBytes(totalOriginal - totalConverted)
+                    : '0 B',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.successGreen,
+                  fontSize: 13,
+                ),
               ),
             ],
           ),
@@ -422,7 +502,11 @@ class DashboardScreen extends ConsumerWidget {
         children: [
           const Row(
             children: [
-              Icon(Icons.check_circle_outline, color: AppColors.accentCyan, size: 20),
+              Icon(
+                Icons.check_circle_outline,
+                color: AppColors.accentCyan,
+                size: 20,
+              ),
               SizedBox(width: 8),
               Text(
                 'Supported Formats',

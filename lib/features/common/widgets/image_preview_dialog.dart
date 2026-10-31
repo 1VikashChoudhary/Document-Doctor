@@ -63,7 +63,10 @@ class ImagePreviewDialog extends StatelessWidget {
             children: [
               // Header
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -83,12 +86,23 @@ class ImagePreviewDialog extends StatelessWidget {
                           Wrap(
                             spacing: 8,
                             children: [
-                              MetricBadge(label: imageFile.format.toUpperCase()),
-                              MetricBadge(label: FileUtils.formatBytes(imageFile.sizeBytes)),
+                              MetricBadge(
+                                label: imageFile.format.toUpperCase(),
+                              ),
+                              MetricBadge(
+                                label: FileUtils.formatBytes(
+                                  imageFile.sizeBytes,
+                                ),
+                              ),
                               if (imageFile.width > 0 && imageFile.height > 0)
-                                MetricBadge(label: '${imageFile.width} × ${imageFile.height} px'),
+                                MetricBadge(
+                                  label:
+                                      '${imageFile.width} × ${imageFile.height} px',
+                                ),
                               if (imageFile.rotationDegrees != 0)
-                                MetricBadge(label: '${imageFile.rotationDegrees}°'),
+                                MetricBadge(
+                                  label: '${imageFile.rotationDegrees}°',
+                                ),
                             ],
                           ),
                         ],
@@ -108,7 +122,9 @@ class ImagePreviewDialog extends StatelessWidget {
               Expanded(
                 child: Container(
                   width: double.infinity,
-                  color: isDark ? const Color(0xFF090D14) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF090D14)
+                      : const Color(0xFFF1F5F9),
                   alignment: Alignment.center,
                   padding: const EdgeInsets.all(16),
                   child: InteractiveViewer(
@@ -116,7 +132,8 @@ class ImagePreviewDialog extends StatelessWidget {
                     maxScale: 4.0,
                     child: RotatedBox(
                       quarterTurns: (imageFile.rotationDegrees ~/ 90) % 4,
-                      child: imageFile.thumbnailBytes != null &&
+                      child:
+                          imageFile.thumbnailBytes != null &&
                               !File(imageFile.path).existsSync()
                           ? Image.memory(
                               imageFile.thumbnailBytes!,
@@ -129,8 +146,11 @@ class ImagePreviewDialog extends StatelessWidget {
                                 return Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    const Icon(Icons.broken_image_outlined,
-                                        size: 64, color: Colors.redAccent),
+                                    const Icon(
+                                      Icons.broken_image_outlined,
+                                      size: 64,
+                                      color: Colors.redAccent,
+                                    ),
                                     const SizedBox(height: 8),
                                     Text(
                                       'Failed to display preview: $err',
@@ -149,7 +169,10 @@ class ImagePreviewDialog extends StatelessWidget {
               const Divider(height: 1),
               // Footer toolbar
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -172,7 +195,9 @@ class ImagePreviewDialog extends StatelessWidget {
                     ),
                     if (onDelete != null)
                       TextButton.icon(
-                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.red,
+                        ),
                         onPressed: () {
                           Navigator.of(context).pop();
                           onDelete!();

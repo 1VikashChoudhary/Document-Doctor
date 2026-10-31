@@ -4,11 +4,7 @@ import 'package:image_to_pdf/main.dart';
 
 void main() {
   testWidgets('Image to PDF Pro app smoke test', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: ImageToPdfApp(),
-      ),
-    );
+    await tester.pumpWidget(const ProviderScope(child: ImageToPdfApp()));
 
     // Verify app renders cleanly with Home Dashboard
     expect(find.text('Image to PDF Pro'), findsOneWidget);

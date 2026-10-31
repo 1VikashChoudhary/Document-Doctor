@@ -148,21 +148,15 @@ class ImageConverterService {
           break;
 
         case TargetImageFormat.bmp:
-          encodedBytes = Uint8List.fromList(
-            img.encodeBmp(image),
-          );
+          encodedBytes = Uint8List.fromList(img.encodeBmp(image));
           break;
 
         case TargetImageFormat.tiff:
-          encodedBytes = Uint8List.fromList(
-            img.encodeTiff(image),
-          );
+          encodedBytes = Uint8List.fromList(img.encodeTiff(image));
           break;
 
         case TargetImageFormat.gif:
-          encodedBytes = Uint8List.fromList(
-            img.encodeGif(image),
-          );
+          encodedBytes = Uint8List.fromList(img.encodeGif(image));
           break;
       }
 
@@ -170,10 +164,7 @@ class ImageConverterService {
       outFile.writeAsBytesSync(encodedBytes, flush: true);
       final size = outFile.lengthSync();
 
-      return _IsolateConvertOutput(
-        convertedBytes: size,
-        isSuccess: true,
-      );
+      return _IsolateConvertOutput(convertedBytes: size, isSuccess: true);
     } catch (e) {
       return _IsolateConvertOutput(
         convertedBytes: 0,

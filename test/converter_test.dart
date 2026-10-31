@@ -69,9 +69,7 @@ void main() {
     // Convert to BMP
     final bmpRes = await ImageConverterService.convertImage(
       imageFile: appFile,
-      config: const ConverterConfig(
-        targetFormat: TargetImageFormat.bmp,
-      ),
+      config: const ConverterConfig(targetFormat: TargetImageFormat.bmp),
       outputDirectory: tempDir.path,
     );
     expect(bmpRes.isSuccess, true);
@@ -80,9 +78,7 @@ void main() {
     // Convert to TIFF
     final tiffRes = await ImageConverterService.convertImage(
       imageFile: appFile,
-      config: const ConverterConfig(
-        targetFormat: TargetImageFormat.tiff,
-      ),
+      config: const ConverterConfig(targetFormat: TargetImageFormat.tiff),
       outputDirectory: tempDir.path,
     );
     expect(tiffRes.isSuccess, true);

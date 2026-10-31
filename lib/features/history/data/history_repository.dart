@@ -9,7 +9,8 @@ final historyRepositoryProvider = Provider<HistoryRepository>((ref) {
   return HistoryRepository();
 });
 
-final historyListProvider = NotifierProvider<HistoryNotifier, List<HistoryEntry>>(HistoryNotifier.new);
+final historyListProvider =
+    NotifierProvider<HistoryNotifier, List<HistoryEntry>>(HistoryNotifier.new);
 
 class HistoryRepository {
   List<HistoryEntry> _cached = [];
@@ -28,7 +29,9 @@ class HistoryRepository {
       if (file.existsSync()) {
         final content = await file.readAsString();
         final List<dynamic> list = jsonDecode(content);
-        _cached = list.map((e) => HistoryEntry.fromJson(e as Map<String, dynamic>)).toList();
+        _cached = list
+            .map((e) => HistoryEntry.fromJson(e as Map<String, dynamic>))
+            .toList();
       }
     } catch (_) {
       _cached = [];
@@ -71,11 +74,15 @@ class HistoryRepository {
     for (final item in _cached) {
       sb.writeln('[${item.timestamp.toLocal()}] ${item.operationType}');
       sb.writeln('Status: ${item.isSuccess ? "Success" : "Failed"}');
-      sb.writeln('Input items: ${item.inputFiles.length} (${item.inputTotalBytes} bytes)');
+      sb.writeln(
+        'Input items: ${item.inputFiles.length} (${item.inputTotalBytes} bytes)',
+      );
       sb.writeln('Output: ${item.outputFile} (${item.outputBytes} bytes)');
       sb.writeln('Duration: ${item.duration.inMilliseconds} ms');
       if (item.reductionPercentage != 0) {
-        sb.writeln('Size change: ${item.reductionPercentage.toStringAsFixed(2)}%');
+        sb.writeln(
+          'Size change: ${item.reductionPercentage.toStringAsFixed(2)}%',
+        );
       }
       if (item.notes != null) {
         sb.writeln('Notes: ${item.notes}');

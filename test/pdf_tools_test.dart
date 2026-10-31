@@ -16,72 +16,81 @@ void main() {
     }
   });
 
-  test('PDF Tools: merge, watermark, page numbers, encrypt, decrypt, metadata', () async {
-    // 1. Create two test PDFs
-    final doc1 = sf.PdfDocument();
-    doc1.documentInformation.title = 'Test Document 1';
-    doc1.documentInformation.author = 'Antigravity';
-    doc1.pages.add().graphics.drawString('Doc 1 Page 1', sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 16));
-    final file1 = File('${tempDir.path}/doc1.pdf');
-    file1.writeAsBytesSync(doc1.saveSync());
-    doc1.dispose();
+  test(
+    'PDF Tools: merge, watermark, page numbers, encrypt, decrypt, metadata',
+    () async {
+      // 1. Create two test PDFs
+      final doc1 = sf.PdfDocument();
+      doc1.documentInformation.title = 'Test Document 1';
+      doc1.documentInformation.author = 'Antigravity';
+      doc1.pages.add().graphics.drawString(
+        'Doc 1 Page 1',
+        sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 16),
+      );
+      final file1 = File('${tempDir.path}/doc1.pdf');
+      file1.writeAsBytesSync(doc1.saveSync());
+      doc1.dispose();
 
-    final doc2 = sf.PdfDocument();
-    doc2.pages.add().graphics.drawString('Doc 2 Page 1', sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 16));
-    final file2 = File('${tempDir.path}/doc2.pdf');
-    file2.writeAsBytesSync(doc2.saveSync());
-    doc2.dispose();
+      final doc2 = sf.PdfDocument();
+      doc2.pages.add().graphics.drawString(
+        'Doc 2 Page 1',
+        sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 16),
+      );
+      final file2 = File('${tempDir.path}/doc2.pdf');
+      file2.writeAsBytesSync(doc2.saveSync());
+      doc2.dispose();
 
-    // 2. Read Metadata
-    final meta = await PdfToolsService.readMetadata(file1.path);
-    expect(meta.title, 'Test Document 1');
-    expect(meta.author, 'Antigravity');
-    expect(meta.pageCount, 1);
+      // 2. Read Metadata
+      final meta = await PdfToolsService.readMetadata(file1.path);
+      expect(meta.title, 'Test Document 1');
+      expect(meta.author, 'Antigravity');
+      expect(meta.pageCount, 1);
 
-    // 3. Merge
-    final mergedPath = '${tempDir.path}/merged.pdf';
-    await PdfToolsService.mergePdfs(
-      inputPaths: [file1.path, file2.path],
-      outputPath: mergedPath,
-    );
-    expect(File(mergedPath).existsSync(), true);
+      // 3. Merge
+      final mergedPath = '${tempDir.path}/merged.pdf';
+      await PdfToolsService.mergePdfs(
+        inputPaths: [file1.path, file2.path],
+        outputPath: mergedPath,
+      );
+      expect(File(mergedPath).existsSync(), true);
 
-    final mergedMeta = await PdfToolsService.readMetadata(mergedPath);
-    expect(mergedMeta.pageCount, 2);
+      final mergedMeta = await PdfToolsService.readMetadata(mergedPath);
+      expect(mergedMeta.pageCount, 2);
 
-    // 4. Add Watermark
-    final wmPath = '${tempDir.path}/watermarked.pdf';
-    await PdfToolsService.addWatermark(
-      inputPath: mergedPath,
-      watermarkText: 'CONFIDENTIAL',
-      outputPath: wmPath,
-    );
-    expect(File(wmPath).existsSync(), true);
+      // 4. Add Watermark
+      final wmPath = '${tempDir.path}/watermarked.pdf';
+      await PdfToolsService.addWatermark(
+        inputPath: mergedPath,
+        watermarkText: 'CONFIDENTIAL',
+        outputPath: wmPath,
+      );
+      expect(File(wmPath).existsSync(), true);
 
-    // 5. Add Page Numbers
-    final pNumPath = '${tempDir.path}/numbered.pdf';
-    await PdfToolsService.addPageNumbers(
-      inputPath: wmPath,
-      outputPath: pNumPath,
-    );
-    expect(File(pNumPath).existsSync(), true);
+      // 5. Add Page Numbers
+      final pNumPath = '${tempDir.path}/numbered.pdf';
+      await PdfToolsService.addPageNumbers(
+        inputPath: wmPath,
+        outputPath: pNumPath,
+      );
+      expect(File(pNumPath).existsSync(), true);
 
-    // 6. Password Protect
-    final encPath = '${tempDir.path}/protected.pdf';
-    await PdfToolsService.passwordProtect(
-      inputPath: pNumPath,
-      password: 'SecretPassword123',
-      outputPath: encPath,
-    );
-    expect(File(encPath).existsSync(), true);
+      // 6. Password Protect
+      final encPath = '${tempDir.path}/protected.pdf';
+      await PdfToolsService.passwordProtect(
+        inputPath: pNumPath,
+        password: 'SecretPassword123',
+        outputPath: encPath,
+      );
+      expect(File(encPath).existsSync(), true);
 
-    // 7. Remove Password
-    final decPath = '${tempDir.path}/decrypted.pdf';
-    await PdfToolsService.removePassword(
-      inputPath: encPath,
-      password: 'SecretPassword123',
-      outputPath: decPath,
-    );
-    expect(File(decPath).existsSync(), true);
-  });
+      // 7. Remove Password
+      final decPath = '${tempDir.path}/decrypted.pdf';
+      await PdfToolsService.removePassword(
+        inputPath: encPath,
+        password: 'SecretPassword123',
+        outputPath: decPath,
+      );
+      expect(File(decPath).existsSync(), true);
+    },
+  );
 }

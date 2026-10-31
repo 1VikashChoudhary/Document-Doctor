@@ -14,7 +14,9 @@ class PdfToolsService {
 
     final info = doc.documentInformation;
     final metadata = PdfMetadataInfo(
-      title: info.title.isNotEmpty ? info.title : FileUtils.getFileName(filePath),
+      title: info.title.isNotEmpty
+          ? info.title
+          : FileUtils.getFileName(filePath),
       author: info.author.isNotEmpty ? info.author : 'Unknown',
       subject: info.subject,
       keywords: info.keywords,
@@ -101,35 +103,38 @@ class PdfToolsService {
     required List<int> pageNumbers1Based,
     required String outputPath,
   }) async {
-    return await compute((Map<String, dynamic> data) {
-      final inPath = data['inputPath'] as String;
-      final outPath = data['outputPath'] as String;
-      final pagesList = (data['pages'] as List<dynamic>).cast<int>();
+    return await compute(
+      (Map<String, dynamic> data) {
+        final inPath = data['inputPath'] as String;
+        final outPath = data['outputPath'] as String;
+        final pagesList = (data['pages'] as List<dynamic>).cast<int>();
 
-      final bytes = File(inPath).readAsBytesSync();
-      final doc = sf.PdfDocument(inputBytes: bytes);
-      final newDoc = sf.PdfDocument();
+        final bytes = File(inPath).readAsBytesSync();
+        final doc = sf.PdfDocument(inputBytes: bytes);
+        final newDoc = sf.PdfDocument();
 
-      for (final pNum in pagesList) {
-        final index = pNum - 1;
-        if (index >= 0 && index < doc.pages.count) {
-          final template = doc.pages[index].createTemplate();
-          final newPage = newDoc.pages.add();
-          newPage.graphics.drawPdfTemplate(template, const Offset(0, 0));
+        for (final pNum in pagesList) {
+          final index = pNum - 1;
+          if (index >= 0 && index < doc.pages.count) {
+            final template = doc.pages[index].createTemplate();
+            final newPage = newDoc.pages.add();
+            newPage.graphics.drawPdfTemplate(template, const Offset(0, 0));
+          }
         }
-      }
 
-      doc.dispose();
-      final outBytes = newDoc.saveSync();
-      newDoc.dispose();
+        doc.dispose();
+        final outBytes = newDoc.saveSync();
+        newDoc.dispose();
 
-      File(outPath).writeAsBytesSync(outBytes, flush: true);
-      return outPath;
-    }, {
-      'inputPath': inputPath,
-      'outputPath': outputPath,
-      'pages': pageNumbers1Based,
-    });
+        File(outPath).writeAsBytesSync(outBytes, flush: true);
+        return outPath;
+      },
+      {
+        'inputPath': inputPath,
+        'outputPath': outputPath,
+        'pages': pageNumbers1Based,
+      },
+    );
   }
 
   /// Rotates all pages in the PDF by angleDegrees (90, 180, 270)
@@ -138,37 +143,36 @@ class PdfToolsService {
     required int angleDegrees,
     required String outputPath,
   }) async {
-    return await compute((Map<String, dynamic> data) {
-      final inPath = data['inputPath'] as String;
-      final outPath = data['outputPath'] as String;
-      final angle = data['angle'] as int;
+    return await compute(
+      (Map<String, dynamic> data) {
+        final inPath = data['inputPath'] as String;
+        final outPath = data['outputPath'] as String;
+        final angle = data['angle'] as int;
 
-      final bytes = File(inPath).readAsBytesSync();
-      final doc = sf.PdfDocument(inputBytes: bytes);
+        final bytes = File(inPath).readAsBytesSync();
+        final doc = sf.PdfDocument(inputBytes: bytes);
 
-      sf.PdfPageRotateAngle rot;
-      if (angle == 90) {
-        rot = sf.PdfPageRotateAngle.rotateAngle90;
-      } else if (angle == 180) {
-        rot = sf.PdfPageRotateAngle.rotateAngle180;
-      } else {
-        rot = sf.PdfPageRotateAngle.rotateAngle270;
-      }
+        sf.PdfPageRotateAngle rot;
+        if (angle == 90) {
+          rot = sf.PdfPageRotateAngle.rotateAngle90;
+        } else if (angle == 180) {
+          rot = sf.PdfPageRotateAngle.rotateAngle180;
+        } else {
+          rot = sf.PdfPageRotateAngle.rotateAngle270;
+        }
 
-      for (int i = 0; i < doc.pages.count; i++) {
-        doc.pages[i].rotation = rot;
-      }
+        for (int i = 0; i < doc.pages.count; i++) {
+          doc.pages[i].rotation = rot;
+        }
 
-      final outBytes = doc.saveSync();
-      doc.dispose();
+        final outBytes = doc.saveSync();
+        doc.dispose();
 
-      File(outPath).writeAsBytesSync(outBytes, flush: true);
-      return outPath;
-    }, {
-      'inputPath': inputPath,
-      'outputPath': outputPath,
-      'angle': angleDegrees,
-    });
+        File(outPath).writeAsBytesSync(outBytes, flush: true);
+        return outPath;
+      },
+      {'inputPath': inputPath, 'outputPath': outputPath, 'angle': angleDegrees},
+    );
   }
 
   /// Removes specific pages from the PDF
@@ -177,35 +181,38 @@ class PdfToolsService {
     required List<int> pagesToRemove1Based,
     required String outputPath,
   }) async {
-    return await compute((Map<String, dynamic> data) {
-      final inPath = data['inputPath'] as String;
-      final outPath = data['outputPath'] as String;
-      final removeList = (data['remove'] as List<dynamic>).cast<int>();
+    return await compute(
+      (Map<String, dynamic> data) {
+        final inPath = data['inputPath'] as String;
+        final outPath = data['outputPath'] as String;
+        final removeList = (data['remove'] as List<dynamic>).cast<int>();
 
-      final bytes = File(inPath).readAsBytesSync();
-      final doc = sf.PdfDocument(inputBytes: bytes);
-      final newDoc = sf.PdfDocument();
+        final bytes = File(inPath).readAsBytesSync();
+        final doc = sf.PdfDocument(inputBytes: bytes);
+        final newDoc = sf.PdfDocument();
 
-      for (int i = 0; i < doc.pages.count; i++) {
-        final pageNum = i + 1;
-        if (!removeList.contains(pageNum)) {
-          final template = doc.pages[i].createTemplate();
-          final newPage = newDoc.pages.add();
-          newPage.graphics.drawPdfTemplate(template, const Offset(0, 0));
+        for (int i = 0; i < doc.pages.count; i++) {
+          final pageNum = i + 1;
+          if (!removeList.contains(pageNum)) {
+            final template = doc.pages[i].createTemplate();
+            final newPage = newDoc.pages.add();
+            newPage.graphics.drawPdfTemplate(template, const Offset(0, 0));
+          }
         }
-      }
 
-      doc.dispose();
-      final outBytes = newDoc.saveSync();
-      newDoc.dispose();
+        doc.dispose();
+        final outBytes = newDoc.saveSync();
+        newDoc.dispose();
 
-      File(outPath).writeAsBytesSync(outBytes, flush: true);
-      return outPath;
-    }, {
-      'inputPath': inputPath,
-      'outputPath': outputPath,
-      'remove': pagesToRemove1Based,
-    });
+        File(outPath).writeAsBytesSync(outBytes, flush: true);
+        return outPath;
+      },
+      {
+        'inputPath': inputPath,
+        'outputPath': outputPath,
+        'remove': pagesToRemove1Based,
+      },
+    );
   }
 
   /// Compresses PDF with content-stream optimization
@@ -226,10 +233,7 @@ class PdfToolsService {
 
       File(outPath).writeAsBytesSync(outBytes, flush: true);
       return outPath;
-    }, {
-      'inputPath': inputPath,
-      'outputPath': outputPath,
-    });
+    }, {'inputPath': inputPath, 'outputPath': outputPath});
   }
 
   /// Adds page numbering to footer
@@ -262,10 +266,7 @@ class PdfToolsService {
 
       File(outPath).writeAsBytesSync(outBytes, flush: true);
       return outPath;
-    }, {
-      'inputPath': inputPath,
-      'outputPath': outputPath,
-    });
+    }, {'inputPath': inputPath, 'outputPath': outputPath});
   }
 
   /// Adds a diagonal text watermark across every page
@@ -274,39 +275,42 @@ class PdfToolsService {
     required String watermarkText,
     required String outputPath,
   }) async {
-    return await compute((Map<String, dynamic> data) {
-      final inPath = data['inputPath'] as String;
-      final outPath = data['outputPath'] as String;
-      final text = data['text'] as String;
+    return await compute(
+      (Map<String, dynamic> data) {
+        final inPath = data['inputPath'] as String;
+        final outPath = data['outputPath'] as String;
+        final text = data['text'] as String;
 
-      final bytes = File(inPath).readAsBytesSync();
-      final doc = sf.PdfDocument(inputBytes: bytes);
+        final bytes = File(inPath).readAsBytesSync();
+        final doc = sf.PdfDocument(inputBytes: bytes);
 
-      for (int i = 0; i < doc.pages.count; i++) {
-        final page = doc.pages[i];
-        final g = page.graphics;
-        g.save();
-        g.setTransparency(0.22);
-        g.translateTransform(page.size.width / 4, page.size.height / 2);
-        g.rotateTransform(-40);
-        g.drawString(
-          text,
-          sf.PdfStandardFont(sf.PdfFontFamily.helvetica, 42, style: sf.PdfFontStyle.bold),
-          brush: sf.PdfSolidBrush(sf.PdfColor(150, 150, 150)),
-        );
-        g.restore();
-      }
+        for (int i = 0; i < doc.pages.count; i++) {
+          final page = doc.pages[i];
+          final g = page.graphics;
+          g.save();
+          g.setTransparency(0.22);
+          g.translateTransform(page.size.width / 4, page.size.height / 2);
+          g.rotateTransform(-40);
+          g.drawString(
+            text,
+            sf.PdfStandardFont(
+              sf.PdfFontFamily.helvetica,
+              42,
+              style: sf.PdfFontStyle.bold,
+            ),
+            brush: sf.PdfSolidBrush(sf.PdfColor(150, 150, 150)),
+          );
+          g.restore();
+        }
 
-      final outBytes = doc.saveSync();
-      doc.dispose();
+        final outBytes = doc.saveSync();
+        doc.dispose();
 
-      File(outPath).writeAsBytesSync(outBytes, flush: true);
-      return outPath;
-    }, {
-      'inputPath': inputPath,
-      'outputPath': outputPath,
-      'text': watermarkText,
-    });
+        File(outPath).writeAsBytesSync(outBytes, flush: true);
+        return outPath;
+      },
+      {'inputPath': inputPath, 'outputPath': outputPath, 'text': watermarkText},
+    );
   }
 
   /// Password-protects PDF
@@ -315,28 +319,28 @@ class PdfToolsService {
     required String password,
     required String outputPath,
   }) async {
-    return await compute((Map<String, dynamic> data) {
-      final inPath = data['inputPath'] as String;
-      final outPath = data['outputPath'] as String;
-      final pwd = data['password'] as String;
+    return await compute(
+      (Map<String, dynamic> data) {
+        final inPath = data['inputPath'] as String;
+        final outPath = data['outputPath'] as String;
+        final pwd = data['password'] as String;
 
-      final bytes = File(inPath).readAsBytesSync();
-      final doc = sf.PdfDocument(inputBytes: bytes);
+        final bytes = File(inPath).readAsBytesSync();
+        final doc = sf.PdfDocument(inputBytes: bytes);
 
-      doc.security.userPassword = pwd;
-      doc.security.ownerPassword = pwd;
-      doc.security.encryptionOptions = sf.PdfEncryptionOptions.encryptAllContents;
+        doc.security.userPassword = pwd;
+        doc.security.ownerPassword = pwd;
+        doc.security.encryptionOptions =
+            sf.PdfEncryptionOptions.encryptAllContents;
 
-      final outBytes = doc.saveSync();
-      doc.dispose();
+        final outBytes = doc.saveSync();
+        doc.dispose();
 
-      File(outPath).writeAsBytesSync(outBytes, flush: true);
-      return outPath;
-    }, {
-      'inputPath': inputPath,
-      'outputPath': outputPath,
-      'password': password,
-    });
+        File(outPath).writeAsBytesSync(outBytes, flush: true);
+        return outPath;
+      },
+      {'inputPath': inputPath, 'outputPath': outputPath, 'password': password},
+    );
   }
 
   /// Removes password from an authorized encrypted PDF
@@ -345,26 +349,25 @@ class PdfToolsService {
     required String password,
     required String outputPath,
   }) async {
-    return await compute((Map<String, dynamic> data) {
-      final inPath = data['inputPath'] as String;
-      final outPath = data['outputPath'] as String;
-      final pwd = data['password'] as String;
+    return await compute(
+      (Map<String, dynamic> data) {
+        final inPath = data['inputPath'] as String;
+        final outPath = data['outputPath'] as String;
+        final pwd = data['password'] as String;
 
-      final bytes = File(inPath).readAsBytesSync();
-      final doc = sf.PdfDocument(inputBytes: bytes, password: pwd);
+        final bytes = File(inPath).readAsBytesSync();
+        final doc = sf.PdfDocument(inputBytes: bytes, password: pwd);
 
-      doc.security.userPassword = '';
-      doc.security.ownerPassword = '';
+        doc.security.userPassword = '';
+        doc.security.ownerPassword = '';
 
-      final outBytes = doc.saveSync();
-      doc.dispose();
+        final outBytes = doc.saveSync();
+        doc.dispose();
 
-      File(outPath).writeAsBytesSync(outBytes, flush: true);
-      return outPath;
-    }, {
-      'inputPath': inputPath,
-      'outputPath': outputPath,
-      'password': password,
-    });
+        File(outPath).writeAsBytesSync(outBytes, flush: true);
+        return outPath;
+      },
+      {'inputPath': inputPath, 'outputPath': outputPath, 'password': password},
+    );
   }
 }

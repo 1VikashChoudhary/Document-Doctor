@@ -14,10 +14,11 @@ void main() {
       tempDir.createSync(recursive: true);
     }
 
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('plugins.flutter.io/path_provider'),
-      (MethodCall methodCall) async => tempDir.path,
-    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (MethodCall methodCall) async => tempDir.path,
+        );
   });
 
   tearDownAll(() {
@@ -47,30 +48,41 @@ void main() {
     expect(restored.autoOpenAfterProcessing, false);
 
     const settingsLight = AppSettings(themeMode: ThemeMode.light);
-    expect(AppSettings.fromJson(settingsLight.toJson()).themeMode, ThemeMode.light);
-
-    const settingsSystem = AppSettings(themeMode: ThemeMode.system);
-    expect(AppSettings.fromJson(settingsSystem.toJson()).themeMode, ThemeMode.system);
-  });
-
-  test('SettingsRepository persists and reloads themeMode across simulated restart', () async {
-    const toSave = AppSettings(
-      themeMode: ThemeMode.dark,
-      defaultOutputDirectory: '/saved/dir',
-      autoOpenAfterProcessing: true,
+    expect(
+      AppSettings.fromJson(settingsLight.toJson()).themeMode,
+      ThemeMode.light,
     );
 
-    await SettingsRepository.saveSettings(toSave);
-
-    // Simulate app restart by loading from disk
-    final loaded = await SettingsRepository.loadSettings();
-    expect(loaded.themeMode, ThemeMode.dark);
-    expect(loaded.defaultOutputDirectory, '/saved/dir');
-    expect(loaded.autoOpenAfterProcessing, true);
-
-    // Change to Light mode and verify
-    await SettingsRepository.saveSettings(loaded.copyWith(themeMode: ThemeMode.light));
-    final loadedLight = await SettingsRepository.loadSettings();
-    expect(loadedLight.themeMode, ThemeMode.light);
+    const settingsSystem = AppSettings(themeMode: ThemeMode.system);
+    expect(
+      AppSettings.fromJson(settingsSystem.toJson()).themeMode,
+      ThemeMode.system,
+    );
   });
+
+  test(
+    'SettingsRepository persists and reloads themeMode across simulated restart',
+    () async {
+      const toSave = AppSettings(
+        themeMode: ThemeMode.dark,
+        defaultOutputDirectory: '/saved/dir',
+        autoOpenAfterProcessing: true,
+      );
+
+      await SettingsRepository.saveSettings(toSave);
+
+      // Simulate app restart by loading from disk
+      final loaded = await SettingsRepository.loadSettings();
+      expect(loaded.themeMode, ThemeMode.dark);
+      expect(loaded.defaultOutputDirectory, '/saved/dir');
+      expect(loaded.autoOpenAfterProcessing, true);
+
+      // Change to Light mode and verify
+      await SettingsRepository.saveSettings(
+        loaded.copyWith(themeMode: ThemeMode.light),
+      );
+      final loadedLight = await SettingsRepository.loadSettings();
+      expect(loadedLight.themeMode, ThemeMode.light);
+    },
+  );
 }

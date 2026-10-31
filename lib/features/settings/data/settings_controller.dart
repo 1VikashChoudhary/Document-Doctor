@@ -27,18 +27,21 @@ class AppSettings {
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
-      defaultOutputDirectory: defaultOutputDirectory ?? this.defaultOutputDirectory,
-      defaultCompressionQuality: defaultCompressionQuality ?? this.defaultCompressionQuality,
-      autoOpenAfterProcessing: autoOpenAfterProcessing ?? this.autoOpenAfterProcessing,
+      defaultOutputDirectory:
+          defaultOutputDirectory ?? this.defaultOutputDirectory,
+      defaultCompressionQuality:
+          defaultCompressionQuality ?? this.defaultCompressionQuality,
+      autoOpenAfterProcessing:
+          autoOpenAfterProcessing ?? this.autoOpenAfterProcessing,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'themeMode': themeMode.name,
-        'defaultOutputDirectory': defaultOutputDirectory,
-        'defaultCompressionQuality': defaultCompressionQuality,
-        'autoOpenAfterProcessing': autoOpenAfterProcessing,
-      };
+    'themeMode': themeMode.name,
+    'defaultOutputDirectory': defaultOutputDirectory,
+    'defaultCompressionQuality': defaultCompressionQuality,
+    'autoOpenAfterProcessing': autoOpenAfterProcessing,
+  };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     final themeStr = json['themeMode'] as String?;
@@ -50,7 +53,8 @@ class AppSettings {
     return AppSettings(
       themeMode: theme,
       defaultOutputDirectory: json['defaultOutputDirectory'] as String? ?? '',
-      defaultCompressionQuality: json['defaultCompressionQuality'] as int? ?? 80,
+      defaultCompressionQuality:
+          json['defaultCompressionQuality'] as int? ?? 80,
       autoOpenAfterProcessing: json['autoOpenAfterProcessing'] as bool? ?? true,
     );
   }
@@ -83,7 +87,9 @@ class SettingsRepository {
   }
 }
 
-final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(SettingsNotifier.new);
+final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);
 
 class SettingsNotifier extends Notifier<AppSettings> {
   final AppSettings? _initialSettings;

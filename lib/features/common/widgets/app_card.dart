@@ -27,9 +27,11 @@ class AppCard extends StatelessWidget {
     final cardWidget = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? (isDark ? AppColors.darkSurface : AppColors.lightSurface),
+        color:
+            color ?? (isDark ? AppColors.darkSurface : AppColors.lightSurface),
         borderRadius: BorderRadius.circular(borderRadius),
-        border: border ??
+        border:
+            border ??
             Border.all(
               color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
               width: 1,
