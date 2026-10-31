@@ -109,7 +109,7 @@ class SettingsScreen extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
-                      vertical: 12,
+                      vertical: 10,
                     ),
                     decoration: BoxDecoration(
                       color: Theme.of(
@@ -118,28 +118,44 @@ class SettingsScreen extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         const Icon(
                           Icons.folder_open,
                           color: AppColors.primaryBlue,
-                          size: 20,
+                          size: 24,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(
-                            settings.defaultOutputDirectory.isNotEmpty
-                                ? settings.defaultOutputDirectory
-                                : 'Resolving default destination folder...',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                FileService.getFriendlyDirectoryLabel(
+                                  settings.defaultOutputDirectory,
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                settings.defaultOutputDirectory.isNotEmpty
+                                    ? settings.defaultOutputDirectory
+                                    : 'Default System Storage Location',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.restore, size: 18),
+                          icon: const Icon(Icons.restore, size: 20),
                           tooltip: 'Reset to Default Folder',
                           onPressed: () async {
                             await ref
@@ -158,7 +174,7 @@ class SettingsScreen extends ConsumerWidget {
                           },
                         ),
                         IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          icon: const Icon(Icons.edit_outlined, size: 20),
                           tooltip: 'Change Destination Folder',
                           onPressed: () async {
                             final chosen =

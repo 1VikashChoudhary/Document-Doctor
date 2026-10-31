@@ -258,6 +258,26 @@ class FileService {
     }
   }
 
+  /// Formats raw filesystem paths into human-friendly directory labels
+  static String getFriendlyDirectoryLabel(String dirPath) {
+    if (dirPath.trim().isEmpty) return 'Default Output Folder';
+    final normalized = dirPath.replaceAll('\\', '/');
+    if (normalized.contains('/Download') ||
+        normalized.endsWith('/Download') ||
+        normalized.endsWith('/Downloads')) {
+      return 'Downloads / ImageToPdf';
+    } else if (normalized.contains('/Android/data/')) {
+      return 'App Storage / ImageToPdf';
+    } else if (normalized.contains('/Documents') ||
+        normalized.endsWith('/Documents')) {
+      return 'Documents / ImageToPdf';
+    } else if (normalized.contains('/Pictures') ||
+        normalized.endsWith('/Pictures')) {
+      return 'Pictures / ImageToPdf';
+    }
+    return p.basename(dirPath);
+  }
+
   /// Opens folder containing the file
   static Future<void> openDirectory(String folderPath) async {
     if (Directory(folderPath).existsSync()) {

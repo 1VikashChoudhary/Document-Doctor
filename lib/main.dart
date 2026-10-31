@@ -1,3 +1,4 @@
+import 'core/services/file_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/constants/app_constants.dart';
@@ -16,7 +17,18 @@ import 'features/settings/presentation/settings_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final initialSettings = await SettingsRepository.loadSettings();
+  var initialSettings = await SettingsRepository.loadSettings();
+
+  // Guarantee that defaultOutputDirectory is resolved and initialized immediately
+  if (initialSettings.defaultOutputDirectory.trim().isEmpty) {
+    try {
+      final defaultDir = await FileService.getDefaultOutputDirectory();
+      initialSettings = initialSettings.copyWith(
+        defaultOutputDirectory: defaultDir,
+      );
+      await SettingsRepository.saveSettings(initialSettings);
+    } catch (_) {}
+  }
 
   runApp(
     ProviderScope(

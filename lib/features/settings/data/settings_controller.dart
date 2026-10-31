@@ -107,10 +107,21 @@ class SettingsNotifier extends Notifier<AppSettings> {
   AppSettings build() {
     final initial = _initialSettings;
     if (initial != null) {
+      if (initial.defaultOutputDirectory.trim().isEmpty) {
+        _loadDefaultDirectory();
+      }
       return initial;
     }
     _loadFromDisk();
     return const AppSettings();
+  }
+
+  Future<void> _loadDefaultDirectory() async {
+    try {
+      final dir = await FileService.getDefaultOutputDirectory();
+      state = state.copyWith(defaultOutputDirectory: dir);
+      await SettingsRepository.saveSettings(state);
+    } catch (_) {}
   }
 
   Future<void> _loadFromDisk() async {
