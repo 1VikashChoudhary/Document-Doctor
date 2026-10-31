@@ -22,29 +22,29 @@ class MetricBadge extends StatelessWidget {
         color ?? (isDark ? Colors.white10 : Colors.black.withOpacity(0.06));
     final fg = textColor ?? theme.colorScheme.onSurface.withOpacity(0.85);
 
+    final textWidget = Text(
+      label,
+      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: fg),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: fg,
+      child: icon == null
+          ? textWidget
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 12, color: fg),
+                const SizedBox(width: 4),
+                Flexible(child: textWidget),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

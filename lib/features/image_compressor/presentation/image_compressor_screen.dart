@@ -150,12 +150,32 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final size = MediaQuery.of(context).size;
-    final isDesktop = size.width >= 950;
-
+    final isDesktop = size.width >= 900;
     final totalBytes = _images.fold<int>(0, (sum, f) => sum + f.sizeBytes);
 
+    if (!isDesktop) {
+      // Mobile / Tablet Portrait Layout: Single responsive vertical scroll view
+      return Scaffold(
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildWorkspaceContent(context, false, totalBytes),
+              const SizedBox(height: 20),
+              AppCard(
+                padding: const EdgeInsets.all(18),
+                child: _buildConfigContent(context, false),
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Desktop Layout: Side-by-side view
     return Scaffold(
       body: Row(
         children: [
@@ -164,195 +184,13 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
             flex: 3,
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Image Compressor',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Reduce image size dramatically with target file-size optimization or quality controls',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: theme.colorScheme.onSurface.withOpacity(
-                                0.6,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          if (_images.isNotEmpty)
-                            TextButton.icon(
-                              onPressed: () => setState(() => _images.clear()),
-                              style: TextButton.styleFrom(
-                                foregroundColor: Colors.red,
-                              ),
-                              icon: const Icon(Icons.clear_all, size: 16),
-                              label: const Text('Clear All'),
-                            ),
-                          ElevatedButton.icon(
-                            onPressed: () async {
-                              final picked = await FileService.pickImages();
-                              if (picked.isNotEmpty) _importFiles(picked);
-                            },
-                            icon: const Icon(
-                              Icons.add_photo_alternate_outlined,
-                              size: 18,
-                            ),
-                            label: const Text('Add Images'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  DropTargetZone(
-                    isCompact: _images.isNotEmpty,
-                    title: 'Drag & Drop Images to Compress',
-                    onFilesDropped: _importFiles,
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  if (_images.isNotEmpty) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Selected Images (${_images.length})',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          'Combined size: ${FileUtils.formatBytes(totalBytes)}',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: theme.colorScheme.onSurface.withOpacity(0.6),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _images.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final img = _images[index];
-                        return AppCard(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: Container(
-                                  width: 48,
-                                  height: 48,
-                                  color: Colors.black12,
-                                  child: img.thumbnailBytes != null
-                                      ? Image.memory(
-                                          img.thumbnailBytes!,
-                                          fit: BoxFit.cover,
-                                        )
-                                      : Image.file(
-                                          File(img.path),
-                                          fit: BoxFit.cover,
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      img.name,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 13.5,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        MetricBadge(
-                                          label: img.format.toUpperCase(),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        MetricBadge(
-                                          label: FileUtils.formatBytes(
-                                            img.sizeBytes,
-                                          ),
-                                        ),
-                                        if (_config.mode ==
-                                            CompressMode.targetFileSize) ...[
-                                          const SizedBox(width: 6),
-                                          const Icon(
-                                            Icons.arrow_forward,
-                                            size: 12,
-                                            color: Colors.grey,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          MetricBadge(
-                                            label:
-                                                'Target: ${_calculateTargetKb()} KB',
-                                            color: AppColors.primaryBlue
-                                                .withOpacity(0.12),
-                                            textColor: AppColors.primaryBlue,
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.close,
-                                  size: 18,
-                                  color: Colors.grey,
-                                ),
-                                onPressed: () =>
-                                    setState(() => _images.removeAt(index)),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ],
-              ),
+              child: _buildWorkspaceContent(context, true, totalBytes),
             ),
           ),
 
           // Right: Compression Settings Sidebar
           Container(
-            width: isDesktop ? 350 : 290,
+            width: 350,
             decoration: BoxDecoration(
               color: Theme.of(context).cardTheme.color,
               border: Border(
@@ -364,219 +202,415 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
             ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Compression Strategy',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 16),
+              child: _buildConfigContent(context, true),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-                  DropdownButtonFormField<CompressMode>(
-                    isExpanded: true,
-                    initialValue: _config.mode,
-                    decoration: const InputDecoration(
-                      labelText: 'Compression Method',
-                    ),
-                    items: CompressMode.values.map((m) {
-                      return DropdownMenuItem(
-                        value: m,
-                        child: Text(m.label, overflow: TextOverflow.ellipsis),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null)
-                        setState(() => _config = _config.copyWith(mode: val));
-                    },
-                  ),
-                  const SizedBox(height: 16),
+  Widget _buildTopActionButtons() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (_images.isNotEmpty)
+          TextButton.icon(
+            onPressed: () => setState(() => _images.clear()),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            icon: const Icon(Icons.clear_all, size: 16),
+            label: const Text('Clear All'),
+          ),
+        ElevatedButton.icon(
+          onPressed: () async {
+            final picked = await FileService.pickImages();
+            if (picked.isNotEmpty) _importFiles(picked);
+          },
+          icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+          label: const Text('Add Images'),
+        ),
+      ],
+    );
+  }
 
-                  if (_config.mode == CompressMode.targetFileSize) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryBlue.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.primaryBlue.withOpacity(0.3),
-                        ),
+  Widget _buildWorkspaceContent(
+    BuildContext context,
+    bool isDesktop,
+    int totalBytes,
+  ) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (isDesktop)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Image Compressor',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Reduce image size dramatically with target file-size optimization or quality controls',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurface.withOpacity(0.6),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              _buildTopActionButtons(),
+            ],
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Image Compressor',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Reduce image size dramatically with target file-size optimization or quality controls',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildTopActionButtons(),
+            ],
+          ),
+        const SizedBox(height: 20),
+
+        DropTargetZone(
+          isCompact: _images.isNotEmpty,
+          title: 'Drag & Drop Images to Compress',
+          onFilesDropped: _importFiles,
+        ),
+
+        const SizedBox(height: 24),
+
+        if (_images.isNotEmpty) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Selected Images (${_images.length})',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                'Combined: ${FileUtils.formatBytes(totalBytes)}',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _images.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final img = _images[index];
+              return AppCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        color: Colors.black12,
+                        child: img.thumbnailBytes != null
+                            ? Image.memory(
+                                img.thumbnailBytes!,
+                                fit: BoxFit.cover,
+                              )
+                            : Image.file(File(img.path), fit: BoxFit.cover),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Strict Target Output Size',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                              color: AppColors.primaryBlue,
+                          Text(
+                            img.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13.5,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 4),
-                          const Text(
-                            'Iteratively converges on optimal resolution and JPEG quality to ensure final size <= target.',
-                            style: TextStyle(fontSize: 11.5),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                flex: 3,
-                                child: TextField(
-                                  controller: _targetSizeController,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Target Limit',
-                                    contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 8,
-                                    ),
-                                  ),
-                                  onChanged: (_) => setState(() {}),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                flex: 2,
-                                child: DropdownButtonFormField<String>(
-                                  isExpanded: true,
-                                  value: _unit,
-                                  decoration: const InputDecoration(
-                                    contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 8,
-                                    ),
-                                  ),
-                                  items: const [
-                                    DropdownMenuItem(
-                                      value: 'KB',
-                                      child: Text('KB'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'MB',
-                                      child: Text('MB'),
-                                    ),
-                                  ],
-                                  onChanged: (val) {
-                                    if (val != null)
-                                      setState(() => _unit = val);
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
                           Wrap(
                             spacing: 6,
-                            runSpacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              _presetChip('100 KB', 100, 'KB'),
-                              _presetChip('200 KB', 200, 'KB'),
-                              _presetChip('500 KB', 500, 'KB'),
-                              _presetChip('1 MB', 1, 'MB'),
-                              _presetChip('2 MB', 2, 'MB'),
+                              MetricBadge(label: img.format.toUpperCase()),
+                              MetricBadge(
+                                label: FileUtils.formatBytes(img.sizeBytes),
+                              ),
+                              if (_config.mode ==
+                                  CompressMode.targetFileSize) ...[
+                                const Icon(
+                                  Icons.arrow_forward,
+                                  size: 12,
+                                  color: Colors.grey,
+                                ),
+                                MetricBadge(
+                                  label: 'Target: ${_calculateTargetKb()} KB',
+                                  color: AppColors.primaryBlue.withOpacity(
+                                    0.12,
+                                  ),
+                                  textColor: AppColors.primaryBlue,
+                                ),
+                              ],
                             ],
                           ),
                         ],
                       ),
                     ),
-                  ] else ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Quality Level:'),
-                        Text(
-                          '${_config.quality}%',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
+                    IconButton(
+                      icon: const Icon(
+                        Icons.close,
+                        size: 18,
+                        color: Colors.grey,
+                      ),
+                      onPressed: () => setState(() => _images.removeAt(index)),
                     ),
-                    Slider(
-                      value: _config.quality.toDouble(),
-                      min: 10,
-                      max: 100,
-                      divisions: 90,
-                      onChanged: (v) => setState(
-                        () => _config = _config.copyWith(quality: v.round()),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildConfigContent(BuildContext context, bool isDesktop) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Compression Strategy',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 16),
+
+        DropdownButtonFormField<CompressMode>(
+          isExpanded: true,
+          initialValue: _config.mode,
+          decoration: const InputDecoration(labelText: 'Compression Method'),
+          items: CompressMode.values.map((m) {
+            return DropdownMenuItem(
+              value: m,
+              child: Text(m.label, overflow: TextOverflow.ellipsis),
+            );
+          }).toList(),
+          onChanged: (val) {
+            if (val != null)
+              setState(() => _config = _config.copyWith(mode: val));
+          },
+        ),
+        const SizedBox(height: 16),
+
+        if (_config.mode == CompressMode.targetFileSize) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.primaryBlue.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.primaryBlue.withOpacity(0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Strict Target Output Size',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: AppColors.primaryBlue,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Iteratively converges on optimal resolution and JPEG quality to ensure final size <= target.',
+                  style: TextStyle(fontSize: 11.5),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: _targetSizeController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Target Limit',
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        value: _unit,
+                        decoration: const InputDecoration(
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'KB', child: Text('KB')),
+                          DropdownMenuItem(value: 'MB', child: Text('MB')),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) setState(() => _unit = val);
+                        },
                       ),
                     ),
                   ],
-
-                  const Divider(height: 28),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Resolution Scale:'),
-                      Text(
-                        '${(_config.maxResolutionScale * 100).round()}%',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  Slider(
-                    value: _config.maxResolutionScale,
-                    min: 0.2,
-                    max: 1.0,
-                    divisions: 16,
-                    onChanged: (v) => setState(
-                      () => _config = _config.copyWith(maxResolutionScale: v),
-                    ),
-                  ),
-
-                  Material(
-                    color: Colors.transparent,
-                    child: SwitchListTile(
-                      title: const Text(
-                        'Strip EXIF Metadata',
-                        style: TextStyle(fontSize: 13.5),
-                      ),
-                      subtitle: const Text(
-                        'Saves space & protects privacy',
-                        style: TextStyle(fontSize: 11),
-                      ),
-                      value: _config.stripMetadata,
-                      onChanged: (v) => setState(
-                        () => _config = _config.copyWith(stripMetadata: v),
-                      ),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton.icon(
-                      onPressed: _isCompressing || _images.isEmpty
-                          ? null
-                          : _startBatchCompression,
-                      icon: _isCompressing
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.compress, size: 20),
-                      label: Text(
-                        _isCompressing
-                            ? 'Compressing...'
-                            : 'Compress ${_images.length} Images',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _presetChip('100 KB', 100, 'KB'),
+                    _presetChip('200 KB', 200, 'KB'),
+                    _presetChip('500 KB', 500, 'KB'),
+                    _presetChip('1 MB', 1, 'MB'),
+                    _presetChip('2 MB', 2, 'MB'),
+                  ],
+                ),
+              ],
             ),
           ),
+        ] else ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Quality Level:'),
+              Text(
+                '${_config.quality}%',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          Slider(
+            value: _config.quality.toDouble(),
+            min: 10,
+            max: 100,
+            divisions: 90,
+            onChanged: (v) =>
+                setState(() => _config = _config.copyWith(quality: v.round())),
+          ),
         ],
-      ),
+
+        const Divider(height: 28),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Resolution Scale:'),
+            Text(
+              '${(_config.maxResolutionScale * 100).round()}%',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        Slider(
+          value: _config.maxResolutionScale,
+          min: 0.2,
+          max: 1.0,
+          divisions: 16,
+          onChanged: (v) =>
+              setState(() => _config = _config.copyWith(maxResolutionScale: v)),
+        ),
+
+        Material(
+          color: Colors.transparent,
+          child: SwitchListTile(
+            title: const Text(
+              'Strip EXIF Metadata',
+              style: TextStyle(fontSize: 13.5),
+            ),
+            subtitle: const Text(
+              'Saves space & protects privacy',
+              style: TextStyle(fontSize: 11),
+            ),
+            value: _config.stripMetadata,
+            onChanged: (v) =>
+                setState(() => _config = _config.copyWith(stripMetadata: v)),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+
+        const SizedBox(height: 28),
+
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: ElevatedButton.icon(
+            onPressed: _isCompressing || _images.isEmpty
+                ? null
+                : _startBatchCompression,
+            icon: _isCompressing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.compress, size: 20),
+            label: Text(
+              _isCompressing
+                  ? 'Compressing...'
+                  : 'Compress ${_images.length} Images',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
