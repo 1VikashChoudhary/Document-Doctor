@@ -1,3 +1,4 @@
+import 'package:image_to_pdf/features/settings/data/settings_controller.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -232,7 +233,16 @@ void main() {
       });
 
       await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: MainNavigationHost())),
+        ProviderScope(
+          overrides: [
+            settingsProvider.overrideWith(
+              () => SettingsNotifier(
+                const AppSettings(hasAcceptedDisclaimer: true),
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: MainNavigationHost()),
+        ),
       );
       await tester.pumpAndSettle();
 

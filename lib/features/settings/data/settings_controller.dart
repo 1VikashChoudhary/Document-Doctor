@@ -11,12 +11,14 @@ class AppSettings {
   final String defaultOutputDirectory;
   final int defaultCompressionQuality;
   final bool autoOpenAfterProcessing;
+  final bool hasAcceptedDisclaimer;
 
   const AppSettings({
     this.themeMode = ThemeMode.system,
     this.defaultOutputDirectory = '',
     this.defaultCompressionQuality = 80,
     this.autoOpenAfterProcessing = true,
+    this.hasAcceptedDisclaimer = false,
   });
 
   AppSettings copyWith({
@@ -24,6 +26,7 @@ class AppSettings {
     String? defaultOutputDirectory,
     int? defaultCompressionQuality,
     bool? autoOpenAfterProcessing,
+    bool? hasAcceptedDisclaimer,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -33,6 +36,8 @@ class AppSettings {
           defaultCompressionQuality ?? this.defaultCompressionQuality,
       autoOpenAfterProcessing:
           autoOpenAfterProcessing ?? this.autoOpenAfterProcessing,
+      hasAcceptedDisclaimer:
+          hasAcceptedDisclaimer ?? this.hasAcceptedDisclaimer,
     );
   }
 
@@ -41,6 +46,7 @@ class AppSettings {
     'defaultOutputDirectory': defaultOutputDirectory,
     'defaultCompressionQuality': defaultCompressionQuality,
     'autoOpenAfterProcessing': autoOpenAfterProcessing,
+    'hasAcceptedDisclaimer': hasAcceptedDisclaimer,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -56,6 +62,7 @@ class AppSettings {
       defaultCompressionQuality:
           json['defaultCompressionQuality'] as int? ?? 80,
       autoOpenAfterProcessing: json['autoOpenAfterProcessing'] as bool? ?? true,
+      hasAcceptedDisclaimer: json['hasAcceptedDisclaimer'] as bool? ?? false,
     );
   }
 }
@@ -132,6 +139,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void setAutoOpen(bool val) {
     state = state.copyWith(autoOpenAfterProcessing: val);
+    SettingsRepository.saveSettings(state);
+  }
+
+  void setDisclaimerAccepted(bool accepted) {
+    state = state.copyWith(hasAcceptedDisclaimer: accepted);
     SettingsRepository.saveSettings(state);
   }
 }

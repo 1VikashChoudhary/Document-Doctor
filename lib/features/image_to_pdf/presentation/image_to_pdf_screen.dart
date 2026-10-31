@@ -50,8 +50,11 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
   void initState() {
     super.initState();
     if (widget.initialFiles != null && widget.initialFiles!.isNotEmpty) {
-      _importFiles(widget.initialFiles!);
-      widget.onInitialFilesConsumed?.call();
+      _importFiles(widget.initialFiles!).then((_) {
+        if (mounted) {
+          widget.onInitialFilesConsumed?.call();
+        }
+      });
     }
   }
 
@@ -61,8 +64,11 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     if (widget.initialFiles != null &&
         widget.initialFiles!.isNotEmpty &&
         widget.initialFiles != oldWidget.initialFiles) {
-      _importFiles(widget.initialFiles!);
-      widget.onInitialFilesConsumed?.call();
+      _importFiles(widget.initialFiles!).then((_) {
+        if (mounted) {
+          widget.onInitialFilesConsumed?.call();
+        }
+      });
     }
   }
 

@@ -33,6 +33,7 @@ void main() {
       defaultOutputDirectory: '/custom/path',
       defaultCompressionQuality: 90,
       autoOpenAfterProcessing: false,
+      hasAcceptedDisclaimer: true,
     );
 
     final json = settingsDark.toJson();
@@ -46,6 +47,8 @@ void main() {
     expect(restored.defaultOutputDirectory, '/custom/path');
     expect(restored.defaultCompressionQuality, 90);
     expect(restored.autoOpenAfterProcessing, false);
+    expect(restored.hasAcceptedDisclaimer, true);
+    expect(restored.hasAcceptedDisclaimer, true);
 
     const settingsLight = AppSettings(themeMode: ThemeMode.light);
     expect(

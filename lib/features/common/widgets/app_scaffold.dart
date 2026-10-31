@@ -1,3 +1,4 @@
+import 'about_app_dialog.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
@@ -119,6 +120,11 @@ class _AppScaffoldState extends State<AppScaffold> {
               ),
               title: Text(AppScaffold.sections[widget.selectedIndex].title),
               actions: [
+                IconButton(
+                  icon: const Icon(Icons.info_outline),
+                  tooltip: 'About Image to PDF Pro',
+                  onPressed: () => AboutAppDialog.show(context),
+                ),
                 IconButton(
                   icon: const Icon(Icons.history_outlined),
                   tooltip: 'History',
@@ -367,16 +373,40 @@ class _AppScaffoldState extends State<AppScaffold> {
                     children: [
                       if (!_isSidebarCollapsed)
                         Expanded(
-                          child: Text(
-                            'v${AppConstants.appVersion} • Offline',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: theme.colorScheme.onSurface.withOpacity(
-                                0.4,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => AboutAppDialog.show(context),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 4,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.info_outline,
+                                    size: 13,
+                                    color: theme.colorScheme.onSurface
+                                        .withOpacity(0.5),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      'v${AppConstants.appVersion} • About',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        color: theme.colorScheme.onSurface
+                                            .withOpacity(0.55),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       IconButton(

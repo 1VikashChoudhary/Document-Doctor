@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_to_pdf/features/common/widgets/drop_target_zone.dart';
 import 'package:image_to_pdf/features/image_to_pdf/presentation/image_to_pdf_screen.dart';
+import 'package:image_to_pdf/features/settings/data/settings_controller.dart';
 import 'package:image_to_pdf/main.dart';
 import 'package:path/path.dart' as p;
 
@@ -36,7 +37,18 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      await tester.pumpWidget(const ProviderScope(child: ImageToPdfApp()));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            settingsProvider.overrideWith(
+              () => SettingsNotifier(
+                const AppSettings(hasAcceptedDisclaimer: true),
+              ),
+            ),
+          ],
+          child: const ImageToPdfApp(),
+        ),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -80,7 +92,7 @@ void main() {
       // Verify initially empty state
       expect(find.text('Drag & Drop Images to Start'), findsOneWidget);
 
-      // Update with new initialFiles (as happens when user picks images from Home)
+      // Push initialFiles via didUpdateWidget
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
@@ -94,15 +106,13 @@ void main() {
         ),
       );
 
-      // Wait for async isolate compute to load image
+      // Allow async image loading
       for (int i = 0; i < 30; i++) {
         await tester.runAsync(
           () => Future.delayed(const Duration(milliseconds: 100)),
         );
         await tester.pump(const Duration(milliseconds: 50));
-        if (find.text('test_image_1.png').evaluate().isNotEmpty) {
-          break;
-        }
+        if (find.text('test_image_1.png').evaluate().isNotEmpty) break;
       }
 
       expect(consumed, isTrue);

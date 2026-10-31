@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'features/common/widgets/app_scaffold.dart';
+import 'features/common/widgets/legal_disclaimer_dialog.dart';
 import 'features/dashboard/presentation/dashboard_screen.dart';
 import 'features/history/presentation/history_screen.dart';
 import 'features/image_compressor/presentation/image_compressor_screen.dart';
@@ -45,16 +46,31 @@ class ImageToPdfApp extends ConsumerWidget {
   }
 }
 
-class MainNavigationHost extends StatefulWidget {
+class MainNavigationHost extends ConsumerStatefulWidget {
   const MainNavigationHost({super.key});
 
   @override
-  State<MainNavigationHost> createState() => _MainNavigationHostState();
+  ConsumerState<MainNavigationHost> createState() => _MainNavigationHostState();
 }
 
-class _MainNavigationHostState extends State<MainNavigationHost> {
+class _MainNavigationHostState extends ConsumerState<MainNavigationHost> {
   int _selectedIndex = 0;
   List<String>? _queuedImportFiles;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkLegalDisclaimer();
+    });
+  }
+
+  void _checkLegalDisclaimer() {
+    final settings = ref.read(settingsProvider);
+    if (!settings.hasAcceptedDisclaimer && mounted) {
+      LegalDisclaimerDialog.show(context, isMandatory: true);
+    }
+  }
 
   void _navigateToTab(int index) {
     setState(() {

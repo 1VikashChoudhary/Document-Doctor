@@ -1,3 +1,5 @@
+import '../../common/widgets/about_app_dialog.dart';
+import '../../common/widgets/legal_disclaimer_dialog.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -208,6 +210,118 @@ class SettingsScreen extends ConsumerWidget {
                       size: 18,
                     ),
                     label: const Text('Clear Temporary Cache'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // About & Legal Section
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'About & Legal Information',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Application details, offline privacy policy, and open source repository',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Material(
+                    color: Colors.transparent,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryBlue.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.info_outline,
+                          color: AppColors.primaryBlue,
+                          size: 20,
+                        ),
+                      ),
+                      title: const Text(
+                        'About Image to PDF Pro',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      ),
+                      subtitle: const Text(
+                        'App overview, offline architecture, and creator credits',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right, size: 20),
+                      onTap: () => AboutAppDialog.show(context),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Material(
+                    color: Colors.transparent,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.gavel_rounded,
+                          color: Colors.amber,
+                          size: 20,
+                        ),
+                      ),
+                      title: const Text(
+                        'Legal Disclaimer & Terms',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      ),
+                      subtitle: const Text(
+                        'Offline guarantee, user ownership, and limitation of liability',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right, size: 20),
+                      onTap: () => LegalDisclaimerDialog.show(
+                        context,
+                        isMandatory: false,
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Material(
+                    color: Colors.transparent,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.purple.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.code_outlined,
+                          color: Colors.purple,
+                          size: 20,
+                        ),
+                      ),
+                      title: const Text(
+                        'GitHub Repository',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      ),
+                      subtitle: const Text(
+                        '1VikashChoudhary/Image_to_PDF • Open Source',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.open_in_new, size: 18),
+                      onTap: () => AboutAppDialog.launchGithubUrl(context),
+                    ),
                   ),
                 ],
               ),
