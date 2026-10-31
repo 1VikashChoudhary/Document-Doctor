@@ -78,6 +78,14 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     });
   }
 
+  void _moveImage(int oldIndex, int newIndex) {
+    if (newIndex < 0 || newIndex >= _images.length) return;
+    setState(() {
+      final item = _images.removeAt(oldIndex);
+      _images.insert(newIndex, item);
+    });
+  }
+
   void _removeImage(int index) {
     setState(() {
       _images.removeAt(index);
@@ -430,7 +438,17 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                     ReorderableListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
+                      buildDefaultDragHandles: false,
                       itemCount: _images.length,
+                      proxyDecorator: (Widget child, int index, Animation<double> animation) {
+                        return Material(
+                          elevation: 6,
+                          color: Colors.transparent,
+                          shadowColor: Colors.black45,
+                          borderRadius: BorderRadius.circular(12),
+                          child: child,
+                        );
+                      },
                       onReorder: (oldIndex, newIndex) {
                         setState(() {
                           if (oldIndex < newIndex) newIndex -= 1;
@@ -445,25 +463,41 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           child: Row(
                             children: [
-                              // Reorder handle
-                              const Icon(Icons.drag_indicator, color: Colors.grey, size: 20),
-                              const SizedBox(width: 8),
-
-                              // Page Number Badge
-                              Container(
-                                width: 28,
-                                height: 28,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryBlue.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  '${index + 1}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.primaryBlue,
+                              // Interactive Drag & Drop Reorder Handle
+                              ReorderableDragStartListener(
+                                index: index,
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.grab,
+                                  child: Tooltip(
+                                    message: 'Click & drag to rearrange page position',
+                                    child: Container(
+                                      color: Colors.transparent,
+                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.drag_indicator, color: AppColors.primaryBlue, size: 22),
+                                          const SizedBox(width: 8),
+                                          Container(
+                                            width: 28,
+                                            height: 28,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primaryBlue.withOpacity(0.12),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              '${index + 1}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: AppColors.primaryBlue,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -518,6 +552,16 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                               ),
 
                               // Action Buttons
+                              IconButton(
+                                icon: const Icon(Icons.arrow_upward, size: 18),
+                                tooltip: 'Move Page Up',
+                                onPressed: index > 0 ? () => _moveImage(index, index - 1) : null,
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.arrow_downward, size: 18),
+                                tooltip: 'Move Page Down',
+                                onPressed: index < _images.length - 1 ? () => _moveImage(index, index + 1) : null,
+                              ),
                               IconButton(
                                 icon: const Icon(Icons.rotate_left, size: 18),
                                 tooltip: 'Rotate Left',
