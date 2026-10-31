@@ -98,8 +98,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   @override
   AppSettings build() {
-    if (_initialSettings != null) {
-      return _initialSettings!;
+    final initial = _initialSettings;
+    if (initial != null) {
+      return initial;
     }
     _loadFromDisk();
     return const AppSettings();

@@ -743,27 +743,23 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'PDF Tools Suite',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Comprehensive offline PDF utilities for merging, splitting, compressing, watermarking & protecting',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: theme.colorScheme.onSurface.withOpacity(0.6),
-                      ),
-                    ),
-                  ],
+                const Text(
+                  'PDF Tools Suite',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Comprehensive offline PDF utilities for merging, splitting, compressing, watermarking & protecting',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: theme.colorScheme.onSurface.withOpacity(0.6),
+                  ),
                 ),
               ],
             ),
@@ -799,7 +795,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: cols == 1 ? 2.8 : 1.7,
+                  childAspectRatio: cols == 1 ? 2.1 : 1.7,
                   children: PdfToolType.values.map((tool) {
                     return AppCard(
                       onTap: _isProcessing

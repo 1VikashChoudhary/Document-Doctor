@@ -157,7 +157,6 @@ class PdfCreationConfig {
             : PdfPageFormat.legal;
       case AppPdfPageSize.fitImage:
       case AppPdfPageSize.a4:
-      default:
         return orientation == AppPdfOrientation.landscape
             ? PdfPageFormat.a4.landscape
             : PdfPageFormat.a4;

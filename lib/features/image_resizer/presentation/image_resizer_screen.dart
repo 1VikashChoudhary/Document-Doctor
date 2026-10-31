@@ -307,6 +307,11 @@ class _ImageResizerScreenState extends ConsumerState<ImageResizerScreen> {
           title: 'Drag & Drop Images to Resize',
           onFilesDropped: _importFiles,
         ),
+        if (_isLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: LinearProgressIndicator(),
+          ),
 
         const SizedBox(height: 24),
 

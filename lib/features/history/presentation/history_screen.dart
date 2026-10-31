@@ -7,7 +7,6 @@ import '../../../core/utils/file_utils.dart';
 import '../../common/widgets/app_card.dart';
 import '../../common/widgets/metric_badge.dart';
 import '../data/history_repository.dart';
-import '../domain/models/history_entry.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -24,7 +23,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final reportText = await repo.exportReportAsText();
 
     final tempDir = await FileService.getTempProcessingDirectory();
-    final reportFile = File('${tempDir}/processing_report.txt');
+    final reportFile = File('$tempDir/processing_report.txt');
     await reportFile.writeAsString(reportText);
 
     await FileService.shareFile(
@@ -50,8 +49,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 12,
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,10 +75,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     ),
                   ],
                 ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    if (history.isNotEmpty) ...[
+                if (history.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    children: [
                       OutlinedButton.icon(
                         onPressed: _exportReport,
                         icon: const Icon(Icons.download_outlined, size: 16),
@@ -92,8 +94,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         label: const Text('Clear All'),
                       ),
                     ],
-                  ],
-                ),
+                  ),
               ],
             ),
             const SizedBox(height: 20),

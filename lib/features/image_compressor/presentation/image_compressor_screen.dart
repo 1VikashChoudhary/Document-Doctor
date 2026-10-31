@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/constants/app_constants.dart';
 import '../../../core/models/app_image_file.dart';
 import '../../../core/services/file_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -301,6 +300,11 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
           title: 'Drag & Drop Images to Compress',
           onFilesDropped: _importFiles,
         ),
+        if (_isLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: LinearProgressIndicator(),
+          ),
 
         const SizedBox(height: 24),
 

@@ -43,72 +43,179 @@ class DashboardScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Hero Welcome Banner
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(28),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: isDark
-                      ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                      : [const Color(0xFFEFF6FF), Colors.white],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                ),
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      color: AppColors.primaryBlue.withOpacity(0.08),
-                      child: Image.asset(
-                        'asset/icon.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.picture_as_pdf_rounded,
-                          size: 36,
-                          color: AppColors.primaryBlue,
-                        ),
-                      ),
+            LayoutBuilder(
+              builder: (context, heroConstraints) {
+                final isCompactHero = heroConstraints.maxWidth < 600;
+                return Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(isCompactHero ? 18 : 28),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isDark
+                          ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
+                          : [const Color(0xFFEFF6FF), Colors.white],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
                     ),
                   ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                  child: isCompactHero
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
+                            Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    width: 48,
+                                    height: 48,
+                                    color: AppColors.primaryBlue.withOpacity(0.08),
+                                    child: Image.asset(
+                                      'asset/icon.png',
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.picture_as_pdf_rounded,
+                                        size: 28,
+                                        color: AppColors.primaryBlue,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Text(
+                                    '${AppConstants.appName} Pro',
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryBlue.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.shield_outlined,
+                                      size: 13,
+                                      color: AppColors.primaryBlue,
+                                    ),
+                                    SizedBox(width: 5),
+                                    Text(
+                                      '100% Local & Offline • Zero Cloud Uploads',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primaryBlue,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryBlue.withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(20),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Professional PDF creation, exact target-size compression, format conversion, and multi-file batch processing.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: theme.colorScheme.onSurface.withOpacity(0.65),
                               ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.shield_outlined,
-                                    size: 13,
+                            ),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Container(
+                                width: 64,
+                                height: 64,
+                                color: AppColors.primaryBlue.withOpacity(0.08),
+                                child: Image.asset(
+                                  'asset/icon.png',
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.picture_as_pdf_rounded,
+                                    size: 36,
                                     color: AppColors.primaryBlue,
                                   ),
-                                  SizedBox(width: 5),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 20),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primaryBlue.withOpacity(0.12),
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.shield_outlined,
+                                              size: 13,
+                                              color: AppColors.primaryBlue,
+                                            ),
+                                            SizedBox(width: 5),
+                                            Text(
+                                              '100% Local & Offline • Zero Cloud Uploads',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.primaryBlue,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
                                   Text(
-                                    '100% Local & Offline • Zero Cloud Uploads',
+                                    '${AppConstants.appName} Pro',
+                                    style: const TextStyle(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Professional PDF creation, exact target-size compression, format conversion, and multi-file batch processing.',
                                     style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.primaryBlue,
+                                      fontSize: 14,
+                                      color: theme.colorScheme.onSurface.withOpacity(
+                                        0.65,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -116,30 +223,8 @@ class DashboardScreen extends ConsumerWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          '${AppConstants.appName} Pro',
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Professional PDF creation, exact target-size compression, format conversion, and multi-file batch processing.',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: theme.colorScheme.onSurface.withOpacity(
-                              0.65,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
 
             const SizedBox(height: 24),
@@ -181,7 +266,7 @@ class DashboardScreen extends ConsumerWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: crossAxisCount == 1 ? 2.6 : 1.45,
+                  childAspectRatio: crossAxisCount == 1 ? 2.05 : 1.45,
                   children: [
                     _FeatureQuickCard(
                       title: 'Image to PDF',
@@ -356,24 +441,23 @@ class DashboardScreen extends ConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 4),
-                              Row(
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
                                 children: [
                                   MetricBadge(label: item.operationType),
-                                  const SizedBox(width: 8),
                                   MetricBadge(
                                     label: FileUtils.formatBytes(
                                       item.outputBytes,
                                     ),
                                   ),
-                                  if (item.reductionPercentage > 0) ...[
-                                    const SizedBox(width: 8),
+                                  if (item.reductionPercentage > 0)
                                     MetricBadge(
                                       label:
                                           '-${item.reductionPercentage.toStringAsFixed(1)}%',
                                       color: Colors.green.withOpacity(0.12),
                                       textColor: Colors.green.shade700,
                                     ),
-                                  ],
                                 ],
                               ),
                             ],
@@ -421,17 +505,19 @@ class DashboardScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.folder_outlined,
                 color: AppColors.primaryBlue,
                 size: 20,
               ),
-              const SizedBox(width: 8),
-              const Text(
-                'Storage & Output',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Storage & Output',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                ),
               ),
             ],
           ),
@@ -508,9 +594,11 @@ class DashboardScreen extends ConsumerWidget {
                 size: 20,
               ),
               SizedBox(width: 8),
-              Text(
-                'Supported Formats',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              Expanded(
+                child: Text(
+                  'Supported Formats',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                ),
               ),
             ],
           ),

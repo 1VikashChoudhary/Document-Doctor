@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 enum ResizeMode {
@@ -152,21 +153,9 @@ class ResizerConfig {
       case ResizeMode.megapixels:
         final targetPixels = targetMegapixels * 1000000;
         final aspect = srcW / srcH;
-        final newH = (targetPixels / aspect).clamp(1.0, 16000.0);
-        final calculatedH = newH.isFinite
-            ? (newH > 0 ? (newH).toDouble() : 1.0)
-            : 1.0;
-        // targetPixels = W * H = (H * aspect) * H = H^2 * aspect
-        // H = sqrt(targetPixels / aspect)
-        final sqrtH = (targetPixels / aspect) > 0
-            ? (targetPixels / aspect)
-            : 1.0;
-        final finalH = (sqrtH > 0 ? (srcH * 0.5) : srcH).round().clamp(
-          1,
-          16000,
-        );
-        final finalW = (finalH * aspect).round().clamp(1, 16000);
-        return (width: finalW, height: finalH);
+        final h = math.sqrt(targetPixels / aspect).round().clamp(1, 16000);
+        final w = (h * aspect).round().clamp(1, 16000);
+        return (width: w, height: h);
     }
   }
 }

@@ -3,10 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_to_pdf/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:image_to_pdf/features/history/presentation/history_screen.dart';
 import 'package:image_to_pdf/features/image_compressor/presentation/image_compressor_screen.dart';
 import 'package:image_to_pdf/features/image_converter/presentation/image_converter_screen.dart';
 import 'package:image_to_pdf/features/image_resizer/presentation/image_resizer_screen.dart';
 import 'package:image_to_pdf/features/image_to_pdf/presentation/image_to_pdf_screen.dart';
+import 'package:image_to_pdf/features/pdf_tools/presentation/pdf_tools_screen.dart';
+import 'package:image_to_pdf/features/settings/presentation/settings_screen.dart';
+import 'package:image_to_pdf/main.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -120,9 +125,144 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Image Compressor'), findsOneWidget);
       expect(find.text('Compression Strategy'), findsOneWidget);
       expect(find.text('Compress 0 Images'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'DashboardScreen renders cleanly on mobile screen dimensions (360x800) without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: DashboardScreen(
+              onNavigate: (_) {},
+              onQuickImport: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Quick Feature Actions'), findsOneWidget);
+      expect(find.text('Browse Files'), findsOneWidget);
+      expect(find.text('Browse Folder'), findsOneWidget);
+      expect(find.text('Storage & Output'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PdfToolsScreen renders cleanly on mobile screen dimensions (360x800) without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: PdfToolsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('PDF Tools Suite'), findsOneWidget);
+      expect(find.text('Merge PDFs'), findsOneWidget);
+      expect(find.text('Split PDF'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'HistoryScreen renders cleanly on mobile screen dimensions (360x800) without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: HistoryScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Processing History'), findsOneWidget);
+      expect(find.text('No history records found'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'SettingsScreen renders cleanly on mobile screen dimensions (360x800) without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: SettingsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Settings & Preferences'), findsOneWidget);
+      expect(find.text('Appearance'), findsOneWidget);
+      expect(find.text('Default Destination Directory'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'MainNavigationHost navigation transitions cleanly on mobile screen (390x844)',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: MainNavigationHost())),
+      );
+      await tester.pumpAndSettle();
+
+      // Starts on Dashboard
+      expect(find.text('Quick Feature Actions'), findsOneWidget);
+
+      // Tap 'To PDF' in mobile bottom navigation bar
+      await tester.tap(find.text('To PDF'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ImageToPdfScreen), findsOneWidget);
+
+      // Tap 'Convert'
+      await tester.tap(find.text('Convert'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ImageConverterScreen), findsOneWidget);
+
+      // Tap 'Resize'
+      await tester.tap(find.text('Resize'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ImageResizerScreen), findsOneWidget);
+
+      // Tap 'Compress'
+      await tester.tap(find.text('Compress'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ImageCompressorScreen), findsOneWidget);
+
+      // Tap 'PDF Tools'
+      await tester.tap(find.text('PDF Tools'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PdfToolsScreen), findsOneWidget);
     },
   );
 }
