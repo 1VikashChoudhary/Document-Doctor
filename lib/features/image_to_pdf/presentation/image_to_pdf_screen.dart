@@ -294,9 +294,9 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Live PDF Preview',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    Text(
+                      'Live PDF Preview (${_images.length} ${_images.length == 1 ? "page" : "pages"})',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),

@@ -83,7 +83,7 @@ class PdfCreationService {
     required List<AppImageFile> images,
     required PdfCreationConfig config,
   }) async {
-    final validImages = images.where((i) => i.isValid && File(i.path).existsSync()).take(4).toList();
+    final validImages = images.where((i) => i.isValid && File(i.path).existsSync()).toList();
     if (validImages.isEmpty) {
       final doc = pw.Document();
       doc.addPage(
