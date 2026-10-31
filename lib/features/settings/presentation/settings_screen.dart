@@ -1,13 +1,10 @@
 import '../../common/widgets/about_app_dialog.dart';
 import '../../common/widgets/legal_disclaimer_dialog.dart';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/constants/app_constants.dart';
 import '../../../core/services/file_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../common/widgets/app_card.dart';
-import '../../common/widgets/metric_badge.dart';
 import '../data/settings_controller.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -326,108 +323,8 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-
-            // Platform Diagnostics & System Information
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'System Information & Platform Support',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  const SizedBox(height: 12),
-                  _infoRow('Application Name', AppConstants.appName),
-                  _infoRow(
-                    'Version',
-                    '${AppConstants.appVersion} (Production Build)',
-                  ),
-                  _infoRow(
-                    'Operating System',
-                    Platform.operatingSystem.toUpperCase(),
-                  ),
-                  _infoRow('Dart / Flutter SDK', '3.12 / Flutter Stable'),
-                  _infoRow(
-                    'Execution Architecture',
-                    'Local CPU Isolates (Offline)',
-                  ),
-                  _infoRow(
-                    'Storage Security',
-                    'Scoped Storage / Desktop Sandbox Verified',
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Fully Supported Image Encoders & Decoders:',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: AppConstants.supportedImageExtensions
-                        .map((e) => MetricBadge(label: e.toUpperCase()))
-                        .toList(),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _infoRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < 340) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 12.5, color: Colors.grey),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            );
-          }
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  value,
-                  textAlign: TextAlign.end,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
       ),
     );
   }
