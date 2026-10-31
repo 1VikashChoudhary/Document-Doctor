@@ -22,13 +22,14 @@
 
 ## 📸 Application Preview
 
-<div align="center">
-  <p><b>Executive Dashboard & Quick Actions</b></p>
-  <img src="screenshots/01_dashboard.png" alt="Dashboard Screenshot" width="85%" style="border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.2);" />
-  <br/><br/>
-  <p><b>Image to PDF Studio with Live Settings & Target-Size Optimizer</b></p>
-  <img src="screenshots/02_image_to_pdf.png" alt="Image to PDF Studio Screenshot" width="85%" style="border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.2);" />
-</div>
+<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/6af77a2f-575b-4d2d-8cc2-cc7856e34916" />
+<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/5ad515f3-6f59-43f2-b309-dea76eb99bf5" />
+<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/32e82b69-be15-4196-b893-6881c703a91c" />
+<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/2e11db77-5851-459e-a82e-7e8963ce4a4f" />
+<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/67baf350-85d8-42d3-b813-770f22224e43" />
+<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/5aa429cd-90a6-4f82-b697-99ab4bec8865" />
+<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/4d3b3241-51c1-4d0b-8b3f-c95d1577b472" />
+
 
 ---
 
