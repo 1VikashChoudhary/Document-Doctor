@@ -84,4 +84,18 @@ void main() {
     expect(container.read(settingsProvider).defaultOutputDirectory, defaultDir);
     container.dispose();
   });
+
+  test('FileService calculates cache size and clears all cache cleanly', () async {
+    final cacheFile = File(p.join(tempTestDir.path, 'sample_temp_cache.bin'));
+    cacheFile.writeAsBytesSync(List.filled(1024, 0)); // 1 KB
+
+    final sizeBefore = await FileService.getCacheSizeBytes();
+    expect(sizeBefore, greaterThanOrEqualTo(1024));
+
+    final freed = await FileService.clearAllCache();
+    expect(freed, greaterThanOrEqualTo(1024));
+
+    final sizeAfter = await FileService.getCacheSizeBytes();
+    expect(sizeAfter, 0);
+  });
 }

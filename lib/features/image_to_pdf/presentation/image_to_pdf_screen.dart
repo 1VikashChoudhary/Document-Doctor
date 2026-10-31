@@ -174,6 +174,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     setState(() {
       _images.clear();
     });
+    FileService.clearTemporaryPickerFiles().ignore();
   }
 
   int _calculateTargetSizeKb() {
@@ -253,6 +254,8 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
           ),
         );
       }
+    } finally {
+      FileService.cleanTempProcessingDirectory().ignore();
     }
   }
 

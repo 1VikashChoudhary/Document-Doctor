@@ -9,11 +9,11 @@ import '../utils/file_utils.dart';
 import 'permission_service.dart';
 
 class FileService {
-  /// Picks multiple image files using the native file picker
+  /// Picks multiple image files using the native file picker.
+  /// Does NOT trigger redundant Android runtime permission dialogs,
+  /// avoiding the Android 14 "Allow limited access" double-picker bug.
   static Future<List<String>> pickImages() async {
     try {
-      await PermissionService.requestStoragePermission();
-
       final files = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: AppConstants.supportedImageExtensions,
@@ -38,11 +38,9 @@ class FileService {
     }
   }
 
-  /// Picks a single image file
+  /// Picks a single image file without redundant permission prompts
   static Future<String?> pickSingleImage() async {
     try {
-      await PermissionService.requestStoragePermission();
-
       final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: AppConstants.supportedImageExtensions,
@@ -100,11 +98,9 @@ class FileService {
     }
   }
 
-  /// Picks one or more PDF files
+  /// Picks one or more PDF files without redundant permission prompts
   static Future<List<String>> pickPdfFiles({bool allowMultiple = true}) async {
     try {
-      await PermissionService.requestStoragePermission();
-
       if (!allowMultiple) {
         final file = await FilePicker.pickFile(
           type: FileType.custom,
@@ -228,6 +224,77 @@ class FileService {
       }
     }
     return await getDefaultOutputDirectory();
+  }
+
+  /// Calculates total size of all temporary cache files in bytes
+  static Future<int> getCacheSizeBytes() async {
+    int total = 0;
+    try {
+      final tempDir = await getTemporaryDirectory();
+      if (tempDir.existsSync()) {
+        final entities = tempDir.listSync(recursive: true, followLinks: false);
+        for (final entity in entities) {
+          if (entity is File) {
+            try {
+              total += entity.lengthSync();
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+    return total;
+  }
+
+  /// Cleans all temporary files, isolate intermediate files, and FilePicker cached buffers
+  static Future<int> clearAllCache() async {
+    int bytesFreed = 0;
+    try {
+      // 1. Clear native FilePicker temporary file cache
+      try {
+        await FilePicker.clearTemporaryFiles();
+      } catch (_) {}
+
+      // 2. Clear application temporary directory
+      final tempDir = await getTemporaryDirectory();
+      if (tempDir.existsSync()) {
+        final entities = tempDir.listSync(recursive: false, followLinks: false);
+        for (final entity in entities) {
+          try {
+            if (entity is File) {
+              bytesFreed += entity.lengthSync();
+              entity.deleteSync();
+            } else if (entity is Directory) {
+              bytesFreed += _getDirectorySize(entity);
+              entity.deleteSync(recursive: true);
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    return bytesFreed;
+  }
+
+  /// Helper to calculate directory byte size recursively
+  static int _getDirectorySize(Directory dir) {
+    int size = 0;
+    try {
+      final entities = dir.listSync(recursive: true, followLinks: false);
+      for (final entity in entities) {
+        if (entity is File) {
+          try {
+            size += entity.lengthSync();
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    return size;
+  }
+
+  /// Cleans native FilePicker cached files
+  static Future<void> clearTemporaryPickerFiles() async {
+    try {
+      await FilePicker.clearTemporaryFiles();
+    } catch (_) {}
   }
 
   /// Gets a clean temporary directory for intermediate isolate computations

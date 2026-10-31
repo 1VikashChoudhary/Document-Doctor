@@ -143,6 +143,7 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
     }
 
     setState(() => _isConverting = false);
+    FileService.cleanTempProcessingDirectory().ignore();
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -229,7 +230,10 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
       children: [
         if (_images.isNotEmpty)
           TextButton.icon(
-            onPressed: () => setState(() => _images.clear()),
+            onPressed: () {
+              setState(() => _images.clear());
+              FileService.clearTemporaryPickerFiles().ignore();
+            },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             icon: const Icon(Icons.clear_all, size: 16),
             label: const Text('Clear All'),

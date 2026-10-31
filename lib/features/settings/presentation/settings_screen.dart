@@ -4,8 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/file_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/file_utils.dart';
 import '../../common/widgets/app_card.dart';
 import '../data/settings_controller.dart';
+
+final cacheSizeProvider = FutureProvider.autoDispose<int>((ref) async {
+  return await FileService.getCacheSizeBytes();
+});
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -14,6 +19,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final settings = ref.watch(settingsProvider);
+    final cacheSizeAsync = ref.watch(cacheSizeProvider);
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -226,24 +232,106 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      await FileService.cleanTempProcessingDirectory();
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Temporary processing cache cleared successfully.',
-                            ),
-                          ),
-                        );
-                      }
-                    },
-                    icon: const Icon(
-                      Icons.cleaning_services_outlined,
-                      size: 18,
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest.withOpacity(0.4),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    label: const Text('Clear Temporary Cache'),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isNarrow = constraints.maxWidth < 320;
+                        final cacheInfo = Row(
+                          children: [
+                            const Icon(
+                              Icons.storage_outlined,
+                              size: 24,
+                              color: AppColors.primaryBlue,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Temporary Storage & Cache',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  cacheSizeAsync.when(
+                                    data: (bytes) => Text(
+                                      bytes == 0
+                                          ? '0 B • Clean (No temporary cache)'
+                                          : '${FileUtils.formatBytes(bytes)} used for processing cache',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                      ),
+                                    ),
+                                    loading: () => const Text(
+                                      'Calculating cache size...',
+                                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                                    ),
+                                    error: (_, __) => const Text(
+                                      '0 B • Clean',
+                                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+
+                        final clearButton = OutlinedButton.icon(
+                          onPressed: () async {
+                            final freed = await FileService.clearAllCache();
+                            ref.invalidate(cacheSizeProvider);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    freed > 0
+                                        ? 'Cleared ${FileUtils.formatBytes(freed)} of temporary cache.'
+                                        : 'Temporary cache is already completely clean.',
+                                  ),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(
+                            Icons.cleaning_services_outlined,
+                            size: 16,
+                          ),
+                          label: const Text('Clear Cache'),
+                        );
+
+                        if (isNarrow) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              cacheInfo,
+                              const SizedBox(height: 12),
+                              clearButton,
+                            ],
+                          );
+                        }
+
+                        return Row(
+                          children: [
+                            Expanded(child: cacheInfo),
+                            const SizedBox(width: 12),
+                            clearButton,
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),

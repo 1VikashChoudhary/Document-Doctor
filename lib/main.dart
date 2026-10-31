@@ -30,6 +30,9 @@ void main() async {
     } catch (_) {}
   }
 
+  // Clean up any stale isolate temporary files from previous sessions
+  FileService.cleanTempProcessingDirectory().ignore();
+
   runApp(
     ProviderScope(
       overrides: [
