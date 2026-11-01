@@ -1076,51 +1076,121 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       return;
     }
 
-    // Position Selection Dialog
+    final meta = await PdfToolsService.readMetadata(files.first);
+    if (!mounted) return;
+
+    // Position & Target Page Selection Dialog
     String selectedPos = 'bottom_right';
+    int selectedTargetPage = -1; // -1: last page, 0: first page, -2: all pages
+
     final confirmed = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDState) => AlertDialog(
-          title: const Text('Signature Placement'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Where should your signature be placed?'),
-              const SizedBox(height: 16),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(
-                    value: 'bottom_left',
-                    label: Text('Bottom Left'),
+        builder: (ctx, setDState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          return AlertDialog(
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF97316).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  ButtonSegment(
-                    value: 'center',
-                    label: Text('Center'),
+                  child: const Icon(
+                    Icons.draw_outlined,
+                    color: Color(0xFFF97316),
+                    size: 22,
                   ),
-                  ButtonSegment(
-                    value: 'bottom_right',
-                    label: Text('Bottom Right'),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Stamp Signature on PDF',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
-                ],
-                selected: {selectedPos},
-                onSelectionChanged: (set) =>
-                    setDState(() => selectedPos = set.first),
+                ),
+              ],
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Signature preview thumbnail
+                    Center(
+                      child: Container(
+                        height: 70,
+                        width: 140,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.darkSurface : AppColors.lightSurfaceSecondary,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                          ),
+                        ),
+                        child: Image.memory(sigBytes, fit: BoxFit.contain),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Target Page',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<int>(
+                      segments: [
+                        const ButtonSegment(value: -1, label: Text('Last Page')),
+                        const ButtonSegment(value: 0, label: Text('First Page')),
+                        if (meta.pageCount > 1)
+                          const ButtonSegment(value: -2, label: Text('All Pages')),
+                      ],
+                      selected: {selectedTargetPage},
+                      onSelectionChanged: (set) =>
+                          setDState(() => selectedTargetPage = set.first),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Placement Position',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'bottom_left', label: Text('Bottom Left')),
+                        ButtonSegment(value: 'bottom_right', label: Text('Bottom Right')),
+                        ButtonSegment(value: 'center', label: Text('Center')),
+                        ButtonSegment(value: 'top_right', label: Text('Top Right')),
+                      ],
+                      selected: {selectedPos},
+                      onSelectionChanged: (set) =>
+                          setDState(() => selectedPos = set.first),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF97316),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: const Text('Apply Signature'),
               ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Apply Signature'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
 
@@ -1148,6 +1218,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         inputPath: files.first,
         signatureBytes: sigBytes,
         outputPath: outPath,
+        pageIndex: selectedTargetPage,
         position: selectedPos,
       );
       final duration = DateTime.now().difference(startTime);

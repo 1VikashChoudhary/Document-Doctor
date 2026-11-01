@@ -464,38 +464,59 @@ class PdfToolsService {
         throw Exception('PDF has no pages');
       }
 
-      final targetIdx =
-          pIndex < 0 ? totalPages - 1 : pIndex.clamp(0, totalPages - 1);
-      final page = doc.pages[targetIdx];
-      final pageSize = page.size;
+      final targetIndices = <int>[];
+      if (pIndex == -2) {
+        // All pages
+        for (int i = 0; i < totalPages; i++) {
+          targetIndices.add(i);
+        }
+      } else if (pIndex < 0) {
+        // Last page default
+        targetIndices.add(totalPages - 1);
+      } else {
+        targetIndices.add(pIndex.clamp(0, totalPages - 1));
+      }
 
       final sigBitmap = sf.PdfBitmap(sigBytes);
       const sigWidth = 160.0;
       const sigHeight = 80.0;
       const margin = 30.0;
 
-      double x;
-      double y;
-      switch (pos) {
-        case 'bottom_left':
-          x = margin;
-          y = pageSize.height - sigHeight - margin;
-          break;
-        case 'center':
-          x = (pageSize.width - sigWidth) / 2;
-          y = (pageSize.height - sigHeight) / 2;
-          break;
-        case 'bottom_right':
-        default:
-          x = pageSize.width - sigWidth - margin;
-          y = pageSize.height - sigHeight - margin;
-          break;
-      }
+      for (final idx in targetIndices) {
+        final page = doc.pages[idx];
+        final pageSize = page.size;
 
-      page.graphics.drawImage(
-        sigBitmap,
-        Rect.fromLTWH(x, y, sigWidth, sigHeight),
-      );
+        double x;
+        double y;
+        switch (pos) {
+          case 'top_left':
+            x = margin;
+            y = margin;
+            break;
+          case 'top_right':
+            x = pageSize.width - sigWidth - margin;
+            y = margin;
+            break;
+          case 'bottom_left':
+            x = margin;
+            y = pageSize.height - sigHeight - margin;
+            break;
+          case 'center':
+            x = (pageSize.width - sigWidth) / 2;
+            y = (pageSize.height - sigHeight) / 2;
+            break;
+          case 'bottom_right':
+          default:
+            x = pageSize.width - sigWidth - margin;
+            y = pageSize.height - sigHeight - margin;
+            break;
+        }
+
+        page.graphics.drawImage(
+          sigBitmap,
+          Rect.fromLTWH(x, y, sigWidth, sigHeight),
+        );
+      }
 
       final outBytes = doc.saveSync();
       doc.dispose();
