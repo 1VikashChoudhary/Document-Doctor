@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         applicationId = "com.vikashapps.imagetopdf"
-        minSdk = flutter.minSdkVersion
+        minSdk = 24
         targetSdk = 37
         versionCode = flutter.versionCode
         versionName = flutter.versionName

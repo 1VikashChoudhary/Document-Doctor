@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'package:cunning_document_scanner/cunning_document_scanner.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../../../../core/services/file_service.dart';
 import '../models/document_quad_corners.dart';
 import '../models/scanned_document_page.dart';
 
@@ -132,9 +134,37 @@ class BatchDocumentScanResult {
 }
 
 class DocumentScannerService {
+  /// Captures documents using modern auto-capture camera on mobile (Google ML Kit Document Scanner on Android / VisionKit on iOS)
+  /// with live real-time border tracking and automatic steady capture without clicking shutter.
+  /// Falls back cleanly on desktop to the camera capture service.
+  static Future<List<String>> captureLiveDocuments({int maxPages = 50}) async {
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      try {
+        final pictures = await CunningDocumentScanner.getPictures(
+          noOfPages: maxPages,
+          scannerSource: ScannerSource.camera,
+          androidScannerMode: AndroidScannerMode.full,
+        );
+        if (pictures != null && pictures.isNotEmpty) {
+          return pictures.where((p) => File(p).existsSync()).toList();
+        }
+        return [];
+      } catch (e) {
+        debugPrint('Native ML Kit document scanner failed: $e, falling back to camera');
+      }
+    }
+
+    // Fallback for Desktop or if native scanner is cancelled/unavailable
+    final photoPath = await FileService.captureImageFromCamera();
+    if (photoPath != null && File(photoPath).existsSync()) {
+      return [photoPath];
+    }
+    return [];
+  }
+
   /// Smart AI-grade automatic detection of document sheet boundaries and corners.
   /// Identifies the paper quadrilateral against background tables/surfaces using
-  /// fast Otsu thresholding and diagonal convex projection extrema in background isolate.
+  /// fast inward multi-slice edge gradient detection in background isolate.
   static Future<DocumentQuadCorners> autoDetectEdges(String imagePath) async {
     try {
       return await compute(_runAutoDetectIsolate, imagePath);
@@ -171,7 +201,7 @@ Future<DocumentQuadCorners> _runAutoDetectIsolate(String imagePath) async {
     if (src == null) return DocumentQuadCorners.defaultInset;
 
     // 1. Downscale to fast thumbnail for rapid analysis (sub-15ms)
-    const maxDim = 320;
+    const maxDim = 360;
     final scale = maxDim / math.max(src.width, src.height);
     final targetW = (src.width * scale).round().clamp(50, maxDim);
     final targetH = (src.height * scale).round().clamp(50, maxDim);
@@ -184,150 +214,98 @@ Future<DocumentQuadCorners> _runAutoDetectIsolate(String imagePath) async {
 
     final w = thumb.width;
     final h = thumb.height;
-
-    // 2. Grayscale luminance and 256-bin histogram
     final lums = List<int>.filled(w * h, 0);
-    final hist = List<int>.filled(256, 0);
 
     for (int y = 0; y < h; y++) {
       for (int x = 0; x < w; x++) {
         final p = thumb.getPixel(x, y);
-        final lum = (0.299 * p.r + 0.587 * p.g + 0.114 * p.b).round().clamp(0, 255);
-        lums[y * w + x] = lum;
-        hist[lum]++;
+        lums[y * w + x] = (0.299 * p.r + 0.587 * p.g + 0.114 * p.b).round().clamp(0, 255);
       }
     }
 
-    // 3. Otsu thresholding for document separation
-    final totalPixels = w * h;
-    double sum = 0;
-    for (int i = 0; i < 256; i++) {
-      sum += i * hist[i];
-    }
-
-    double sumB = 0;
-    int wB = 0;
-    double maxVar = 0;
-    int threshold = 128;
-
-    for (int t = 0; t < 256; t++) {
-      wB += hist[t];
-      if (wB == 0) continue;
-      final wF = totalPixels - wB;
-      if (wF == 0) break;
-
-      sumB += t * hist[t];
-      final mB = sumB / wB;
-      final mF = (sum - sumB) / wF;
-
-      final betweenVar = wB.toDouble() * wF.toDouble() * math.pow(mB - mF, 2);
-      if (betweenVar > maxVar) {
-        maxVar = betweenVar;
-        threshold = t;
-      }
-    }
-
-    // 4. Determine polarity (is document brighter than surface?)
-    int centerSum = 0;
-    int centerCount = 0;
-    final cxStart = (w * 0.3).round();
-    final cxEnd = (w * 0.7).round();
-    final cyStart = (h * 0.3).round();
-    final cyEnd = (h * 0.7).round();
-
-    for (int y = cyStart; y < cyEnd; y++) {
-      for (int x = cxStart; x < cxEnd; x++) {
+    // 2. Sample center document paper luminance vs corner desk surface luminance
+    int centerSum = 0, centerCount = 0;
+    for (int y = (h * 0.40).round(); y < (h * 0.60).round(); y++) {
+      for (int x = (w * 0.40).round(); x < (w * 0.60).round(); x++) {
         centerSum += lums[y * w + x];
         centerCount++;
       }
     }
-    final centerMean = centerSum / math.max(1, centerCount);
+    final paperLum = centerSum / math.max(1, centerCount);
 
-    int borderSum = 0;
-    int borderCount = 0;
-    for (int y = 0; y < h; y++) {
-      for (int x = 0; x < w; x++) {
-        if (x < w * 0.1 || x > w * 0.9 || y < h * 0.1 || y > h * 0.9) {
-          borderSum += lums[y * w + x];
-          borderCount++;
-        }
+    int borderSum = 0, borderCount = 0;
+    for (int y = 0; y < (h * 0.08).round(); y++) {
+      for (int x = 0; x < (w * 0.08).round(); x++) {
+        borderSum += lums[y * w + x];
+        borderCount++;
       }
     }
-    final borderMean = borderSum / math.max(1, borderCount);
-    final isLightDoc = centerMean >= borderMean;
+    final deskLum = borderSum / math.max(1, borderCount);
 
-    // 5. Build candidate mask of document pixels
-    final mask = List<bool>.filled(w * h, false);
-    int maskCount = 0;
-    for (int i = 0; i < w * h; i++) {
-      final isDoc = isLightDoc ? (lums[i] >= threshold) : (lums[i] <= threshold);
-      mask[i] = isDoc;
-      if (isDoc) maskCount++;
-    }
+    final isLightPaper = paperLum >= deskLum;
+    final thresh = (paperLum + deskLum) / 2.0;
 
-    // If mask is too tiny (< 10%) or too dominant (> 96%), fall back to inset
-    if (maskCount < totalPixels * 0.10 || maskCount > totalPixels * 0.96) {
-      return DocumentQuadCorners.defaultInset;
-    }
+    bool isPaper(int lum) => isLightPaper ? (lum >= thresh) : (lum <= thresh);
 
-    // 6. Find extreme corner candidates using projections
-    int minTlProj = 999999;
-    int minTlX = (w * 0.05).round(), minTlY = (h * 0.05).round();
+    // 3. Scan inward from 4 sides across multiple slices
+    final List<double> leftPoints = [];
+    final List<double> rightPoints = [];
 
-    int maxTrProj = -999999;
-    int maxTrX = (w * 0.95).round(), maxTrY = (h * 0.05).round();
-
-    int maxBrProj = -999999;
-    int maxBrX = (w * 0.95).round(), maxBrY = (h * 0.95).round();
-
-    int minBlProj = 999999;
-    int minBlX = (w * 0.05).round(), minBlY = (h * 0.95).round();
-
-    for (int y = 0; y < h; y++) {
-      for (int x = 0; x < w; x++) {
-        if (!mask[y * w + x]) continue;
-
-        final tlProj = x + y;
-        if (tlProj < minTlProj) {
-          minTlProj = tlProj;
-          minTlX = x;
-          minTlY = y;
+    for (double yf in [0.25, 0.35, 0.50, 0.65, 0.75]) {
+      final y = (h * yf).round().clamp(0, h - 1);
+      for (int x = 2; x < w * 0.45; x++) {
+        if (isPaper(lums[y * w + x]) && isPaper(lums[y * w + (x + 2)])) {
+          leftPoints.add(x / w);
+          break;
         }
-
-        final trProj = x - y;
-        if (trProj > maxTrProj) {
-          maxTrProj = trProj;
-          maxTrX = x;
-          maxTrY = y;
-        }
-
-        final brProj = x + y;
-        if (brProj > maxBrProj) {
-          maxBrProj = brProj;
-          maxBrX = x;
-          maxBrY = y;
-        }
-
-        final blProj = x - y;
-        if (blProj < minBlProj) {
-          minBlProj = blProj;
-          minBlX = x;
-          minBlY = y;
+      }
+      for (int x = w - 3; x > w * 0.55; x--) {
+        if (isPaper(lums[y * w + x]) && isPaper(lums[y * w + (x - 2)])) {
+          rightPoints.add(x / w);
+          break;
         }
       }
     }
 
-    // Normalize coordinates to 0.0 .. 1.0 with subtle safety margins
+    final List<double> topPoints = [];
+    final List<double> botPoints = [];
+
+    for (double xf in [0.25, 0.35, 0.50, 0.65, 0.75]) {
+      final x = (w * xf).round().clamp(0, w - 1);
+      for (int y = 2; y < h * 0.45; y++) {
+        if (isPaper(lums[y * w + x]) && isPaper(lums[(y + 2) * w + x])) {
+          topPoints.add(y / h);
+          break;
+        }
+      }
+      for (int y = h - 3; y > h * 0.55; y--) {
+        if (isPaper(lums[y * w + x]) && isPaper(lums[(y - 2) * w + x])) {
+          botPoints.add(y / h);
+          break;
+        }
+      }
+    }
+
+    double median(List<double> list, double fallback) {
+      if (list.isEmpty) return fallback;
+      list.sort();
+      return list[list.length ~/ 2];
+    }
+
+    final l = median(leftPoints, 0.05).clamp(0.0, 0.45);
+    final r = median(rightPoints, 0.95).clamp(0.55, 1.0);
+    final t = median(topPoints, 0.05).clamp(0.0, 0.45);
+    final b = median(botPoints, 0.95).clamp(0.55, 1.0);
+
     final detected = DocumentQuadCorners(
-      topLeft: Offset((minTlX / w).clamp(0.0, 1.0), (minTlY / h).clamp(0.0, 1.0)),
-      topRight: Offset((maxTrX / w).clamp(0.0, 1.0), (maxTrY / h).clamp(0.0, 1.0)),
-      bottomRight: Offset((maxBrX / w).clamp(0.0, 1.0), (maxBrY / h).clamp(0.0, 1.0)),
-      bottomLeft: Offset((minBlX / w).clamp(0.0, 1.0), (minBlY / h).clamp(0.0, 1.0)),
+      topLeft: Offset(l, t),
+      topRight: Offset(r, t),
+      bottomRight: Offset(r, b),
+      bottomLeft: Offset(l, b),
     );
 
-    // Validate convexity and area
     if (detected.isConvex &&
-        detected.normalizedArea >= 0.12 &&
+        detected.normalizedArea >= 0.15 &&
         detected.normalizedArea <= 0.98) {
       return detected;
     }

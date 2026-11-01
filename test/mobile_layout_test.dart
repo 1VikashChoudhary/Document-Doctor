@@ -327,7 +327,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Smart Document Scanner'), findsOneWidget);
-      expect(find.text('Capture with Camera'), findsOneWidget);
+      expect(find.text('Smart Camera Scan (Auto-Capture)'), findsOneWidget);
       expect(find.text('Browse Images / Pages'), findsOneWidget);
       expect(find.text('Smart Edge Detection'), findsOneWidget);
     },

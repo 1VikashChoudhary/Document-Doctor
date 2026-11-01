@@ -48,13 +48,28 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
           : null;
 
   // ---------------------------------------------------------------------------
-  // Page Import & Edge Detection
+  // Camera & Gallery Scanning Workflow
   // ---------------------------------------------------------------------------
 
-  Future<void> _captureFromCamera() async {
-    final photoPath = await FileService.captureImageFromCamera();
-    if (photoPath != null && mounted) {
-      await _addImages([photoPath]);
+  /// Launches live native camera scanner (Google ML Kit on Android with auto-capture & edge tracking)
+  /// or falls back to camera capture on Desktop.
+  Future<void> _startSmartCameraScan() async {
+    HapticService.selection();
+    try {
+      final capturedPaths = await DocumentScannerService.captureLiveDocuments();
+      if (capturedPaths.isNotEmpty && mounted) {
+        await _addImages(capturedPaths);
+      }
+    } catch (e) {
+      debugPrint('Error starting camera scan: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Camera scan error: $e'),
+            backgroundColor: AppColors.errorRed,
+          ),
+        );
+      }
     }
   }
 
@@ -72,7 +87,6 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     final List<ScannedDocumentPage> newPages = [];
     for (int i = 0; i < paths.length; i++) {
       final path = paths[i];
-      // Auto-detect document edges in background isolate
       final corners = await DocumentScannerService.autoDetectEdges(path);
       newPages.add(
         ScannedDocumentPage(
@@ -207,7 +221,6 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
         setState(() => _isProcessingExport = false);
 
         if (result.isSuccess) {
-          // Log to History
           final inBytes = _pages.fold<int>(
             0,
             (s, p) => s + (File(p.originalImagePath).existsSync() ? File(p.originalImagePath).lengthSync() : 0),
@@ -307,139 +320,6 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     }
   }
 
-  void _showExportSuccessDialog(BatchDocumentScanResult result) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 30,
-                offset: const Offset(0, -6),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 48,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.successGreen.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.successGreen,
-                  size: 44,
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Document Scanned Successfully!',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '100% offline deskew homography & clean document filter applied',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              // Metric chips
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  _MetricBadge(
-                    icon: Icons.pages_rounded,
-                    label: '${result.pageCount} Pages',
-                    color: AppColors.primaryBlue,
-                  ),
-                  _MetricBadge(
-                    icon: Icons.timer_outlined,
-                    label: '${(result.duration.inMilliseconds / 1000).toStringAsFixed(1)}s',
-                    color: AppColors.accentCyan,
-                  ),
-                  _MetricBadge(
-                    icon: Icons.high_quality_rounded,
-                    label: '300 DPI Studio',
-                    color: AppColors.successGreen,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              // Action buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        OpenFilex.open(result.outputPath);
-                      },
-                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: const Text('Open File'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        FileService.shareFile(result.outputPath);
-                      },
-                      icon: const Icon(Icons.share_rounded, size: 18),
-                      label: const Text('Share'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryBlue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   // ---------------------------------------------------------------------------
   // Build Methods
   // ---------------------------------------------------------------------------
@@ -457,185 +337,189 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Empty State View
+  // Empty State View (Aesthetic & Premium Hero)
   // ---------------------------------------------------------------------------
 
   Widget _buildEmptyState(BuildContext context, bool isDesktop) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      body: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(
-          horizontal: isDesktop ? 48 : 20,
-          vertical: isDesktop ? 36 : 20,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 880),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const SizedBox(height: 16),
-                // Hero Icon Badge
-                Container(
-                  padding: const EdgeInsets.all(22),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        const Color(0xFF10B981).withValues(alpha: 0.18),
-                        AppColors.accentCyan.withValues(alpha: 0.18),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    shape: BoxShape.circle,
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 48 : 20,
+        vertical: isDesktop ? 40 : 24,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 780),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const SizedBox(height: 12),
+              // Glowing Scanner Hero Badge
+              Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF10B981), Color(0xFF06B6D4)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  child: const Icon(
-                    Icons.document_scanner_rounded,
-                    size: 54,
-                    color: Color(0xFF10B981),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'Smart Document Scanner',
-                  style: TextStyle(
-                    fontSize: isDesktop ? 28 : 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Commercial-grade offline scanner with smart auto-edge detection, 4-corner perspective deskew & paper whitening',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: isDesktop ? 14.5 : 13,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 32),
-
-                // Primary CTA Buttons
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 16,
-                  runSpacing: 14,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: _captureFromCamera,
-                      icon: const Icon(Icons.camera_alt_rounded, size: 20),
-                      label: const Text('Capture with Camera'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 16,
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        elevation: 4,
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _pickFromGallery,
-                      icon: const Icon(Icons.file_upload_outlined, size: 20),
-                      label: const Text('Browse Images / Pages'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 16,
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        side: BorderSide(
-                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                          width: 1.5,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                      blurRadius: 28,
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
+                child: const Icon(
+                  Icons.document_scanner_rounded,
+                  size: 48,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Smart Document Scanner',
+                style: TextStyle(
+                  fontSize: isDesktop ? 28 : 22,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: theme.colorScheme.onSurface,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Auto-detects paper boundaries and captures automatically when steady. Deskews perspective, whitens paper & compiles multi-page PDFs.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: isDesktop ? 14.5 : 13,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.70),
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 32),
 
-                const SizedBox(height: 40),
-
-                // Feature Highlights
-                if (isDesktop)
-                  GridView.count(
-                    crossAxisCount: 3,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    childAspectRatio: 1.5,
-                    children: const [
-                      _ScannerFeatureCard(
-                        icon: Icons.auto_awesome_rounded,
-                        title: 'Smart Edge Detection',
-                        description:
-                            'Instant AI-grade contour boundary detection snaps to paper edges automatically.',
-                        color: Color(0xFF10B981),
+              // Action Buttons
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 16,
+                runSpacing: 14,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: _startSmartCameraScan,
+                    icon: const Icon(Icons.camera_alt_rounded, size: 20),
+                    label: const Text('Smart Camera Scan (Auto-Capture)'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 26,
+                        vertical: 16,
                       ),
-                      _ScannerFeatureCard(
-                        icon: Icons.auto_fix_high_rounded,
-                        title: 'Magic Color Whitening',
-                        description:
-                            'CamScanner-style paper whitening removes shadows and wrinkles while boosting ink.',
-                        color: AppColors.accentCyan,
+                      textStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                       ),
-                      _ScannerFeatureCard(
-                        icon: Icons.dynamic_feed_rounded,
-                        title: 'Multi-Page Batch Scan',
-                        description:
-                            'Scan and compile multiple document pages into unified multi-page PDF documents.',
-                        color: AppColors.primaryBlue,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                    ],
-                  )
-                else
-                  const Column(
-                    children: [
-                      _ScannerFeatureCard(
-                        icon: Icons.auto_awesome_rounded,
-                        title: 'Smart Edge Detection',
-                        description:
-                            'Instant AI-grade contour boundary detection snaps to paper edges automatically.',
-                        color: Color(0xFF10B981),
-                      ),
-                      SizedBox(height: 12),
-                      _ScannerFeatureCard(
-                        icon: Icons.auto_fix_high_rounded,
-                        title: 'Magic Color Whitening',
-                        description:
-                            'CamScanner-style paper whitening removes shadows and wrinkles while boosting ink.',
-                        color: AppColors.accentCyan,
-                      ),
-                      SizedBox(height: 12),
-                      _ScannerFeatureCard(
-                        icon: Icons.dynamic_feed_rounded,
-                        title: 'Multi-Page Batch Scan',
-                        description:
-                            'Scan and compile multiple document pages into unified multi-page PDF documents.',
-                        color: AppColors.primaryBlue,
-                      ),
-                    ],
+                      elevation: 4,
+                    ),
                   ),
-              ],
-            ),
+                  OutlinedButton.icon(
+                    onPressed: _pickFromGallery,
+                    icon: const Icon(Icons.photo_library_outlined, size: 20),
+                    label: const Text('Browse Images / Pages'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 16,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      side: BorderSide(
+                        color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                        width: 1.5,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 36),
+
+              // Feature Highlights List / Grid
+              if (isDesktop)
+                GridView.count(
+                  crossAxisCount: 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 16,
+                  mainAxisSpacing: 16,
+                  childAspectRatio: 1.5,
+                  children: const [
+                    _ScannerFeatureCard(
+                      icon: Icons.auto_awesome_rounded,
+                      title: 'Smart Edge Detection',
+                      description:
+                          'Instant contour boundary detection snaps to paper edges automatically.',
+                      color: Color(0xFF10B981),
+                    ),
+                    _ScannerFeatureCard(
+                      icon: Icons.auto_fix_high_rounded,
+                      title: 'Magic Color Whitening',
+                      description:
+                          'CamScanner-style paper whitening removes shadows and wrinkles while boosting ink.',
+                      color: AppColors.accentCyan,
+                    ),
+                    _ScannerFeatureCard(
+                      icon: Icons.dynamic_feed_rounded,
+                      title: 'Multi-Page Batch Scan',
+                      description:
+                          'Scan and compile multiple document pages into unified multi-page PDF documents.',
+                      color: AppColors.primaryBlue,
+                    ),
+                  ],
+                )
+              else
+                const Column(
+                  children: [
+                    _ScannerFeatureCard(
+                      icon: Icons.auto_awesome_rounded,
+                      title: 'Smart Edge Detection',
+                      description:
+                          'Live contour detection automatically tracks and snaps to paper edges.',
+                      color: Color(0xFF10B981),
+                    ),
+                    SizedBox(height: 12),
+                    _ScannerFeatureCard(
+                      icon: Icons.auto_fix_high_rounded,
+                      title: 'Magic Color Whitening',
+                      description:
+                          'CamScanner-style paper whitening eliminates shadows and wrinkles while boosting text ink.',
+                      color: AppColors.accentCyan,
+                    ),
+                    SizedBox(height: 12),
+                    _ScannerFeatureCard(
+                      icon: Icons.dynamic_feed_rounded,
+                      title: 'Multi-Page Batch Scan',
+                      description:
+                          'Scan multiple pages seamlessly and export as single PDF or ZIP image set.',
+                      color: AppColors.primaryBlue,
+                    ),
+                  ],
+                ),
+            ],
           ),
         ),
       ),
@@ -643,86 +527,123 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Active Scanning Studio View
+  // Active Scanning Studio View (Sleek Edge-to-Edge Workbench)
   // ---------------------------------------------------------------------------
 
   Widget _buildActiveStudio(BuildContext context, bool isDesktop) {
-    final theme = Theme.of(context);
+    return Column(
+      children: [
+        // Minimal Floating Studio Header (No second AppBar!)
+        _buildStudioHeader(context),
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                Icons.document_scanner_rounded,
-                color: Color(0xFF10B981),
-                size: 20,
-              ),
+        // Main Document Workbench
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop ? 24 : 12,
+              vertical: 8,
             ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: _buildQuadCanvas(context),
+          ),
+        ),
+
+        // Sleek Bottom Control Bar
+        _buildBottomToolbar(context, isDesktop),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Minimal Floating Studio Header
+  // ---------------------------------------------------------------------------
+
+  Widget _buildStudioHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark
+            ? AppColors.darkSurface.withValues(alpha: 0.85)
+            : Colors.white.withValues(alpha: 0.90),
+        border: Border(
+          bottom: BorderSide(
+            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+            width: 1,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          // Page Count Pill
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Smart Document Scanner',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                const Icon(
+                  Icons.document_scanner_rounded,
+                  color: Color(0xFF10B981),
+                  size: 16,
                 ),
+                const SizedBox(width: 6),
                 Text(
                   'Page ${_activePageIndex + 1} of ${_pages.length}',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF10B981),
                   ),
                 ),
               ],
             ),
-          ],
-        ),
-        actions: [
-          // Auto Detect Button
-          IconButton(
-            onPressed: _isAutoDetecting ? null : _runAutoDetectOnCurrent,
-            icon: _isAutoDetecting
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.auto_awesome_rounded),
-            tooltip: 'Smart Auto-Detect Edges',
           ),
-          // Full Page
-          IconButton(
-            onPressed: _snapCurrentToFullBounds,
-            icon: const Icon(Icons.fullscreen_rounded),
+
+          const Spacer(),
+
+          // Toolbar Action Icons with generous spacing
+          if (_isAutoDetecting)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFF10B981),
+                ),
+              ),
+            )
+          else
+            _ToolbarIconButton(
+              icon: Icons.auto_awesome_rounded,
+              tooltip: 'Smart Auto-Detect Edges',
+              onPressed: _runAutoDetectOnCurrent,
+            ),
+          _ToolbarIconButton(
+            icon: Icons.fullscreen_rounded,
             tooltip: 'Snap to Full Page',
+            onPressed: _snapCurrentToFullBounds,
           ),
-          // Reset Inset
-          IconButton(
+          _ToolbarIconButton(
+            icon: Icons.restart_alt_rounded,
+            tooltip: 'Reset Inset',
             onPressed: _resetCurrentToInset,
-            icon: const Icon(Icons.restart_alt_rounded),
-            tooltip: 'Reset Corners',
           ),
-          // Rotate Left
-          IconButton(
-            onPressed: () => _rotateCurrent(-90),
-            icon: const Icon(Icons.rotate_left_rounded),
-            tooltip: 'Rotate 90° Left',
-          ),
-          // Rotate Right
-          IconButton(
+          _ToolbarIconButton(
+            icon: Icons.rotate_right_rounded,
+            tooltip: 'Rotate 90°',
             onPressed: () => _rotateCurrent(90),
-            icon: const Icon(Icons.rotate_right_rounded),
-            tooltip: 'Rotate 90° Right',
           ),
-          // Clear / Discard
-          IconButton(
+          _ToolbarIconButton(
+            icon: Icons.delete_outline_rounded,
+            tooltip: _pages.length > 1 ? 'Delete This Page' : 'Discard Scan',
+            color: AppColors.errorRed,
             onPressed: () {
               if (_pages.length > 1) {
                 _removePage(_activePageIndex);
@@ -730,90 +651,9 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                 _clearSession();
               }
             },
-            icon: const Icon(Icons.delete_outline_rounded),
-            tooltip: _pages.length > 1 ? 'Delete This Page' : 'Discard Scan',
           ),
-          const SizedBox(width: 8),
         ],
       ),
-      body: isDesktop ? _buildDesktopLayout(context) : _buildMobileLayout(context),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Desktop Layout (Split View)
-  // ---------------------------------------------------------------------------
-
-  Widget _buildDesktopLayout(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Left: Interactive Quad Canvas
-        Expanded(
-          flex: 6,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: _buildQuadCanvas(context),
-          ),
-        ),
-
-        // Right: Controls & Multi-Page Reel
-        Expanded(
-          flex: 4,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(top: 20, right: 24, bottom: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildFilterCard(context),
-                const SizedBox(height: 16),
-                _buildMultiPageReelCard(context),
-                const SizedBox(height: 16),
-                _buildExportSettingsCard(context),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Mobile Layout (Vertical Stack)
-  // ---------------------------------------------------------------------------
-
-  Widget _buildMobileLayout(BuildContext context) {
-    return Column(
-      children: [
-        // Top: Interactive Quad Canvas
-        Expanded(
-          flex: 6,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            child: _buildQuadCanvas(context),
-          ),
-        ),
-
-        // Bottom Controls in Scrollable Area
-        Expanded(
-          flex: 4,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildFilterCard(context),
-                const SizedBox(height: 12),
-                if (_pages.length > 1) ...[
-                  _buildMultiPageReelCard(context),
-                  const SizedBox(height: 12),
-                ],
-                _buildExportSettingsCard(context),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -945,7 +785,6 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     final screenX = activeCoord.dx * constraints.maxWidth;
     final screenY = activeCoord.dy * constraints.maxHeight;
 
-    // Position loupe offset from finger
     const loupeRadius = 55.0;
     double loupeLeft = screenX - loupeRadius;
     double loupeTop = screenY - loupeRadius - 75.0;
@@ -967,8 +806,8 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
             border: Border.all(color: const Color(0xFF10B981), width: 3),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.4),
-                blurRadius: 14,
+                color: Colors.black.withValues(alpha: 0.45),
+                blurRadius: 16,
                 offset: const Offset(0, 4),
               ),
             ],
@@ -989,11 +828,10 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                     ),
                   ),
                 ),
-                // Center reticle
                 Center(
                   child: Container(
-                    width: 12,
-                    height: 12,
+                    width: 14,
+                    height: 14,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: const Color(0xFF10B981), width: 2),
@@ -1009,76 +847,115 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Control Cards (Filter, Reel, Export)
+  // Sleek Bottom Toolbar & Controls
   // ---------------------------------------------------------------------------
 
-  Widget _buildFilterCard(BuildContext context) {
+  Widget _buildBottomToolbar(BuildContext context, bool isDesktop) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final page = _currentPage!;
 
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 24 : 14,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        border: Border(
+          top: BorderSide(
+            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+            width: 1,
+          ),
+        ),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
+          // Filter Chips Row
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Enhancement Filter',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: DocumentScanFilter.values.map((f) {
+                      final isSelected = page.filter == f;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          avatar: Icon(f.icon, size: 14),
+                          label: Text(f.label, style: const TextStyle(fontSize: 11.5)),
+                          selected: isSelected,
+                          onSelected: (_) => _setFilter(f),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
               ),
               if (_pages.length > 1)
                 TextButton(
                   onPressed: () => _setFilter(page.filter, applyToAll: true),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: const Text('Apply to All', style: TextStyle(fontSize: 11.5)),
+                  child: const Text('Apply All', style: TextStyle(fontSize: 11)),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: DocumentScanFilter.values.map((f) {
-                final isSelected = page.filter == f;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    avatar: Icon(f.icon, size: 14),
-                    label: Text(f.label, style: const TextStyle(fontSize: 12)),
-                    selected: isSelected,
-                    onSelected: (_) => _setFilter(f),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildMultiPageReelCard(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+          const SizedBox(height: 8),
+
+          // Multi-Page Thumbnails Strip (if > 1 page or Add Page)
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Scanned Pages (${_pages.length})',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              // Page Thumbnails
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _pages.length,
+                    itemBuilder: (context, idx) {
+                      final p = _pages[idx];
+                      final isActive = idx == _activePageIndex;
+
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() => _activePageIndex = idx);
+                          HapticService.selection();
+                        },
+                        child: Container(
+                          width: 40,
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: isActive ? const Color(0xFF10B981) : Colors.transparent,
+                              width: 2,
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: Image.file(
+                              File(p.originalImagePath),
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
               ),
-              // Add Page Action Button
+
+              // Add Page Action
               PopupMenuButton<String>(
                 onSelected: (val) {
-                  if (val == 'camera') _captureFromCamera();
+                  if (val == 'camera') _startSmartCameraScan();
                   if (val == 'gallery') _pickFromGallery();
                 },
                 itemBuilder: (ctx) => [
@@ -1088,7 +965,7 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                       children: [
                         Icon(Icons.camera_alt_outlined, size: 18),
                         SizedBox(width: 8),
-                        Text('Take Photo'),
+                        Text('Smart Camera Scan'),
                       ],
                     ),
                   ),
@@ -1104,20 +981,20 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                   ),
                 ],
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
                     color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.add, size: 14, color: Color(0xFF10B981)),
+                      Icon(Icons.add, size: 16, color: Color(0xFF10B981)),
                       SizedBox(width: 4),
                       Text(
                         'Add Page',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF10B981),
                         ),
@@ -1128,166 +1005,323 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 72,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _pages.length,
-              itemBuilder: (context, idx) {
-                final p = _pages[idx];
-                final isActive = idx == _activePageIndex;
 
-                return GestureDetector(
-                  onTap: () {
-                    setState(() => _activePageIndex = idx);
-                    HapticService.selection();
-                  },
-                  child: Container(
-                    width: 56,
-                    margin: const EdgeInsets.only(right: 10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isActive ? const Color(0xFF10B981) : Colors.transparent,
-                        width: 2.5,
-                      ),
-                    ),
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: Image.file(
-                              File(p.originalImagePath),
-                              fit: BoxFit.cover,
-                            ),
+          const SizedBox(height: 10),
+
+          // Primary Export Button Row
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _isProcessingExport ? null : _exportDocument,
+                  icon: _isProcessingExport
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
                           ),
-                        ),
-                        Positioned(
-                          bottom: 2,
-                          left: 2,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.65),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              '${idx + 1}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                        )
+                      : const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                  label: Text(
+                    'Export PDF (${_pages.length} Pages)',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                );
-              },
-            ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 2,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // More Export Options Button (format, size, send to PDF)
+              IconButton.filledTonal(
+                onPressed: () => _showExportOptionsSheet(context),
+                icon: const Icon(Icons.tune_rounded, size: 18),
+                tooltip: 'Export & Layout Options',
+                style: IconButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: const EdgeInsets.all(13),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildExportSettingsCard(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Export Settings',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          // Format Selector
-          SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(
-                value: true,
-                icon: Icon(Icons.picture_as_pdf_rounded, size: 16),
-                label: Text('Multi-Page PDF'),
+  void _showExportOptionsSheet(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Export & Layout Settings',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Format Segmented Toggle
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(Icons.picture_as_pdf_rounded, size: 16),
+                        label: Text('Multi-Page PDF'),
+                      ),
+                      ButtonSegment(
+                        value: false,
+                        icon: Icon(Icons.image_outlined, size: 16),
+                        label: Text('Images (JPG)'),
+                      ),
+                    ],
+                    selected: {_exportAsPdf},
+                    onSelectionChanged: (val) {
+                      setState(() => _exportAsPdf = val.first);
+                      setModalState(() {});
+                    },
+                  ),
+                  if (_exportAsPdf) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<DocumentPageExportFormat>(
+                      initialValue: _selectedPageFormat,
+                      decoration: const InputDecoration(
+                        labelText: 'Document Paper Size',
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      ),
+                      items: DocumentPageExportFormat.values.map((f) {
+                        return DropdownMenuItem(
+                          value: f,
+                          child: Text(f.label, style: const TextStyle(fontSize: 13)),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _selectedPageFormat = val);
+                          setModalState(() {});
+                        }
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+
+                  // Send to Image to PDF Bridge
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _sendToImageToPdf();
+                    },
+                    icon: const Icon(Icons.send_rounded, size: 16),
+                    label: const Text('Send to Image to PDF Converter'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              ButtonSegment(
-                value: false,
-                icon: Icon(Icons.image_outlined, size: 16),
-                label: Text('Images (JPG)'),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showExportSuccessDialog(BatchDocumentScanResult result) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.3),
+                blurRadius: 30,
+                offset: const Offset(0, -6),
               ),
             ],
-            selected: {_exportAsPdf},
-            onSelectionChanged: (val) {
-              setState(() => _exportAsPdf = val.first);
-              HapticService.selection();
-            },
           ),
-          if (_exportAsPdf) ...[
-            const SizedBox(height: 12),
-            DropdownButtonFormField<DocumentPageExportFormat>(
-              initialValue: _selectedPageFormat,
-              decoration: const InputDecoration(
-                labelText: 'Document Paper Size',
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 48,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
-              items: DocumentPageExportFormat.values.map((f) {
-                return DropdownMenuItem(
-                  value: f,
-                  child: Text(f.label, style: const TextStyle(fontSize: 13)),
-                );
-              }).toList(),
-              onChanged: (val) {
-                if (val != null) setState(() => _selectedPageFormat = val);
-              },
-            ),
-          ],
-          const SizedBox(height: 18),
-          // Export Button
-          ElevatedButton.icon(
-            onPressed: _isProcessingExport ? null : _exportDocument,
-            icon: _isProcessingExport
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2,
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.successGreen.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_circle_rounded,
+                  color: AppColors.successGreen,
+                  size: 44,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Document Scanned Successfully!',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '100% offline deskew homography & clean document filter applied',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  _MetricBadge(
+                    icon: Icons.pages_rounded,
+                    label: '${result.pageCount} Pages',
+                    color: AppColors.primaryBlue,
+                  ),
+                  _MetricBadge(
+                    icon: Icons.timer_outlined,
+                    label: '${(result.duration.inMilliseconds / 1000).toStringAsFixed(1)}s',
+                    color: AppColors.accentCyan,
+                  ),
+                  _MetricBadge(
+                    icon: Icons.high_quality_rounded,
+                    label: '300 DPI Studio',
+                    color: AppColors.successGreen,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        OpenFilex.open(result.outputPath);
+                      },
+                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                      label: const Text('Open File'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
                     ),
-                  )
-                : const Icon(Icons.save_alt_rounded, size: 20),
-            label: Text(
-              _exportAsPdf
-                  ? 'Export Scanned PDF (${_pages.length} Pages)'
-                  : 'Save Images (${_pages.length} Pages)',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF10B981),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        FileService.shareFile(result.outputPath);
+                      },
+                      icon: const Icon(Icons.share_rounded, size: 18),
+                      label: const Text('Share'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryBlue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 8),
-          // Send to Image to PDF Bridge
-          OutlinedButton.icon(
-            onPressed: _isProcessingExport ? null : _sendToImageToPdf,
-            icon: const Icon(Icons.send_rounded, size: 16),
-            label: const Text('Send to Image to PDF Converter'),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-        ],
+        );
+      },
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Small Toolbar Icon Button with Clean Spacing
+// -----------------------------------------------------------------------------
+
+class _ToolbarIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final Color? color;
+
+  const _ToolbarIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 20, color: color),
+        tooltip: tooltip,
+        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+        padding: const EdgeInsets.all(8),
       ),
     );
   }
@@ -1329,32 +1363,30 @@ class _QuadOverlayPainter extends CustomPainter {
     );
     canvas.drawPath(
       scrimPath,
-      Paint()..color = Colors.black.withValues(alpha: 0.50),
+      Paint()..color = Colors.black.withValues(alpha: 0.45),
     );
 
-    // Subtle Highlight inside quad
+    // Subtle emerald tint inside quad
     canvas.drawPath(
       quadPath,
       Paint()..color = const Color(0xFF10B981).withValues(alpha: 0.08),
     );
 
-    // Border lines
+    // Border lines with glowing high contrast
     final linePaint = Paint()
       ..color = const Color(0xFF10B981)
-      ..strokeWidth = 2.2
+      ..strokeWidth = 2.4
       ..style = PaintingStyle.stroke;
     canvas.drawPath(quadPath, linePaint);
 
     // Draw Corner Pins
     final pinPoints = [p0, p1, p2, p3];
     for (final p in pinPoints) {
-      // Outer glow ring
       canvas.drawCircle(
         p,
         14,
         Paint()..color = const Color(0xFF10B981).withValues(alpha: 0.35),
       );
-      // Inner circle
       canvas.drawCircle(
         p,
         8,
@@ -1398,7 +1430,6 @@ class _ScannerFeatureCard extends StatelessWidget {
     final isDesktop = size.width >= 900;
 
     if (!isDesktop) {
-      // Mobile clean horizontal card
       return AppCard(
         padding: const EdgeInsets.all(14),
         child: Row(
@@ -1438,7 +1469,6 @@ class _ScannerFeatureCard extends StatelessWidget {
       );
     }
 
-    // Desktop card
     return AppCard(
       padding: const EdgeInsets.all(16),
       child: Column(

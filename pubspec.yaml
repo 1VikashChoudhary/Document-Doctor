@@ -32,6 +32,7 @@ dependencies:
   syncfusion_flutter_pdf: ^35.1.42
   flutter_ocr_native:
     path: plugins/flutter_ocr_native
+  cunning_document_scanner: ^3.0.4
 
 dev_dependencies:
   flutter_test:
