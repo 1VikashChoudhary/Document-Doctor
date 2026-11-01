@@ -30,7 +30,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify all 4 tabs exist
-      expect(find.byType(SegmentedButton<int>), findsOneWidget);
+      expect(find.text('Image Converter'), findsOneWidget);
+      expect(find.text('Image Resizer'), findsOneWidget);
+      expect(find.text('Image Compressor'), findsOneWidget);
       expect(find.text('Passport Photo'), findsOneWidget);
 
       // Verify PassportPhotoScreen is visible when tab 3 is selected

@@ -50,6 +50,7 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
   double _viewportH = 450.0;
   double _scaleStartZoom = 1.0;
   Offset _lastFocalPoint = Offset.zero;
+  bool _isInteractingWithViewport = false;
 
   // Color & Brightness Adjustments
   double _brightness = 0.0; // -50.0 to +50.0
@@ -122,6 +123,7 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
     required String label,
     required double value,
     required ValueChanged<double> onChanged,
+    bool isCompact = false,
   }) {
     final valInt = value.round();
     final formattedVal = valInt > 0 ? '+$valInt' : '$valInt';
@@ -130,13 +132,18 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: AppColors.primaryBlue),
-          const SizedBox(width: 8),
+          Icon(icon, size: isCompact ? 16 : 18, color: AppColors.primaryBlue),
+          SizedBox(width: isCompact ? 6 : 8),
           SizedBox(
-            width: 78,
+            width: isCompact ? 68 : 78,
             child: Text(
               label,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: isCompact ? 11.5 : 12,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           Expanded(
@@ -150,11 +157,14 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
             ),
           ),
           SizedBox(
-            width: 36,
+            width: 34,
             child: Text(
               formattedVal,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: isCompact ? 11 : 11.5,
+              ),
             ),
           ),
         ],
@@ -568,42 +578,46 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final size = MediaQuery.of(context).size;
     final isWide = size.width >= 900;
+    final isCompact = size.width < 600;
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBg : AppColors.lightBg,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          physics: _isInteractingWithViewport
+              ? const NeverScrollableScrollPhysics()
+              : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+          padding: EdgeInsets.all(isCompact ? 12 : 20),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1300),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeader(theme),
+                  _buildHeader(theme, isCompact),
                   if (_isLoading)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: LinearProgressIndicator(),
                     ),
-                  const SizedBox(height: 18),
+                  SizedBox(height: isCompact ? 12 : 18),
                   if (_loadedImage == null)
-                    _buildEmptyUploadState()
+                    _buildEmptyUploadState(isCompact)
                   else if (isWide)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(flex: 5, child: _buildPreviewAndViewportCard(theme)),
+                        Expanded(flex: 5, child: _buildPreviewAndViewportCard(theme, isCompact)),
                         const SizedBox(width: 20),
-                        Expanded(flex: 4, child: _buildControlsPanel(theme)),
+                        Expanded(flex: 4, child: _buildControlsPanel(theme, isCompact)),
                       ],
                     )
                   else
                     Column(
                       children: [
-                        _buildPreviewAndViewportCard(theme),
-                        const SizedBox(height: 20),
-                        _buildControlsPanel(theme),
+                        _buildPreviewAndViewportCard(theme, isCompact),
+                        const SizedBox(height: 16),
+                        _buildControlsPanel(theme, isCompact),
                       ],
                     ),
                 ],
@@ -615,57 +629,75 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
     );
   }
 
-  Widget _buildHeader(ThemeData theme) {
+  Widget _buildHeader(ThemeData theme, bool isCompact) {
     final l10n = AppLocalizations.of(context);
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.all(10),
+          padding: EdgeInsets.all(isCompact ? 8 : 10),
           decoration: BoxDecoration(
             color: AppColors.primaryBlue.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.badge_outlined,
             color: AppColors.primaryBlue,
-            size: 26,
+            size: isCompact ? 22 : 26,
           ),
         ),
-        const SizedBox(width: 14),
+        SizedBox(width: isCompact ? 10 : 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 l10n.passportPhotoStudio,
-                style: const TextStyle(
-                  fontSize: 22,
+                style: TextStyle(
+                  fontSize: isCompact ? 17.5 : 22,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
-                '100% Offline • ICAO Biometric Framing • 300/600 DPI Studio Quality • 4R & A4 Print Grids',
+                isCompact
+                    ? '100% Offline • Biometric • 300/600 DPI'
+                    : '100% Offline • ICAO Biometric Framing • 300/600 DPI Studio Quality • 4R & A4 Print Grids',
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: isCompact ? 11 : 12.5,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
                 ),
+                maxLines: isCompact ? 1 : 2,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
         ),
-        if (_loadedImage != null)
+        if (_loadedImage != null) ...[
+          const SizedBox(width: 8),
           OutlinedButton.icon(
             onPressed: () => setState(() => _loadedImage = null),
-            icon: const Icon(Icons.refresh_rounded, size: 16),
-            label: const Text('New Image'),
+            icon: const Icon(Icons.refresh_rounded, size: 15),
+            label: Text(
+              isCompact ? 'New' : 'New Image',
+              style: TextStyle(fontSize: isCompact ? 11.5 : 13),
+            ),
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.symmetric(
+                horizontal: isCompact ? 10 : 14,
+                vertical: isCompact ? 6 : 10,
+              ),
+              visualDensity: VisualDensity.compact,
+            ),
           ),
+        ],
       ],
     );
   }
 
-  Widget _buildEmptyUploadState() {
+  Widget _buildEmptyUploadState(bool isCompact) {
     return Column(
       children: [
         DropTargetZone(
@@ -677,30 +709,37 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
             }
           },
         ),
-        const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        SizedBox(height: isCompact ? 14 : 20),
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          alignment: WrapAlignment.center,
           children: [
             FilledButton.icon(
               onPressed: _pickImage,
               icon: const Icon(Icons.folder_open_rounded, size: 18),
               label: const Text('Browse Photo'),
               style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isCompact ? 18 : 24,
+                  vertical: isCompact ? 12 : 14,
+                ),
               ),
             ),
-            const SizedBox(width: 16),
             OutlinedButton.icon(
               onPressed: _takeCameraPhoto,
               icon: const Icon(Icons.camera_alt_outlined, size: 18),
               label: const Text('Take Photo'),
               style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isCompact ? 16 : 20,
+                  vertical: isCompact ? 12 : 14,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 28),
+        SizedBox(height: isCompact ? 20 : 28),
         _buildFeaturesOverview(),
       ],
     );
@@ -747,7 +786,7 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
     );
   }
 
-  Widget _buildPreviewAndViewportCard(ThemeData theme) {
+  Widget _buildPreviewAndViewportCard(ThemeData theme, bool isCompact) {
     final l10n = AppLocalizations.of(context);
     final aspect = _selectedPreset.id == 'custom'
         ? ((double.tryParse(_customWidthController.text) ?? 35.0) /
@@ -755,18 +794,36 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
         : _selectedPreset.aspectRatio;
 
     return AppCard(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(isCompact ? 12 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _showSheetPreview ? 'Print Sheet Layout Preview' : 'Interactive Biometric Framing',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              SegmentedButton<bool>(
+          if (isCompact) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    _showSheetPreview ? 'Print Sheet Layout' : 'Biometric Framing',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  _selectedPreset.dimensionLabel,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primaryBlue,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
                 segments: const [
                   ButtonSegment(
                     value: false,
@@ -790,8 +847,42 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
               ),
-            ],
-          ),
+            ),
+          ] else ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _showSheetPreview ? 'Print Sheet Layout Preview' : 'Interactive Biometric Framing',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.crop_rounded, size: 16),
+                      label: Text('Crop View'),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.grid_on_rounded, size: 16),
+                      label: Text('Sheet Grid'),
+                    ),
+                  ],
+                  selected: {_showSheetPreview},
+                  onSelectionChanged: (val) {
+                    setState(() => _showSheetPreview = val.first);
+                    HapticService.selection();
+                  },
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 14),
 
           // Main Viewport
@@ -856,38 +947,42 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Row(
-                  children: [
-                    FilterChip(
-                      selected: _showBiometricGuide,
-                      onSelected: (val) => setState(() => _showBiometricGuide = val),
-                      avatar: Icon(
-                        _showBiometricGuide
-                            ? Icons.visibility_rounded
-                            : Icons.visibility_off_rounded,
-                        size: 16,
-                      ),
-                      label: const Text('ICAO Guides', style: TextStyle(fontSize: 12)),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: _rotateClockwise,
-                      icon: const Icon(Icons.rotate_90_degrees_cw_rounded, size: 16),
-                      label: const Text('Rotate 90°', style: TextStyle(fontSize: 12)),
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                  ],
+                FilterChip(
+                  selected: _showBiometricGuide,
+                  onSelected: (val) => setState(() => _showBiometricGuide = val),
+                  avatar: Icon(
+                    _showBiometricGuide
+                        ? Icons.visibility_rounded
+                        : Icons.visibility_off_rounded,
+                    size: 15,
+                  ),
+                  label: const Text('ICAO Guides', style: TextStyle(fontSize: 11.5)),
+                  visualDensity: VisualDensity.compact,
+                ),
+                OutlinedButton.icon(
+                  onPressed: _rotateClockwise,
+                  icon: const Icon(Icons.rotate_90_degrees_cw_rounded, size: 15),
+                  label: const Text('Rotate 90°', style: TextStyle(fontSize: 11.5)),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: _resetFraming,
-                  icon: const Icon(Icons.center_focus_strong_rounded, size: 16),
-                  label: const Text('Reset Framing', style: TextStyle(fontSize: 12)),
+                  icon: const Icon(Icons.center_focus_strong_rounded, size: 15),
+                  label: const Text('Reset Framing', style: TextStyle(fontSize: 11.5)),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  ),
                 ),
               ],
             ),
@@ -944,24 +1039,28 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                   label: l10n.brightness,
                   value: _brightness,
                   onChanged: (val) => setState(() => _brightness = val),
+                  isCompact: isCompact,
                 ),
                 _buildColorSlider(
                   icon: Icons.contrast_rounded,
                   label: l10n.contrast,
                   value: _contrast,
                   onChanged: (val) => setState(() => _contrast = val),
+                  isCompact: isCompact,
                 ),
                 _buildColorSlider(
                   icon: Icons.color_lens_outlined,
                   label: l10n.saturation,
                   value: _saturation,
                   onChanged: (val) => setState(() => _saturation = val),
+                  isCompact: isCompact,
                 ),
                 _buildColorSlider(
                   icon: Icons.wb_sunny_outlined,
                   label: l10n.warmth,
                   value: _warmth,
                   onChanged: (val) => setState(() => _warmth = val),
+                  isCompact: isCompact,
                 ),
                 const SizedBox(height: 4),
                 Align(
@@ -1068,25 +1167,47 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                   ),
                 ),
 
-                // Pan & Pinch Gesture Detector covering the entire viewport
-                GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onScaleStart: (details) {
-                    _scaleStartZoom = _zoomScale;
-                    _lastFocalPoint = details.localFocalPoint;
+                // Pan & Pinch Gesture Detector covering the entire viewport with scroll-lock
+                Listener(
+                  onPointerDown: (_) {
+                    if (!_isInteractingWithViewport) {
+                      setState(() => _isInteractingWithViewport = true);
+                    }
                   },
-                  onScaleUpdate: (details) {
-                    setState(() {
-                      final delta = details.localFocalPoint - _lastFocalPoint;
+                  onPointerUp: (_) {
+                    if (_isInteractingWithViewport) {
+                      setState(() => _isInteractingWithViewport = false);
+                    }
+                  },
+                  onPointerCancel: (_) {
+                    if (_isInteractingWithViewport) {
+                      setState(() => _isInteractingWithViewport = false);
+                    }
+                  },
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onScaleStart: (details) {
+                      _scaleStartZoom = _zoomScale;
                       _lastFocalPoint = details.localFocalPoint;
-                      _panOffset += delta;
+                    },
+                    onScaleUpdate: (details) {
+                      setState(() {
+                        final delta = details.localFocalPoint - _lastFocalPoint;
+                        _lastFocalPoint = details.localFocalPoint;
+                        _panOffset += delta;
 
-                      if (details.scale != 1.0) {
-                        _zoomScale =
-                            (_scaleStartZoom * details.scale).clamp(0.8, 3.5);
+                        if (details.scale != 1.0) {
+                          _zoomScale =
+                              (_scaleStartZoom * details.scale).clamp(0.8, 3.5);
+                        }
+                      });
+                    },
+                    onScaleEnd: (_) {
+                      if (_isInteractingWithViewport) {
+                        setState(() => _isInteractingWithViewport = false);
                       }
-                    });
-                  },
+                    },
+                  ),
                 ),
 
                 // Biometric Guidelines Overlay (head oval, eye line, chin line)
@@ -1132,7 +1253,7 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
       builder: (context, constraints) {
         const maxH = 400.0;
         final paperAspect = grid.paperWidthMm / grid.paperHeightMm;
-        double w = constraints.maxWidth.clamp(200.0, 480.0);
+        double w = math.min(constraints.maxWidth, 480.0);
         double h = w / paperAspect;
 
         if (h > maxH) {
@@ -1194,9 +1315,9 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
     );
   }
 
-  Widget _buildControlsPanel(ThemeData theme) {
+  Widget _buildControlsPanel(ThemeData theme, bool isCompact) {
     return AppCard(
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(isCompact ? 14 : 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1419,15 +1540,27 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
               ButtonSegment(
                 value: 300,
                 label: Text(
-                  '300 DPI (${_selectedPreset.getWidthPx(300)}×${_selectedPreset.getHeightPx(300)} px)',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  isCompact
+                      ? '300 DPI\n${_selectedPreset.getWidthPx(300)}×${_selectedPreset.getHeightPx(300)} px'
+                      : '300 DPI (${_selectedPreset.getWidthPx(300)}×${_selectedPreset.getHeightPx(300)} px)',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: isCompact ? 11 : 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               ButtonSegment(
                 value: 600,
                 label: Text(
-                  '600 DPI (${_selectedPreset.getWidthPx(600)}×${_selectedPreset.getHeightPx(600)} px)',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  isCompact
+                      ? '600 DPI\n${_selectedPreset.getWidthPx(600)}×${_selectedPreset.getHeightPx(600)} px'
+                      : '600 DPI (${_selectedPreset.getWidthPx(600)}×${_selectedPreset.getHeightPx(600)} px)',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: isCompact ? 11 : 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],

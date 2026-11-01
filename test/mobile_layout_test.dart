@@ -11,6 +11,7 @@ import 'package:image_to_pdf/features/image_converter/presentation/image_convert
 import 'package:image_to_pdf/features/image_resizer/presentation/image_resizer_screen.dart';
 import 'package:image_to_pdf/features/image_to_pdf/presentation/image_to_pdf_screen.dart';
 import 'package:image_to_pdf/features/image_tools/presentation/image_tools_screen.dart';
+import 'package:image_to_pdf/features/passport_photo/presentation/passport_photo_screen.dart';
 import 'package:image_to_pdf/features/pdf_tools/presentation/pdf_tools_screen.dart';
 import 'package:image_to_pdf/features/settings/presentation/settings_screen.dart';
 import 'package:image_to_pdf/main.dart';
@@ -279,6 +280,28 @@ void main() {
       await tester.tap(find.text('PDF Tools'));
       await tester.pumpAndSettle();
       expect(find.byType(PdfToolsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PassportPhotoScreen renders cleanly on mobile screen dimensions (360x800) without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: PassportPhotoScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Passport & ID Photo Studio'), findsOneWidget);
+      expect(find.text('Drag & Drop Portrait or Selfie Here'), findsOneWidget);
+      expect(find.text('Browse Photo'), findsOneWidget);
+      expect(find.text('Take Photo'), findsOneWidget);
     },
   );
 }

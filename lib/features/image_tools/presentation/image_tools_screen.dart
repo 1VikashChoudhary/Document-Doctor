@@ -57,7 +57,7 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
 
     return Scaffold(
       appBar: PreferredSize(
-        preferredSize: Size.fromHeight(isCompact ? 54 : 58),
+        preferredSize: const Size.fromHeight(54),
         child: Container(
           decoration: BoxDecoration(
             color: isDark ? AppColors.darkSurface : Colors.white,
@@ -68,75 +68,53 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
               ),
             ),
           ),
-          padding: EdgeInsets.symmetric(
-            horizontal: isCompact ? 8 : 20,
-            vertical: 8,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 820),
-              child: SegmentedButton<int>(
-                segments: [
-                  ButtonSegment<int>(
-                    value: 0,
-                    icon: const Icon(Icons.transform_outlined, size: 18),
-                    label: Text(
-                      isCompact ? l10n.convert : l10n.imageConverter,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                  ButtonSegment<int>(
-                    value: 1,
-                    icon: const Icon(Icons.aspect_ratio_outlined, size: 18),
-                    label: Text(
-                      isCompact ? l10n.resize : l10n.imageResizer,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                  ButtonSegment<int>(
-                    value: 2,
-                    icon: const Icon(Icons.compress_outlined, size: 18),
-                    label: Text(
-                      isCompact ? l10n.compress : l10n.imageCompressor,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                  ButtonSegment<int>(
-                    value: 3,
-                    icon: const Icon(Icons.badge_outlined, size: 18),
-                    label: Text(
-                      isCompact ? l10n.passport : l10n.passportPhoto,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                ],
-                selected: {_selectedTab},
-                onSelectionChanged: (newSelection) {
-                  setState(() {
-                    _selectedTab = newSelection.first;
-                  });
-                  HapticService.selection();
-                },
-                showSelectedIcon: false,
-                style: ButtonStyle(
-                  visualDensity: isCompact
-                      ? VisualDensity.compact
-                      : VisualDensity.standard,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          alignment: Alignment.center,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.symmetric(
+              horizontal: isCompact ? 10 : 20,
+              vertical: 8,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _buildTabPill(
+                  index: 0,
+                  icon: Icons.transform_rounded,
+                  label: isCompact ? l10n.convert : l10n.imageConverter,
+                  isSelected: _selectedTab == 0,
+                  isDark: isDark,
+                  theme: theme,
                 ),
-              ),
+                const SizedBox(width: 8),
+                _buildTabPill(
+                  index: 1,
+                  icon: Icons.aspect_ratio_rounded,
+                  label: isCompact ? l10n.resize : l10n.imageResizer,
+                  isSelected: _selectedTab == 1,
+                  isDark: isDark,
+                  theme: theme,
+                ),
+                const SizedBox(width: 8),
+                _buildTabPill(
+                  index: 2,
+                  icon: Icons.compress_rounded,
+                  label: isCompact ? l10n.compress : l10n.imageCompressor,
+                  isSelected: _selectedTab == 2,
+                  isDark: isDark,
+                  theme: theme,
+                ),
+                const SizedBox(width: 8),
+                _buildTabPill(
+                  index: 3,
+                  icon: Icons.badge_outlined,
+                  label: isCompact ? l10n.passport : l10n.passportPhoto,
+                  isSelected: _selectedTab == 3,
+                  isDark: isDark,
+                  theme: theme,
+                ),
+              ],
             ),
           ),
         ),
@@ -149,6 +127,84 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
           ImageCompressorScreen(),
           PassportPhotoScreen(),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTabPill({
+    required int index,
+    required IconData icon,
+    required String label,
+    required bool isSelected,
+    required bool isDark,
+    required ThemeData theme,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          setState(() => _selectedTab = index);
+          HapticService.selection();
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeInOut,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppColors.primaryBlue
+                : (isDark
+                    ? AppColors.darkSurfaceSecondary
+                    : AppColors.lightSurfaceSecondary),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isSelected
+                  ? AppColors.primaryBlue
+                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+              width: 1,
+            ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: AppColors.primaryBlue.withValues(alpha: 0.28),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 16.5,
+                color: isSelected
+                    ? Colors.white
+                    : (isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: isSelected
+                      ? Colors.white
+                      : (isDark
+                          ? AppColors.darkTextPrimary
+                          : AppColors.lightTextPrimary),
+                  letterSpacing: -0.1,
+                ),
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
