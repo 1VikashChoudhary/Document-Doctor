@@ -5,6 +5,7 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
   file_selector_windows
+  flutter_ocr_native
   permission_handler_windows
   printing
   share_plus

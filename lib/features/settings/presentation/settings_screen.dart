@@ -2,6 +2,7 @@ import '../../common/widgets/about_app_dialog.dart';
 import '../../common/widgets/legal_disclaimer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/file_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
@@ -17,6 +18,7 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final settings = ref.watch(settingsProvider);
     final cacheSizeAsync = ref.watch(cacheSizeProvider);
@@ -30,13 +32,13 @@ class SettingsScreen extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Settings & Preferences',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                Text(
+                  l10n.settingsTitle,
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Configure appearance, output directories, and default processing options',
+                  l10n.settingsSubtitle,
                   style: TextStyle(
                     fontSize: 13,
                     color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -51,13 +53,13 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Appearance',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  Text(
+                    l10n.appearance,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Choose how Image to PDF looks on your device',
+                    l10n.appearanceSubtitle,
                     style: TextStyle(
                       fontSize: 12.5,
                       color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -65,21 +67,21 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   SegmentedButton<ThemeMode>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: ThemeMode.system,
-                        label: Text('System'),
-                        icon: Icon(Icons.brightness_auto, size: 16),
+                        label: Text(l10n.system),
+                        icon: const Icon(Icons.brightness_auto, size: 16),
                       ),
                       ButtonSegment(
                         value: ThemeMode.light,
-                        label: Text('Light'),
-                        icon: Icon(Icons.light_mode, size: 16),
+                        label: Text(l10n.light),
+                        icon: const Icon(Icons.light_mode, size: 16),
                       ),
                       ButtonSegment(
                         value: ThemeMode.dark,
-                        label: Text('Dark'),
-                        icon: Icon(Icons.dark_mode, size: 16),
+                        label: Text(l10n.dark),
+                        icon: const Icon(Icons.dark_mode, size: 16),
                       ),
                     ],
                     selected: {settings.themeMode},
@@ -99,13 +101,13 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Language',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  Text(
+                    l10n.language,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Choose your preferred application display language',
+                    l10n.languageSubtitle,
                     style: TextStyle(
                       fontSize: 12.5,
                       color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -173,13 +175,13 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Default Destination Directory',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  Text(
+                    l10n.defaultFolder,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Converted files and generated PDFs are saved here by default',
+                    l10n.defaultFolderSubtitle,
                     style: TextStyle(
                       fontSize: 12.5,
                       color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -236,18 +238,18 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         IconButton(
                           icon: const Icon(Icons.restore, size: 20),
-                          tooltip: 'Reset to Default Folder',
+                          tooltip: l10n.resetDefault,
                           onPressed: () async {
                             await ref
                                 .read(settingsProvider.notifier)
                                 .resetOutputDirectory();
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
+                                SnackBar(
                                   content: Text(
-                                    'Destination folder reset to system default.',
+                                    l10n.folderResetToast,
                                   ),
-                                  duration: Duration(seconds: 2),
+                                  duration: const Duration(seconds: 2),
                                 ),
                               );
                             }
@@ -255,7 +257,7 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         IconButton(
                           icon: const Icon(Icons.edit_outlined, size: 20),
-                          tooltip: 'Change Destination Folder',
+                          tooltip: l10n.changeFolder,
                           onPressed: () async {
                             final chosen =
                                 await FileService.pickOutputDirectory();
@@ -273,9 +275,9 @@ class SettingsScreen extends ConsumerWidget {
                   Material(
                     color: Colors.transparent,
                     child: SwitchListTile(
-                      title: const Text(
-                        'Auto-open file after processing',
-                        style: TextStyle(fontSize: 13.5),
+                      title: Text(
+                        l10n.autoOpenFile,
+                        style: const TextStyle(fontSize: 13.5),
                       ),
                       value: settings.autoOpenAfterProcessing,
                       onChanged: (v) =>
@@ -293,13 +295,13 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Maintenance & Privacy',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  Text(
+                    l10n.maintenancePrivacy,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '100% offline application. No analytics, tracking, or cloud uploads.',
+                    l10n.maintenanceSubtitle,
                     style: TextStyle(
                       fontSize: 12.5,
                       color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -329,9 +331,9 @@ class SettingsScreen extends ConsumerWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Temporary Storage & Cache',
-                                    style: TextStyle(
+                                  Text(
+                                    l10n.temporaryStorage,
+                                    style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -383,7 +385,7 @@ class SettingsScreen extends ConsumerWidget {
                             Icons.cleaning_services_outlined,
                             size: 16,
                           ),
-                          label: const Text('Clear Cache'),
+                          label: Text(l10n.clearCache),
                         );
 
                         if (isNarrow) {
@@ -417,13 +419,13 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'About & Legal Information',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  Text(
+                    l10n.aboutApp,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Application details, offline privacy policy, and open source repository',
+                    l10n.aboutSubtitle,
                     style: TextStyle(
                       fontSize: 12.5,
                       color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -446,13 +448,13 @@ class SettingsScreen extends ConsumerWidget {
                           size: 20,
                         ),
                       ),
-                      title: const Text(
-                        'About Image to PDF Pro',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      title: Text(
+                        l10n.aboutApp,
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                       ),
-                      subtitle: const Text(
-                        'App overview, offline architecture, and creator credits',
-                        style: TextStyle(fontSize: 12),
+                      subtitle: Text(
+                        l10n.aboutSubtitle,
+                        style: const TextStyle(fontSize: 12),
                       ),
                       trailing: const Icon(Icons.chevron_right, size: 20),
                       onTap: () => AboutAppDialog.show(context),
@@ -475,13 +477,13 @@ class SettingsScreen extends ConsumerWidget {
                           size: 20,
                         ),
                       ),
-                      title: const Text(
-                        'Legal Disclaimer & Terms',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      title: Text(
+                        l10n.legalDisclaimer,
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                       ),
-                      subtitle: const Text(
-                        'Offline guarantee, user ownership, and limitation of liability',
-                        style: TextStyle(fontSize: 12),
+                      subtitle: Text(
+                        l10n.legalSubtitle,
+                        style: const TextStyle(fontSize: 12),
                       ),
                       trailing: const Icon(Icons.chevron_right, size: 20),
                       onTap: () => LegalDisclaimerDialog.show(

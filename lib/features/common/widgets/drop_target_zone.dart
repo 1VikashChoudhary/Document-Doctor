@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/file_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
@@ -164,7 +165,7 @@ class _DropTargetZoneState extends State<DropTargetZone> {
                 OutlinedButton.icon(
                   onPressed: _isPicking ? null : _captureCamera,
                   icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                  label: const Text('Camera'),
+                  label: Text(AppLocalizations.of(context).camera),
                 ),
                 ElevatedButton.icon(
                   onPressed: _isPicking ? null : _pickFiles,
@@ -175,7 +176,7 @@ class _DropTargetZoneState extends State<DropTargetZone> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.file_open_outlined, size: 18),
-                  label: Text(_isPicking ? 'Selecting...' : 'Browse Files'),
+                  label: Text(_isPicking ? 'Selecting...' : AppLocalizations.of(context).browseFiles),
                 ),
                 if (widget.showFolderButton &&
                     (Platform.isWindows ||
@@ -185,7 +186,7 @@ class _DropTargetZoneState extends State<DropTargetZone> {
                   OutlinedButton.icon(
                     onPressed: _isPicking ? null : _pickFolder,
                     icon: const Icon(Icons.folder_open_outlined, size: 18),
-                    label: const Text('Browse Folder'),
+                    label: Text(AppLocalizations.of(context).browseFolder),
                   ),
               ],
             ),

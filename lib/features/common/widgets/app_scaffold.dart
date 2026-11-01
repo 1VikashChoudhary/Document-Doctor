@@ -1,6 +1,7 @@
 import 'about_app_dialog.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
 
 class NavSection {
@@ -91,8 +92,33 @@ class AppScaffold extends StatefulWidget {
 class _AppScaffoldState extends State<AppScaffold> {
   bool _isSidebarCollapsed = false;
 
+  String _getSectionTitle(BuildContext context, int index, {bool isShort = false}) {
+    final l10n = AppLocalizations.of(context);
+    switch (index) {
+      case 0:
+        return l10n.home;
+      case 1:
+        return isShort ? l10n.toPdf : l10n.imageToPdf;
+      case 2:
+        return isShort ? l10n.convert : l10n.imageConverter;
+      case 3:
+        return isShort ? l10n.resize : l10n.imageResizer;
+      case 4:
+        return isShort ? l10n.compress : l10n.imageCompressor;
+      case 5:
+        return l10n.pdfTools;
+      case 6:
+        return l10n.history;
+      case 7:
+        return l10n.settings;
+      default:
+        return '';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final size = MediaQuery.of(context).size;
@@ -118,21 +144,21 @@ class _AppScaffoldState extends State<AppScaffold> {
                   ),
                 ),
               ),
-              title: Text(AppScaffold.sections[widget.selectedIndex].title),
+              title: Text(_getSectionTitle(context, widget.selectedIndex)),
               actions: [
                 IconButton(
                   icon: const Icon(Icons.info_outline),
-                  tooltip: 'About Image to PDF Pro',
+                  tooltip: l10n.aboutApp,
                   onPressed: () => AboutAppDialog.show(context),
                 ),
                 IconButton(
                   icon: const Icon(Icons.history_outlined),
-                  tooltip: 'History',
+                  tooltip: l10n.history,
                   onPressed: () => widget.onDestinationSelected(6),
                 ),
                 IconButton(
                   icon: const Icon(Icons.settings_outlined),
-                  tooltip: 'Settings',
+                  tooltip: l10n.settings,
                   onPressed: () => widget.onDestinationSelected(7),
                 ),
               ],
@@ -146,36 +172,36 @@ class _AppScaffoldState extends State<AppScaffold> {
           onDestinationSelected: (idx) {
             widget.onDestinationSelected(idx);
           },
-          destinations: const [
+          destinations: [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: 'Home',
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home),
+              label: _getSectionTitle(context, 0, isShort: true),
             ),
             NavigationDestination(
-              icon: Icon(Icons.picture_as_pdf_outlined),
-              selectedIcon: Icon(Icons.picture_as_pdf),
-              label: 'To PDF',
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              selectedIcon: const Icon(Icons.picture_as_pdf),
+              label: _getSectionTitle(context, 1, isShort: true),
             ),
             NavigationDestination(
-              icon: Icon(Icons.transform_outlined),
-              selectedIcon: Icon(Icons.transform),
-              label: 'Convert',
+              icon: const Icon(Icons.transform_outlined),
+              selectedIcon: const Icon(Icons.transform),
+              label: _getSectionTitle(context, 2, isShort: true),
             ),
             NavigationDestination(
-              icon: Icon(Icons.aspect_ratio_outlined),
-              selectedIcon: Icon(Icons.aspect_ratio),
-              label: 'Resize',
+              icon: const Icon(Icons.aspect_ratio_outlined),
+              selectedIcon: const Icon(Icons.aspect_ratio),
+              label: _getSectionTitle(context, 3, isShort: true),
             ),
             NavigationDestination(
-              icon: Icon(Icons.compress_outlined),
-              selectedIcon: Icon(Icons.compress),
-              label: 'Compress',
+              icon: const Icon(Icons.compress_outlined),
+              selectedIcon: const Icon(Icons.compress),
+              label: _getSectionTitle(context, 4, isShort: true),
             ),
             NavigationDestination(
-              icon: Icon(Icons.build_circle_outlined),
-              selectedIcon: Icon(Icons.build_circle),
-              label: 'PDF Tools',
+              icon: const Icon(Icons.build_circle_outlined),
+              selectedIcon: const Icon(Icons.build_circle),
+              label: _getSectionTitle(context, 5, isShort: true),
             ),
           ],
         ),
@@ -246,13 +272,13 @@ class _AppScaffoldState extends State<AppScaffold> {
                       ),
                       if (!_isSidebarCollapsed) ...[
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppConstants.appName,
-                                style: TextStyle(
+                                l10n.appName,
+                                style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -0.3,
@@ -261,8 +287,8 @@ class _AppScaffoldState extends State<AppScaffold> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               Text(
-                                'Pro Suite',
-                                style: TextStyle(
+                                l10n.proSuite,
+                                style: const TextStyle(
                                   fontSize: 11,
                                   color: AppColors.primaryBlue,
                                   fontWeight: FontWeight.w600,
@@ -339,7 +365,7 @@ class _AppScaffoldState extends State<AppScaffold> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    item.title,
+                                    _getSectionTitle(context, index),
                                     style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: isSelected
@@ -393,7 +419,7 @@ class _AppScaffoldState extends State<AppScaffold> {
                                   const SizedBox(width: 5),
                                   Expanded(
                                     child: Text(
-                                      'v${AppConstants.appVersion} • About',
+                                      'v${AppConstants.appVersion} • ${l10n.about}',
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w500,

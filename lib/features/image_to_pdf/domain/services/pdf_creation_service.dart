@@ -5,6 +5,7 @@ import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../../core/models/app_image_file.dart';
+import '../../../../core/services/ocr_service.dart';
 import '../../../../core/utils/file_utils.dart';
 import '../models/pdf_creation_config.dart';
 import '../models/pdf_optimization_result.dart';
@@ -15,6 +16,7 @@ class PdfCreationParams {
   final PdfCreationConfig config;
   final String outputPath;
   final int totalOriginalBytes;
+  final List<String> ocrTexts;
 
   const PdfCreationParams({
     required this.imagePaths,
@@ -22,6 +24,7 @@ class PdfCreationParams {
     required this.config,
     required this.outputPath,
     required this.totalOriginalBytes,
+    this.ocrTexts = const [],
   });
 }
 
@@ -55,12 +58,21 @@ class PdfCreationService {
       (sum, f) => sum + f.sizeBytes,
     );
 
+    final List<String> ocrTexts = [];
+    if (config.searchablePdf) {
+      for (final img in validImages) {
+        final text = await OcrService.extractTextFromImage(img.path);
+        ocrTexts.add(text);
+      }
+    }
+
     final params = PdfCreationParams(
       imagePaths: validImages.map((e) => e.path).toList(),
       rotationAngles: validImages.map((e) => e.rotationDegrees).toList(),
       config: config,
       outputPath: outputPath,
       totalOriginalBytes: totalOriginalBytes,
+      ocrTexts: ocrTexts,
     );
 
     // Run isolate for CPU-intensive processing
@@ -322,8 +334,10 @@ class PdfCreationService {
       if (image == null) continue;
 
       if (config.searchablePdf) {
-        final filename = FileUtils.getFileNameWithoutExtension(path);
-        preparedOcrTexts.add(filename);
+        final text = i < params.ocrTexts.length && params.ocrTexts[i].trim().isNotEmpty
+            ? params.ocrTexts[i].trim()
+            : FileUtils.getFileNameWithoutExtension(path);
+        preparedOcrTexts.add(text);
       } else {
         preparedOcrTexts.add('');
       }
@@ -430,17 +444,20 @@ class PdfCreationService {
               final pageTexts = preparedOcrTexts
                   .sublist(startIndex, endIndex)
                   .where((t) => t.isNotEmpty)
-                  .join(' ');
+                  .join('\n');
               if (pageTexts.isNotEmpty) {
                 stackChildren.add(
                   pw.Positioned(
                     top: 0,
                     left: 0,
+                    right: 0,
+                    bottom: 0,
                     child: pw.Opacity(
                       opacity: 0.01,
                       child: pw.Text(
                         pageTexts,
-                        style: const pw.TextStyle(fontSize: 8),
+                        style: const pw.TextStyle(fontSize: 7),
+                        maxLines: 150,
                       ),
                     ),
                   ),

@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/models/app_image_file.dart';
 import '../../../core/services/file_service.dart';
 import '../../../core/services/haptic_service.dart';
@@ -638,6 +639,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
   }
 
   Widget _buildTopActionButtons() {
+    final l10n = AppLocalizations.of(context);
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -646,13 +648,13 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
           OutlinedButton.icon(
             onPressed: _showLivePreview,
             icon: const Icon(Icons.preview_outlined, size: 16),
-            label: const Text('Live Preview'),
+            label: Text(l10n.livePreview),
           ),
           TextButton.icon(
             onPressed: _clearAll,
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             icon: const Icon(Icons.clear_all, size: 16),
-            label: const Text('Clear All'),
+            label: Text(l10n.clearAll),
           ),
         ],
         OutlinedButton.icon(
@@ -663,7 +665,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
             }
           },
           icon: const Icon(Icons.camera_alt_outlined, size: 18),
-          label: const Text('Camera'),
+          label: Text(l10n.camera),
         ),
         ElevatedButton.icon(
           onPressed: () async {
@@ -673,7 +675,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
             }
           },
           icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-          label: const Text('Add Images'),
+          label: Text(l10n.addImages),
         ),
       ],
     );
@@ -685,6 +687,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     int totalBytes,
   ) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -698,9 +701,9 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Image to PDF Converter',
-                      style: TextStyle(
+                    Text(
+                      l10n.imageToPdfTitle,
+                      style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
                       ),
@@ -748,7 +751,8 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
           isCompact: _images.isNotEmpty,
           title: _images.isEmpty
               ? 'Drag & Drop Images to Start'
-              : 'Drop More Images Here',
+              : l10n.dropMoreImages,
+          subtitle: l10n.dropMoreImagesSubtitle,
           onFilesDropped: _importFiles,
         ),
 
@@ -807,9 +811,9 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 12,
                 children: [
-                  const Text(
-                    'Page Order (Drag to Reorder)',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  Text(
+                    l10n.pageOrder,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                   PopupMenuButton<String>(
                     tooltip: 'Auto Arrange / Sort Pages',
@@ -1257,20 +1261,21 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
   }
 
   Widget _buildConfigContent(BuildContext context, bool isDesktop) {
+    final l10n = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'PDF Configuration',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        Text(
+          l10n.pdfConfig,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 16),
 
         // Document Name
         TextField(
           controller: _fileNameController,
-          decoration: const InputDecoration(
-            labelText: 'Output Filename',
+          decoration: InputDecoration(
+            labelText: l10n.outputFilename,
             suffixText: '.pdf',
           ),
         ),
@@ -1280,7 +1285,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         DropdownButtonFormField<AppPdfPageSize>(
           isExpanded: true,
           value: _config.pageSize,
-          decoration: const InputDecoration(labelText: 'Page Size'),
+          decoration: InputDecoration(labelText: l10n.pageSize),
           items: AppPdfPageSize.values.map((s) {
             return DropdownMenuItem(
               value: s,
@@ -1299,7 +1304,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         DropdownButtonFormField<AppPdfOrientation>(
           isExpanded: true,
           value: _config.orientation,
-          decoration: const InputDecoration(labelText: 'Orientation'),
+          decoration: InputDecoration(labelText: l10n.orientation),
           items: AppPdfOrientation.values.map((o) {
             return DropdownMenuItem(
               value: o,
@@ -1318,7 +1323,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         DropdownButtonFormField<AppPdfMargins>(
           isExpanded: true,
           value: _config.margins,
-          decoration: const InputDecoration(labelText: 'Margins'),
+          decoration: InputDecoration(labelText: l10n.margins),
           items: AppPdfMargins.values.map((m) {
             return DropdownMenuItem(
               value: m,
@@ -1337,7 +1342,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         DropdownButtonFormField<AppPdfImageFit>(
           isExpanded: true,
           value: _config.imageFit,
-          decoration: const InputDecoration(labelText: 'Image Fit Mode'),
+          decoration: InputDecoration(labelText: l10n.imageFit),
           items: AppPdfImageFit.values.map((f) {
             return DropdownMenuItem(
               value: f,
@@ -1356,7 +1361,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         DropdownButtonFormField<AppPdfImagesPerPage>(
           isExpanded: true,
           value: _config.imagesPerPage,
-          decoration: const InputDecoration(labelText: 'Images per Page'),
+          decoration: InputDecoration(labelText: l10n.imagesPerPage),
           items: AppPdfImagesPerPage.values.map((p) {
             return DropdownMenuItem(
               value: p,
@@ -1375,9 +1380,9 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         Material(
           color: Colors.transparent,
           child: SwitchListTile(
-            title: const Text(
-              'Add Page Numbers',
-              style: TextStyle(fontSize: 13.5),
+            title: Text(
+              l10n.addPageNumbers,
+              style: const TextStyle(fontSize: 13.5),
             ),
             value: _config.showPageNumbers,
             onChanged: (v) =>
@@ -1388,9 +1393,9 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         Material(
           color: Colors.transparent,
           child: SwitchListTile(
-            title: const Text(
-              'Convert to Grayscale',
-              style: TextStyle(fontSize: 13.5),
+            title: Text(
+              l10n.convertToGrayscale,
+              style: const TextStyle(fontSize: 13.5),
             ),
             value: _config.grayscale,
             onChanged: (v) =>
@@ -1401,13 +1406,13 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         Material(
           color: Colors.transparent,
           child: SwitchListTile(
-            title: const Text(
-              'Searchable PDF (Offline OCR)',
-              style: TextStyle(fontSize: 13.5),
+            title: Text(
+              l10n.searchablePdf,
+              style: const TextStyle(fontSize: 13.5),
             ),
-            subtitle: const Text(
-              'Embeds searchable, selectable text layer locally',
-              style: TextStyle(fontSize: 11, color: Colors.grey),
+            subtitle: Text(
+              l10n.searchablePdfSubtitle,
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
             ),
             value: _config.searchablePdf,
             onChanged: (v) =>
@@ -1421,13 +1426,13 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         // ==========================================
         // SECTION 4: ADVANCED TARGET SIZE OPTIMIZER
         // ==========================================
-        const Row(
+        Row(
           children: [
-            Icon(Icons.speed_outlined, color: AppColors.primaryBlue, size: 20),
-            SizedBox(width: 8),
+            const Icon(Icons.speed_outlined, color: AppColors.primaryBlue, size: 20),
+            const SizedBox(width: 8),
             Text(
-              'File Size Optimizer',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              l10n.fileSizeOptimizer,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -1576,7 +1581,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
             label: Text(
               _isConverting
                   ? 'Processing & Verifying Size...'
-                  : 'Generate PDF (${_images.length} pages)',
+                  : '${l10n.generatePdf} (${_images.length} pages)',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
