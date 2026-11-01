@@ -179,20 +179,6 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
     );
   }
 
-  Future<void> _pickImage() async {
-    final path = await FileService.pickSingleImage();
-    if (path != null) {
-      await _loadImage(path);
-    }
-  }
-
-  Future<void> _takeCameraPhoto() async {
-    final path = await FileService.captureImageFromCamera();
-    if (path != null) {
-      await _loadImage(path);
-    }
-  }
-
   Future<void> _loadImage(String path) async {
     setState(() => _isLoading = true);
     try {
@@ -710,41 +696,14 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
         DropTargetZone(
           title: 'Drag & Drop Portrait or Selfie Here',
           subtitle: 'Supports JPG, PNG, WEBP, BMP, HEIC • Completely Offline',
+          showFolderButton: false,
+          cameraLabel: 'Take Photo',
+          browseFilesLabel: 'Browse Photo',
           onFilesDropped: (paths) {
             if (paths.isNotEmpty && FileUtils.isImageFile(paths.first)) {
               _loadImage(paths.first);
             }
           },
-        ),
-        SizedBox(height: isCompact ? 14 : 20),
-        Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          alignment: WrapAlignment.center,
-          children: [
-            FilledButton.icon(
-              onPressed: _pickImage,
-              icon: const Icon(Icons.folder_open_rounded, size: 18),
-              label: const Text('Browse Photo'),
-              style: FilledButton.styleFrom(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isCompact ? 18 : 24,
-                  vertical: isCompact ? 12 : 14,
-                ),
-              ),
-            ),
-            OutlinedButton.icon(
-              onPressed: _takeCameraPhoto,
-              icon: const Icon(Icons.camera_alt_outlined, size: 18),
-              label: const Text('Take Photo'),
-              style: OutlinedButton.styleFrom(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isCompact ? 16 : 20,
-                  vertical: isCompact ? 12 : 14,
-                ),
-              ),
-            ),
-          ],
         ),
         SizedBox(height: isCompact ? 20 : 28),
         _buildFeaturesOverview(),

@@ -719,8 +719,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              _buildTopActionButtons(),
+              if (_images.isNotEmpty) ...[
+                const SizedBox(width: 12),
+                _buildTopActionButtons(),
+              ],
             ],
           )
         else
@@ -739,8 +741,10 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                   color: theme.colorScheme.onSurface.withOpacity(0.6),
                 ),
               ),
-              const SizedBox(height: 12),
-              _buildTopActionButtons(),
+              if (_images.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _buildTopActionButtons(),
+              ],
             ],
           ),
 

@@ -306,8 +306,10 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              _buildTopActionButtons(),
+              if (_images.isNotEmpty) ...[
+                const SizedBox(width: 12),
+                _buildTopActionButtons(),
+              ],
             ],
           )
         else
@@ -326,8 +328,10 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                   color: theme.colorScheme.onSurface.withOpacity(0.6),
                 ),
               ),
-              const SizedBox(height: 12),
-              _buildTopActionButtons(),
+              if (_images.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _buildTopActionButtons(),
+              ],
             ],
           ),
         const SizedBox(height: 20),

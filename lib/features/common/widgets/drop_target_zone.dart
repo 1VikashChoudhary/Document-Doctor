@@ -13,6 +13,8 @@ class DropTargetZone extends StatefulWidget {
   final IconData icon;
   final bool showFolderButton;
   final bool isCompact;
+  final String? cameraLabel;
+  final String? browseFilesLabel;
 
   const DropTargetZone({
     super.key,
@@ -22,6 +24,8 @@ class DropTargetZone extends StatefulWidget {
     this.icon = Icons.cloud_upload_outlined,
     this.showFolderButton = true,
     this.isCompact = false,
+    this.cameraLabel,
+    this.browseFilesLabel,
   });
 
   @override
@@ -165,7 +169,7 @@ class _DropTargetZoneState extends State<DropTargetZone> {
                 OutlinedButton.icon(
                   onPressed: _isPicking ? null : _captureCamera,
                   icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                  label: Text(AppLocalizations.of(context).camera),
+                  label: Text(widget.cameraLabel ?? AppLocalizations.of(context).camera),
                 ),
                 ElevatedButton.icon(
                   onPressed: _isPicking ? null : _pickFiles,
@@ -176,7 +180,9 @@ class _DropTargetZoneState extends State<DropTargetZone> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.file_open_outlined, size: 18),
-                  label: Text(_isPicking ? 'Selecting...' : AppLocalizations.of(context).browseFiles),
+                  label: Text(_isPicking
+                      ? 'Selecting...'
+                      : (widget.browseFilesLabel ?? AppLocalizations.of(context).browseFiles)),
                 ),
                 if (widget.showFolderButton &&
                     (Platform.isWindows ||
