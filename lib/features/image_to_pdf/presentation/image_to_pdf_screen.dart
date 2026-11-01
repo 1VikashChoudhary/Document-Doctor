@@ -101,6 +101,8 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     }
 
     setState(() => _isLoadingImages = false);
+    final activePaths = _images.map((e) => e.path).toSet();
+    FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
   }
 
   void _rotateImage(int index, int delta) {
@@ -165,15 +167,22 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
   }
 
   void _removeImage(int index) {
-    setState(() {
-      _images.removeAt(index);
-    });
+    if (index >= 0 && index < _images.length) {
+      final removed = _images.removeAt(index);
+      setState(() {});
+      FileService.deleteFileIfCached(removed.path).ignore();
+    }
   }
 
   void _clearAll() {
+    final paths = _images.map((e) => e.path).toList();
     setState(() {
       _images.clear();
     });
+    for (final p in paths) {
+      FileService.deleteFileIfCached(p).ignore();
+    }
+    FileService.pruneOrphanedCache(activePaths: const {}).ignore();
     FileService.clearTemporaryPickerFiles().ignore();
   }
 
@@ -255,6 +264,8 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         );
       }
     } finally {
+      final activePaths = _images.map((e) => e.path).toSet();
+      FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -415,6 +426,14 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
                   child: const Text('Close'),
+                ),
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _clearAll();
+                  },
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Start New'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => FileService.shareFile(result.outputPath),

@@ -30,8 +30,8 @@ void main() async {
     } catch (_) {}
   }
 
-  // Clean up any stale isolate temporary files from previous sessions
-  FileService.cleanTempProcessingDirectory().ignore();
+  // Startup maintenance: purge stale cache and temporary buffers from previous sessions
+  await FileService.clearAllCache();
 
   runApp(
     ProviderScope(
@@ -68,16 +68,33 @@ class MainNavigationHost extends ConsumerStatefulWidget {
   ConsumerState<MainNavigationHost> createState() => _MainNavigationHostState();
 }
 
-class _MainNavigationHostState extends ConsumerState<MainNavigationHost> {
+class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
+    with WidgetsBindingObserver {
   int _selectedIndex = 0;
   List<String>? _queuedImportFiles;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkLegalDisclaimer();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      FileService.clearTemporaryPickerFiles().ignore();
+      FileService.cleanTempProcessingDirectory().ignore();
+    }
   }
 
   void _checkLegalDisclaimer() {

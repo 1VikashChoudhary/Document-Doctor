@@ -98,4 +98,34 @@ void main() {
     final sizeAfter = await FileService.getCacheSizeBytes();
     expect(sizeAfter, 0);
   });
+
+  test('FileService pruneOrphanedCache prunes unselected files and keeps active ones', () async {
+    final activeFile = File(p.join(tempTestDir.path, 'active_photo.jpg'));
+    final orphanFile = File(p.join(tempTestDir.path, 'orphan_old.jpg'));
+    activeFile.writeAsBytesSync(List.filled(2048, 1));
+    orphanFile.writeAsBytesSync(List.filled(4096, 2));
+
+    expect(activeFile.existsSync(), isTrue);
+    expect(orphanFile.existsSync(), isTrue);
+
+    final pruned = await FileService.pruneOrphanedCache(
+      activePaths: {activeFile.path},
+    );
+    expect(pruned, greaterThanOrEqualTo(4096));
+
+    expect(activeFile.existsSync(), isTrue);
+    expect(orphanFile.existsSync(), isFalse);
+
+    // Clean up
+    await FileService.clearAllCache();
+  });
+
+  test('FileService deleteFileIfCached safely deletes cache files only', () async {
+    final cachedFile = File(p.join(tempTestDir.path, 'cache_sample.png'));
+    cachedFile.writeAsBytesSync(List.filled(512, 0));
+
+    final deleted = await FileService.deleteFileIfCached(cachedFile.path);
+    expect(deleted, isTrue);
+    expect(cachedFile.existsSync(), isFalse);
+  });
 }

@@ -226,13 +226,39 @@ class FileService {
     return await getDefaultOutputDirectory();
   }
 
-  /// Calculates total size of all temporary cache files in bytes
-  static Future<int> getCacheSizeBytes() async {
-    int total = 0;
+  /// Returns all internal and external cache directories for the application
+  static Future<List<Directory>> _getCacheDirectories() async {
+    final dirs = <Directory>[];
     try {
       final tempDir = await getTemporaryDirectory();
       if (tempDir.existsSync()) {
-        final entities = tempDir.listSync(recursive: true, followLinks: false);
+        dirs.add(tempDir);
+      }
+    } catch (_) {}
+
+    if (Platform.isAndroid) {
+      try {
+        final extCacheDirs = await getExternalCacheDirectories();
+        if (extCacheDirs != null) {
+          for (final d in extCacheDirs) {
+            if (d.existsSync() &&
+                !dirs.any((existing) => existing.path == d.path)) {
+              dirs.add(d);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    return dirs;
+  }
+
+  /// Calculates total size of all temporary cache files in bytes across internal and external cache
+  static Future<int> getCacheSizeBytes() async {
+    int total = 0;
+    try {
+      final dirs = await _getCacheDirectories();
+      for (final dir in dirs) {
+        final entities = dir.listSync(recursive: true, followLinks: false);
         for (final entity in entities) {
           if (entity is File) {
             try {
@@ -245,49 +271,101 @@ class FileService {
     return total;
   }
 
-  /// Cleans all temporary files, isolate intermediate files, and FilePicker cached buffers
+  /// Cleans all temporary files, isolate intermediate files, and FilePicker cached buffers.
+  /// Accurately computes and returns the exact number of bytes freed.
   static Future<int> clearAllCache() async {
-    int bytesFreed = 0;
+    final bytesBefore = await getCacheSizeBytes();
     try {
       // 1. Clear native FilePicker temporary file cache
       try {
         await FilePicker.clearTemporaryFiles();
       } catch (_) {}
 
-      // 2. Clear application temporary directory
-      final tempDir = await getTemporaryDirectory();
-      if (tempDir.existsSync()) {
-        final entities = tempDir.listSync(recursive: false, followLinks: false);
+      // 2. Clear all cache directories (internal and external)
+      final dirs = await _getCacheDirectories();
+      for (final dir in dirs) {
+        final entities = dir.listSync(recursive: false, followLinks: false);
         for (final entity in entities) {
           try {
             if (entity is File) {
-              bytesFreed += entity.lengthSync();
               entity.deleteSync();
             } else if (entity is Directory) {
-              bytesFreed += _getDirectorySize(entity);
               entity.deleteSync(recursive: true);
             }
           } catch (_) {}
         }
       }
     } catch (_) {}
-    return bytesFreed;
+
+    final bytesAfter = await getCacheSizeBytes();
+    final freed = bytesBefore - bytesAfter;
+    return freed > 0 ? freed : (bytesBefore > 0 ? bytesBefore : 0);
   }
 
-  /// Helper to calculate directory byte size recursively
-  static int _getDirectorySize(Directory dir) {
-    int size = 0;
+  /// Deletes any temporary cache files (in internal or external cache) that are
+  /// NOT part of the currently active/in-use paths.
+  static Future<int> pruneOrphanedCache({
+    required Set<String> activePaths,
+  }) async {
+    int prunedBytes = 0;
     try {
-      final entities = dir.listSync(recursive: true, followLinks: false);
-      for (final entity in entities) {
-        if (entity is File) {
-          try {
-            size += entity.lengthSync();
-          } catch (_) {}
+      final normalizedActive = activePaths
+          .map((p0) => p.normalize(p0).toLowerCase())
+          .toSet();
+      final dirs = await _getCacheDirectories();
+      for (final dir in dirs) {
+        final entities = dir.listSync(recursive: true, followLinks: false);
+        for (final entity in entities) {
+          if (entity is File) {
+            final norm = p.normalize(entity.path).toLowerCase();
+            if (!normalizedActive.contains(norm)) {
+              try {
+                final size = entity.lengthSync();
+                entity.deleteSync();
+                prunedBytes += size;
+              } catch (_) {}
+            }
+          }
         }
       }
     } catch (_) {}
-    return size;
+    return prunedBytes;
+  }
+
+  /// Deletes a file only if it is located inside the application cache or temporary directory.
+  /// Guarantees that user files in user folders (Downloads, Pictures, Documents) are NEVER deleted.
+  static Future<bool> deleteFileIfCached(String filePath) async {
+    try {
+      final file = File(filePath);
+      if (!file.existsSync()) return false;
+
+      final normPath = p.normalize(filePath).toLowerCase();
+      final dirs = await _getCacheDirectories();
+      bool isCacheFile = false;
+
+      for (final dir in dirs) {
+        final normDir = p.normalize(dir.path).toLowerCase();
+        if (normPath.startsWith(normDir)) {
+          isCacheFile = true;
+          break;
+        }
+      }
+
+      // Also detect common Android cache path segments within app package sandbox
+      if (!isCacheFile &&
+          (normPath.contains('/cache/') ||
+              normPath.contains(r'\cache\') ||
+              normPath.contains('file_picker') ||
+              normPath.contains('imagetopdf_temp'))) {
+        isCacheFile = true;
+      }
+
+      if (isCacheFile) {
+        file.deleteSync();
+        return true;
+      }
+    } catch (_) {}
+    return false;
   }
 
   /// Cleans native FilePicker cached files

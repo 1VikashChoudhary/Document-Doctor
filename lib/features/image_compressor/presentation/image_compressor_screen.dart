@@ -51,6 +51,8 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
       }
     }
     setState(() => _isLoading = false);
+    final activePaths = _images.map((e) => e.path).toSet();
+    FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
   }
 
   int _calculateTargetKb() {
@@ -129,6 +131,8 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
     }
 
     setState(() => _isCompressing = false);
+    final activePaths = _images.map((e) => e.path).toSet();
+    FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
     FileService.cleanTempProcessingDirectory().ignore();
 
     if (mounted) {
@@ -218,7 +222,12 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
         if (_images.isNotEmpty)
           TextButton.icon(
             onPressed: () {
+              final paths = _images.map((e) => e.path).toList();
               setState(() => _images.clear());
+              for (final p in paths) {
+                FileService.deleteFileIfCached(p).ignore();
+              }
+              FileService.pruneOrphanedCache(activePaths: const {}).ignore();
               FileService.clearTemporaryPickerFiles().ignore();
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
@@ -412,7 +421,13 @@ class _ImageCompressorScreenState extends ConsumerState<ImageCompressorScreen> {
                         size: 18,
                         color: Colors.grey,
                       ),
-                      onPressed: () => setState(() => _images.removeAt(index)),
+                      onPressed: () {
+                        if (index >= 0 && index < _images.length) {
+                          final removed = _images.removeAt(index);
+                          setState(() {});
+                          FileService.deleteFileIfCached(removed.path).ignore();
+                        }
+                      },
                     ),
                   ],
                 ),

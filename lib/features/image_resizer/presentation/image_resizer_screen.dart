@@ -58,6 +58,8 @@ class _ImageResizerScreenState extends ConsumerState<ImageResizerScreen> {
       }
     }
     setState(() => _isLoading = false);
+    final activePaths = _images.map((e) => e.path).toSet();
+    FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
   }
 
   Future<void> _startBatchResize() async {
@@ -141,6 +143,8 @@ class _ImageResizerScreenState extends ConsumerState<ImageResizerScreen> {
     }
 
     setState(() => _isResizing = false);
+    final activePaths = _images.map((e) => e.path).toSet();
+    FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
     FileService.cleanTempProcessingDirectory().ignore();
 
     if (mounted) {
@@ -229,7 +233,12 @@ class _ImageResizerScreenState extends ConsumerState<ImageResizerScreen> {
         if (_images.isNotEmpty)
           TextButton.icon(
             onPressed: () {
+              final paths = _images.map((e) => e.path).toList();
               setState(() => _images.clear());
+              for (final p in paths) {
+                FileService.deleteFileIfCached(p).ignore();
+              }
+              FileService.pruneOrphanedCache(activePaths: const {}).ignore();
               FileService.clearTemporaryPickerFiles().ignore();
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
@@ -406,7 +415,13 @@ class _ImageResizerScreenState extends ConsumerState<ImageResizerScreen> {
                         size: 18,
                         color: Colors.grey,
                       ),
-                      onPressed: () => setState(() => _images.removeAt(index)),
+                      onPressed: () {
+                        if (index >= 0 && index < _images.length) {
+                          final removed = _images.removeAt(index);
+                          setState(() {});
+                          FileService.deleteFileIfCached(removed.path).ignore();
+                        }
+                      },
                     ),
                   ],
                 ),

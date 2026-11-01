@@ -51,6 +51,8 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
       }
     }
     setState(() => _isLoadingImages = false);
+    final activePaths = _images.map((e) => e.path).toSet();
+    FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
   }
 
   Future<void> _startBatchConversion() async {
@@ -143,6 +145,8 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
     }
 
     setState(() => _isConverting = false);
+    final activePaths = _images.map((e) => e.path).toSet();
+    FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
     FileService.cleanTempProcessingDirectory().ignore();
 
     if (mounted) {
@@ -231,7 +235,12 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
         if (_images.isNotEmpty)
           TextButton.icon(
             onPressed: () {
+              final paths = _images.map((e) => e.path).toList();
               setState(() => _images.clear());
+              for (final p in paths) {
+                FileService.deleteFileIfCached(p).ignore();
+              }
+              FileService.pruneOrphanedCache(activePaths: const {}).ignore();
               FileService.clearTemporaryPickerFiles().ignore();
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
@@ -439,7 +448,13 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
                         size: 18,
                         color: Colors.grey,
                       ),
-                      onPressed: () => setState(() => _images.removeAt(index)),
+                      onPressed: () {
+                        if (index >= 0 && index < _images.length) {
+                          final removed = _images.removeAt(index);
+                          setState(() {});
+                          FileService.deleteFileIfCached(removed.path).ignore();
+                        }
+                      },
                     ),
                   ],
                 ),

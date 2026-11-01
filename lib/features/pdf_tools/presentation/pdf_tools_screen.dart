@@ -92,6 +92,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       _showError('Merge failed: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -122,6 +125,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       _showError('Split failed: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -155,6 +161,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       _showError('Compression failed: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -228,6 +237,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       _showError('Extraction failed: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -303,6 +315,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       _showError('Rotation failed: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -375,6 +390,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       _showError('Page removal failed: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -407,6 +425,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       _showError('Adding page numbers failed: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -464,6 +485,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       _showError('Watermarking failed: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -524,6 +548,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       _showError('Protection failed: $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -582,6 +609,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       _showError('Password removal failed (Incorrect password?): $e');
     } finally {
       if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
       FileService.cleanTempProcessingDirectory().ignore();
     }
   }
@@ -637,6 +667,11 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         setState(() => _isProcessing = false);
         _showError('Failed to read metadata: $e');
       }
+    } finally {
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
+      FileService.cleanTempProcessingDirectory().ignore();
     }
   }
 
