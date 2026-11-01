@@ -136,11 +136,6 @@ class _AppScaffoldState extends State<AppScaffold> {
                   onPressed: () => AboutAppDialog.show(context),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.history_outlined),
-                  tooltip: l10n.history,
-                  onPressed: () => widget.onDestinationSelected(4),
-                ),
-                IconButton(
                   icon: const Icon(Icons.settings_outlined),
                   tooltip: l10n.settings,
                   onPressed: () => widget.onDestinationSelected(5),
