@@ -1230,157 +1230,198 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
 
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 30,
-                offset: const Offset(0, -6),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 48,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(10),
+        return SafeArea(
+          top: false,
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 30,
+                  offset: const Offset(0, -4),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.successGreen.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.successGreen,
-                  size: 44,
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Document Scanned Successfully!',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '100% offline deskew homography & clean document filter applied',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  _MetricBadge(
-                    icon: _exportAsPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded,
-                    label: _exportAsPdf
-                        ? '${result.pageCount} ${result.pageCount == 1 ? 'Page' : 'Pages'} (PDF)'
-                        : '${result.pageCount} ${result.pageCount == 1 ? 'Image' : 'Images'} (JPG)',
-                    color: AppColors.primaryBlue,
-                  ),
-                  _MetricBadge(
-                    icon: Icons.timer_outlined,
-                    label: '${(result.duration.inMilliseconds / 1000).toStringAsFixed(1)}s',
-                    color: AppColors.accentCyan,
-                  ),
-                  _MetricBadge(
-                    icon: Icons.high_quality_rounded,
-                    label: '300 DPI Studio',
-                    color: AppColors.successGreen,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        Navigator.pop(ctx);
-                        final targetPath = result.outputPath;
-                        if (File(targetPath).existsSync()) {
-                          await OpenFilex.open(targetPath);
-                        } else if (result.generatedImagePaths.isNotEmpty &&
-                            File(result.generatedImagePaths.first).existsSync()) {
-                          await OpenFilex.open(result.generatedImagePaths.first);
-                        } else {
-                          final dir = File(targetPath).parent.path;
-                          await FileService.openDirectory(dir);
-                        }
-                      },
-                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: const Text('Open File'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Drag handle pill
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(
-                    onPressed: () {
+                ),
+                const SizedBox(height: 16),
+
+                // Glowing Success Badge
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.successGreen.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.successGreen.withValues(alpha: 0.25),
+                      width: 2,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppColors.successGreen,
+                    size: 38,
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                const Text(
+                  'Document Scanned Successfully!',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _exportAsPdf
+                      ? 'Saved as print-ready high-resolution PDF document'
+                      : 'Saved as clean high-resolution document image (JPG)',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+
+                // Metrics Badges
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    _MetricBadge(
+                      icon: _exportAsPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded,
+                      label: _exportAsPdf
+                          ? '${result.pageCount} ${result.pageCount == 1 ? 'Page' : 'Pages'} (PDF)'
+                          : '${result.pageCount} ${result.pageCount == 1 ? 'Image' : 'Images'} (JPG)',
+                      color: AppColors.primaryBlue,
+                    ),
+                    _MetricBadge(
+                      icon: Icons.timer_outlined,
+                      label: '${(result.duration.inMilliseconds / 1000).toStringAsFixed(1)}s',
+                      color: AppColors.accentCyan,
+                    ),
+                    const _MetricBadge(
+                      icon: Icons.high_quality_rounded,
+                      label: '300 DPI Studio',
+                      color: AppColors.successGreen,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // Primary Action Button (Open Document)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
                       Navigator.pop(ctx);
-                      final dir = File(result.outputPath).parent.path;
-                      FileService.openDirectory(dir);
+                      final targetPath = result.outputPath;
+                      if (File(targetPath).existsSync()) {
+                        await OpenFilex.open(targetPath);
+                      } else if (result.generatedImagePaths.isNotEmpty &&
+                          File(result.generatedImagePaths.first).existsSync()) {
+                        await OpenFilex.open(result.generatedImagePaths.first);
+                      } else {
+                        final dir = File(targetPath).parent.path;
+                        await FileService.openDirectory(dir);
+                      }
                     },
-                    icon: const Icon(Icons.folder_open_rounded, size: 18),
-                    tooltip: 'Open Output Folder',
-                    style: IconButton.styleFrom(
-                      padding: const EdgeInsets.all(14),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                    label: Text(
+                      _exportAsPdf ? 'Open PDF Document' : 'Open Scanned Image',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
+                      elevation: 2,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        final targetPath = File(result.outputPath).existsSync()
-                            ? result.outputPath
-                            : (result.generatedImagePaths.isNotEmpty
-                                ? result.generatedImagePaths.first
-                                : result.outputPath);
-                        FileService.shareFile(targetPath);
-                      },
-                      icon: const Icon(Icons.share_rounded, size: 18),
-                      label: const Text('Share'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryBlue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                ),
+                const SizedBox(height: 10),
+
+                // Secondary Action Buttons Row (Folder + Share + Done)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          final dir = File(result.outputPath).parent.path;
+                          FileService.openDirectory(dir);
+                        },
+                        icon: const Icon(Icons.folder_open_rounded, size: 16),
+                        label: const Text('Folder', style: TextStyle(fontSize: 12.5)),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          final targetPath = File(result.outputPath).existsSync()
+                              ? result.outputPath
+                              : (result.generatedImagePaths.isNotEmpty
+                                  ? result.generatedImagePaths.first
+                                  : result.outputPath);
+                          FileService.shareFile(targetPath);
+                        },
+                        icon: const Icon(Icons.share_rounded, size: 16),
+                        label: const Text('Share', style: TextStyle(fontSize: 12.5)),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: const Text('Done', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
