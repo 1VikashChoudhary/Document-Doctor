@@ -787,13 +787,13 @@ img.Image _applyDocumentFilter(img.Image input, DocumentScanFilter filter) {
           double g = p.g.toDouble();
           double b = p.b.toDouble();
 
-          if (lum > 140) {
-            final factor = (lum - 140) / 115.0;
-            r = r + (255 - r) * factor * 0.9;
-            g = g + (255 - g) * factor * 0.9;
-            b = b + (255 - b) * factor * 0.9;
+          if (lum > 135) {
+            final factor = ((lum - 135) / 120.0).clamp(0.0, 1.0);
+            r = r + (255 - r) * factor * 0.95;
+            g = g + (255 - g) * factor * 0.95;
+            b = b + (255 - b) * factor * 0.95;
           } else {
-            final factor = 1.0 - (lum / 140.0) * 0.25;
+            final factor = (1.0 - (lum / 135.0) * 0.28).clamp(0.0, 1.0);
             r = r * factor;
             g = g * factor;
             b = b * factor;
@@ -808,9 +808,22 @@ img.Image _applyDocumentFilter(img.Image input, DocumentScanFilter filter) {
           break;
 
         case DocumentScanFilter.blackAndWhite:
-          final isInk = lum < 135;
-          final val = isInk ? 0 : 255;
-          output.setPixelRgb(x, y, val, val, val);
+          // Smooth Hermite high-contrast curve:
+          // Whitens paper highlights (lum >= 165) to crisp white
+          // Deepens text ink (lum <= 75) to rich dark charcoal
+          // Smoothly renders intermediate tones (stamps, fonts, lines) to prevent jagged deformations
+          double val;
+          if (lum >= 165) {
+            val = 255.0;
+          } else if (lum <= 75) {
+            val = (lum * 0.35).clamp(0.0, 255.0);
+          } else {
+            final t = (lum - 75.0) / 90.0;
+            final smoothT = t * t * (3 - 2 * t);
+            val = 24.0 + smoothT * (255.0 - 24.0);
+          }
+          final bVal = val.round().clamp(0, 255);
+          output.setPixelRgb(x, y, bVal, bVal, bVal);
           break;
 
         case DocumentScanFilter.grayscale:

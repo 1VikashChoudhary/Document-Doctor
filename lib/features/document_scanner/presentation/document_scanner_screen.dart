@@ -149,6 +149,183 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     HapticService.selection();
   }
 
+  Future<void> _showDeskewPreviewDialog() async {
+    final page = _currentPage;
+    if (page == null) return;
+
+    HapticService.selection();
+
+    // Show a loading dialog
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => const Center(
+        child: Card(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Color(0xFF10B981),
+                  ),
+                ),
+                SizedBox(width: 16),
+                Text('Rendering Deskew Preview...', style: TextStyle(fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      final tempDir = Directory.systemTemp.createTempSync('deskew_preview_');
+      final previewPath = '${tempDir.path}/preview_page_${_activePageIndex + 1}.jpg';
+
+      final res = await DocumentScannerService.scanAndEnhanceDocument(
+        DocumentScannerParams(
+          inputPath: page.originalImagePath,
+          outputPath: previewPath,
+          topLeft: page.corners.topLeft,
+          topRight: page.corners.topRight,
+          bottomRight: page.corners.bottomRight,
+          bottomLeft: page.corners.bottomLeft,
+          filter: page.filter,
+          exportAsPdf: false,
+          rotationDegrees: page.rotationDegrees,
+        ),
+      );
+
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+
+      if (!res.isSuccess || !File(res.outputPath).existsSync()) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to generate preview: ${res.errorMessage}')),
+          );
+        }
+        return;
+      }
+
+      if (!mounted) return;
+
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+
+      await showDialog(
+        context: context,
+        builder: (ctx) {
+          return Dialog(
+            backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 10, 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.document_scanner_rounded, color: Color(0xFF10B981), size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Flattened Deskew Preview (Page ${_activePageIndex + 1})',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Flexible(
+                  child: Container(
+                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(ctx).size.height * 0.65,
+                    ),
+                    child: InteractiveViewer(
+                      minScale: 0.8,
+                      maxScale: 4.0,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Image.file(
+                              File(res.outputPath),
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(page.filter.icon, size: 14, color: const Color(0xFF10B981)),
+                            const SizedBox(width: 6),
+                            Text(
+                              page.filter.label,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF10B981),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      ElevatedButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: const Text('Looks Good'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error generating deskew preview: $e')),
+        );
+      }
+    }
+  }
+
   void _rotateCurrent(int deltaDegrees) {
     final page = _currentPage;
     if (page == null) return;
@@ -636,6 +813,12 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
               onPressed: _runAutoDetectOnCurrent,
             ),
           _ToolbarIconButton(
+            icon: Icons.visibility_rounded,
+            tooltip: 'Preview Flat Document',
+            color: const Color(0xFF10B981),
+            onPressed: _showDeskewPreviewDialog,
+          ),
+          _ToolbarIconButton(
             icon: Icons.crop_free_rounded,
             tooltip: 'Snap to Full Page',
             onPressed: _snapCurrentToFullBounds,
@@ -665,6 +848,62 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
         ],
       ),
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Real-time GPU Filter Renderer
+  // ---------------------------------------------------------------------------
+
+  Widget _buildFilteredImage({
+    required ScannedDocumentPage page,
+    required BoxFit fit,
+    Alignment alignment = Alignment.center,
+  }) {
+    final imageWidget = Image.file(
+      File(page.originalImagePath),
+      fit: fit,
+      alignment: alignment,
+    );
+
+    switch (page.filter) {
+      case DocumentScanFilter.original:
+        return imageWidget;
+
+      case DocumentScanFilter.grayscale:
+        return ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            0.299, 0.587, 0.114, 0, 0,
+            0.299, 0.587, 0.114, 0, 0,
+            0.299, 0.587, 0.114, 0, 0,
+            0,     0,     0,     1, 0,
+          ]),
+          child: imageWidget,
+        );
+
+      case DocumentScanFilter.magicColor:
+        // CamScanner style: boost contrast, clean paper background, sharpen ink
+        return ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            1.32, 0,    0,    0, -25,
+            0,    1.32, 0,    0, -25,
+            0,    0,    1.32, 0, -25,
+            0,    0,    0,    1,   0,
+          ]),
+          child: imageWidget,
+        );
+
+      case DocumentScanFilter.blackAndWhite:
+        // Smooth Hermite high-contrast monochrome: deep charcoal ink + clean white paper
+        return ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            0.5681, 1.1153, 0.2166, 0, -85,
+            0.5681, 1.1153, 0.2166, 0, -85,
+            0.5681, 1.1153, 0.2166, 0, -85,
+            0,      0,      0,      1,   0,
+          ]),
+          child: imageWidget,
+        );
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -716,8 +955,8 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                   rect: imageRect,
                   child: RotatedBox(
                     quarterTurns: (page.rotationDegrees ~/ 90),
-                    child: Image.file(
-                      File(page.originalImagePath),
+                    child: _buildFilteredImage(
+                      page: page,
                       fit: BoxFit.fill,
                     ),
                   ),
@@ -857,8 +1096,8 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                     ),
                     child: RotatedBox(
                       quarterTurns: (page.rotationDegrees ~/ 90),
-                      child: Image.file(
-                        File(page.originalImagePath),
+                      child: _buildFilteredImage(
+                        page: page,
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -983,8 +1222,8 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(4),
-                            child: Image.file(
-                              File(p.originalImagePath),
+                            child: _buildFilteredImage(
+                              page: p,
                               fit: BoxFit.cover,
                             ),
                           ),
