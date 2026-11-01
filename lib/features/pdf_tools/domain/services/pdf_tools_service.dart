@@ -370,4 +370,123 @@ class PdfToolsService {
       {'inputPath': inputPath, 'outputPath': outputPath, 'password': password},
     );
   }
+
+  /// Adds a digital signature / stamp PNG onto a specified page (or last page) of a PDF
+  static Future<String> stampSignature({
+    required String inputPath,
+    required Uint8List signatureBytes,
+    required String outputPath,
+    int pageIndex = -1,
+    String position = 'bottom_right',
+  }) async {
+    return await compute((Map<String, dynamic> data) {
+      final inPath = data['inputPath'] as String;
+      final outPath = data['outputPath'] as String;
+      final sigBytes = data['signatureBytes'] as Uint8List;
+      final pIndex = data['pageIndex'] as int;
+      final pos = data['position'] as String;
+
+      final doc = sf.PdfDocument(inputBytes: File(inPath).readAsBytesSync());
+      final totalPages = doc.pages.count;
+      if (totalPages == 0) {
+        doc.dispose();
+        throw Exception('PDF has no pages');
+      }
+
+      final targetIdx =
+          pIndex < 0 ? totalPages - 1 : pIndex.clamp(0, totalPages - 1);
+      final page = doc.pages[targetIdx];
+      final pageSize = page.size;
+
+      final sigBitmap = sf.PdfBitmap(sigBytes);
+      const sigWidth = 160.0;
+      const sigHeight = 80.0;
+      const margin = 30.0;
+
+      double x;
+      double y;
+      switch (pos) {
+        case 'bottom_left':
+          x = margin;
+          y = pageSize.height - sigHeight - margin;
+          break;
+        case 'center':
+          x = (pageSize.width - sigWidth) / 2;
+          y = (pageSize.height - sigHeight) / 2;
+          break;
+        case 'bottom_right':
+        default:
+          x = pageSize.width - sigWidth - margin;
+          y = pageSize.height - sigHeight - margin;
+          break;
+      }
+
+      page.graphics.drawImage(
+        sigBitmap,
+        Rect.fromLTWH(x, y, sigWidth, sigHeight),
+      );
+
+      final outBytes = doc.saveSync();
+      doc.dispose();
+      File(outPath).writeAsBytesSync(outBytes, flush: true);
+      return outPath;
+    }, {
+      'inputPath': inputPath,
+      'outputPath': outputPath,
+      'signatureBytes': signatureBytes,
+      'pageIndex': pageIndex,
+      'position': position,
+    });
+  }
+
+  /// Reorganizes a PDF document by copying pages in a custom order with custom rotations
+  static Future<String> reorganizePdf({
+    required String inputPath,
+    required List<int> pageOrder1Based,
+    required Map<int, int> pageRotationsDegrees,
+    required String outputPath,
+  }) async {
+    return await compute((Map<String, dynamic> data) {
+      final inPath = data['inputPath'] as String;
+      final outPath = data['outputPath'] as String;
+      final order = (data['order'] as List).cast<int>();
+      final rotations = (data['rotations'] as Map).cast<int, int>();
+
+      final srcDoc = sf.PdfDocument(inputBytes: File(inPath).readAsBytesSync());
+      final newDoc = sf.PdfDocument();
+
+      for (final pageNum in order) {
+        final idx = pageNum - 1;
+        if (idx >= 0 && idx < srcDoc.pages.count) {
+          final srcPage = srcDoc.pages[idx];
+          final template = srcPage.createTemplate();
+          final newPage = newDoc.pages.add();
+
+          final rotation = rotations[pageNum] ?? 0;
+          if (rotation != 0) {
+            final rotEnum = switch (rotation % 360) {
+              90 => sf.PdfPageRotateAngle.rotateAngle90,
+              180 => sf.PdfPageRotateAngle.rotateAngle180,
+              270 => sf.PdfPageRotateAngle.rotateAngle270,
+              _ => sf.PdfPageRotateAngle.rotateAngle0,
+            };
+            newPage.rotation = rotEnum;
+          }
+          newPage.graphics.drawPdfTemplate(template, const Offset(0, 0));
+        }
+      }
+
+      final outBytes = newDoc.saveSync();
+      newDoc.dispose();
+      srcDoc.dispose();
+
+      File(outPath).writeAsBytesSync(outBytes, flush: true);
+      return outPath;
+    }, {
+      'inputPath': inputPath,
+      'order': pageOrder1Based,
+      'rotations': pageRotationsDegrees,
+      'outputPath': outputPath,
+    });
+  }
 }

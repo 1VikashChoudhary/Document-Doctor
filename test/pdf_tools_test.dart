@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_to_pdf/features/pdf_tools/domain/services/pdf_tools_service.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
@@ -91,6 +93,30 @@ void main() {
         outputPath: decPath,
       );
       expect(File(decPath).existsSync(), true);
+
+      // 8. Reorganize Pages
+      final reorgPath = '${tempDir.path}/reorganized.pdf';
+      await PdfToolsService.reorganizePdf(
+        inputPath: mergedPath,
+        pageOrder1Based: [2, 1],
+        pageRotationsDegrees: {1: 90},
+        outputPath: reorgPath,
+      );
+      expect(File(reorgPath).existsSync(), true);
+      final reorgMeta = await PdfToolsService.readMetadata(reorgPath);
+      expect(reorgMeta.pageCount, 2);
+
+      // 9. Digital Signature Stamp
+      final sigPath = '${tempDir.path}/signed.pdf';
+      final dummySig = img.Image(width: 20, height: 20);
+      final sigBytes = Uint8List.fromList(img.encodePng(dummySig));
+      await PdfToolsService.stampSignature(
+        inputPath: reorgPath,
+        signatureBytes: sigBytes,
+        outputPath: sigPath,
+        position: 'bottom_right',
+      );
+      expect(File(sigPath).existsSync(), true);
     },
   );
 }

@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -35,6 +36,23 @@ class FileService {
       return paths;
     } catch (_) {
       return [];
+    }
+  }
+
+  /// Captures a photo directly using the device camera
+  static Future<String?> captureImageFromCamera() async {
+    try {
+      final picker = ImagePicker();
+      final photo = await picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 100,
+      );
+      if (photo != null && File(photo.path).existsSync()) {
+        return photo.path;
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 

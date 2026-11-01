@@ -59,6 +59,21 @@ class _DropTargetZoneState extends State<DropTargetZone> {
     }
   }
 
+  Future<void> _captureCamera() async {
+    if (_isPicking) return;
+    setState(() => _isPicking = true);
+    try {
+      final file = await FileService.captureImageFromCamera();
+      if (file != null && mounted) {
+        widget.onFilesDropped([file]);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isPicking = false);
+      }
+    }
+  }
+
   Future<void> _pickFolder() async {
     if (_isPicking) return;
     setState(() => _isPicking = true);
@@ -146,6 +161,11 @@ class _DropTargetZoneState extends State<DropTargetZone> {
               runSpacing: 8,
               alignment: WrapAlignment.center,
               children: [
+                OutlinedButton.icon(
+                  onPressed: _isPicking ? null : _captureCamera,
+                  icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                  label: const Text('Camera'),
+                ),
                 ElevatedButton.icon(
                   onPressed: _isPicking ? null : _pickFiles,
                   icon: _isPicking

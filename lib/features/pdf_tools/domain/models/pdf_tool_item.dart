@@ -51,6 +51,16 @@ enum PdfToolType {
     'Decrypt password-protected PDF with authorized password',
     Icons.lock_open,
   ),
+  organizePages(
+    'Organize & Reorder',
+    'Visually drag, rotate, and delete PDF pages interactively',
+    Icons.dashboard_customize_outlined,
+  ),
+  signPdf(
+    'Sign & Stamp PDF',
+    'Draw and stamp your handwritten signature directly on a PDF',
+    Icons.draw_outlined,
+  ),
   viewMetadata(
     'PDF Metadata',
     'Inspect document title, author, creation date, and properties',

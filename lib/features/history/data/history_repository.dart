@@ -54,6 +54,12 @@ class HistoryRepository {
     await _persist();
   }
 
+  Future<void> deleteEntry(String id) async {
+    await loadHistory();
+    _cached.removeWhere((e) => e.id == id);
+    await _persist();
+  }
+
   Future<void> _persist() async {
     try {
       final file = await _getHistoryFile();
@@ -115,5 +121,10 @@ class HistoryNotifier extends Notifier<List<HistoryEntry>> {
   Future<void> clearAll() async {
     await _repo.clearHistory();
     state = [];
+  }
+
+  Future<void> deleteEntry(String id) async {
+    await _repo.deleteEntry(id);
+    state = List.from(await _repo.loadHistory());
   }
 }

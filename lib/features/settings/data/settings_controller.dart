@@ -12,6 +12,8 @@ class AppSettings {
   final int defaultCompressionQuality;
   final bool autoOpenAfterProcessing;
   final bool hasAcceptedDisclaimer;
+  final int successfulConversionsCount;
+  final String languageCode;
 
   const AppSettings({
     this.themeMode = ThemeMode.system,
@@ -19,6 +21,8 @@ class AppSettings {
     this.defaultCompressionQuality = 80,
     this.autoOpenAfterProcessing = true,
     this.hasAcceptedDisclaimer = false,
+    this.successfulConversionsCount = 0,
+    this.languageCode = 'system',
   });
 
   AppSettings copyWith({
@@ -27,6 +31,8 @@ class AppSettings {
     int? defaultCompressionQuality,
     bool? autoOpenAfterProcessing,
     bool? hasAcceptedDisclaimer,
+    int? successfulConversionsCount,
+    String? languageCode,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -38,6 +44,9 @@ class AppSettings {
           autoOpenAfterProcessing ?? this.autoOpenAfterProcessing,
       hasAcceptedDisclaimer:
           hasAcceptedDisclaimer ?? this.hasAcceptedDisclaimer,
+      successfulConversionsCount:
+          successfulConversionsCount ?? this.successfulConversionsCount,
+      languageCode: languageCode ?? this.languageCode,
     );
   }
 
@@ -47,6 +56,8 @@ class AppSettings {
     'defaultCompressionQuality': defaultCompressionQuality,
     'autoOpenAfterProcessing': autoOpenAfterProcessing,
     'hasAcceptedDisclaimer': hasAcceptedDisclaimer,
+    'successfulConversionsCount': successfulConversionsCount,
+    'languageCode': languageCode,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -63,6 +74,9 @@ class AppSettings {
           json['defaultCompressionQuality'] as int? ?? 80,
       autoOpenAfterProcessing: json['autoOpenAfterProcessing'] as bool? ?? true,
       hasAcceptedDisclaimer: json['hasAcceptedDisclaimer'] as bool? ?? false,
+      successfulConversionsCount:
+          json['successfulConversionsCount'] as int? ?? 0,
+      languageCode: json['languageCode'] as String? ?? 'system',
     );
   }
 }
@@ -162,5 +176,17 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setDisclaimerAccepted(bool accepted) {
     state = state.copyWith(hasAcceptedDisclaimer: accepted);
     SettingsRepository.saveSettings(state);
+  }
+
+  void setLanguageCode(String code) {
+    state = state.copyWith(languageCode: code);
+    SettingsRepository.saveSettings(state);
+  }
+
+  Future<int> incrementConversionCount() async {
+    final next = state.successfulConversionsCount + 1;
+    state = state.copyWith(successfulConversionsCount: next);
+    await SettingsRepository.saveSettings(state);
+    return next;
   }
 }

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 import '../../../core/models/app_image_file.dart';
 import '../../../core/services/file_service.dart';
+import '../../../core/services/haptic_service.dart';
+import '../../../core/services/review_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../../core/utils/image_utils.dart';
@@ -80,10 +82,20 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     super.dispose();
   }
 
-  Future<void> _importFiles(List<String> paths) async {
-    setState(() => _isLoadingImages = true);
+  int _importCount = 0;
+  int _importTotal = 0;
 
-    final sortedPaths = List<String>.from(paths)
+  Future<void> _importFiles(List<String> paths) async {
+    final validPaths = paths.where(FileUtils.isImageFile).toList();
+    if (validPaths.isEmpty) return;
+
+    setState(() {
+      _isLoadingImages = true;
+      _importCount = 0;
+      _importTotal = validPaths.length;
+    });
+
+    final sortedPaths = List<String>.from(validPaths)
       ..sort(
         (a, b) => FileUtils.naturalCompare(
           FileUtils.getFileName(a),
@@ -91,16 +103,25 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         ),
       );
 
-    for (final path in sortedPaths) {
-      if (FileUtils.isImageFile(path)) {
-        final imgFile = await ImageUtils.inspectAndLoadImage(path);
+    for (int i = 0; i < sortedPaths.length; i++) {
+      final path = sortedPaths[i];
+      final imgFile = await ImageUtils.inspectAndLoadImage(path);
+      if (mounted) {
         setState(() {
           _images.add(imgFile);
+          _importCount = i + 1;
         });
       }
     }
 
-    setState(() => _isLoadingImages = false);
+    if (mounted) {
+      setState(() {
+        _isLoadingImages = false;
+        _importCount = 0;
+        _importTotal = 0;
+      });
+      HapticService.selection();
+    }
     final activePaths = _images.map((e) => e.path).toSet();
     FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
   }
@@ -160,6 +181,7 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
 
   void _moveImage(int oldIndex, int newIndex) {
     if (newIndex < 0 || newIndex >= _images.length) return;
+    HapticService.selection();
     setState(() {
       final item = _images.removeAt(oldIndex);
       _images.insert(newIndex, item);
@@ -251,7 +273,13 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
           );
 
       if (mounted) {
+        HapticService.success();
         _showResultDialog(result);
+        ref
+            .read(settingsProvider.notifier)
+            .incrementConversionCount()
+            .then(ReviewService.checkAndPromptReview)
+            .ignore();
       }
     } catch (e) {
       setState(() => _isConverting = false);
@@ -625,6 +653,16 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
             label: const Text('Clear All'),
           ),
         ],
+        OutlinedButton.icon(
+          onPressed: () async {
+            final photo = await FileService.captureImageFromCamera();
+            if (photo != null) {
+              _importFiles([photo]);
+            }
+          },
+          icon: const Icon(Icons.camera_alt_outlined, size: 18),
+          label: const Text('Camera'),
+        ),
         ElevatedButton.icon(
           onPressed: () async {
             final picked = await FileService.pickImages();
@@ -715,9 +753,44 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         const SizedBox(height: 24),
 
         if (_isLoadingImages)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator()),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: AppCard(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _importTotal > 0
+                              ? 'Importing images ($_importCount of $_importTotal)...'
+                              : 'Loading images...',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        if (_importTotal > 0) ...[
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(
+                            value: _importCount / _importTotal,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
 
         // Image Grid / List
@@ -1320,6 +1393,23 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
             value: _config.grayscale,
             onChanged: (v) =>
                 setState(() => _config = _config.copyWith(grayscale: v)),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+        Material(
+          color: Colors.transparent,
+          child: SwitchListTile(
+            title: const Text(
+              'Searchable PDF (Offline OCR)',
+              style: TextStyle(fontSize: 13.5),
+            ),
+            subtitle: const Text(
+              'Embeds searchable, selectable text layer locally',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            value: _config.searchablePdf,
+            onChanged: (v) =>
+                setState(() => _config = _config.copyWith(searchablePdf: v)),
             contentPadding: EdgeInsets.zero,
           ),
         ),

@@ -10,6 +10,8 @@ import '../../history/domain/models/history_entry.dart';
 import '../../settings/data/settings_controller.dart';
 import '../domain/models/pdf_tool_item.dart';
 import '../domain/services/pdf_tools_service.dart';
+import '../../common/widgets/digital_signature_dialog.dart';
+import 'widgets/pdf_visual_organizer_dialog.dart';
 
 class PdfToolsScreen extends ConsumerStatefulWidget {
   const PdfToolsScreen({super.key});
@@ -52,6 +54,12 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         break;
       case PdfToolType.removePassword:
         await _runRemovePassword();
+        break;
+      case PdfToolType.organizePages:
+        await _runOrganizePages();
+        break;
+      case PdfToolType.signPdf:
+        await _runSignPdf();
         break;
       case PdfToolType.viewMetadata:
         await _runViewMetadata();
@@ -616,6 +624,161 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     }
   }
 
+  Future<void> _runOrganizePages() async {
+    final files = await FileService.pickPdfFiles(allowMultiple: false);
+    if (!mounted || files.isEmpty) return;
+
+    final result = await PdfVisualOrganizerDialog.show(context, files.first);
+    if (result == null || !mounted) {
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
+      return;
+    }
+
+    final order = (result['order'] as List).cast<int>();
+    final rotations = (result['rotations'] as Map).cast<int, int>();
+
+    final outDir = await FileService.getEffectiveOutputDirectory(
+      ref.read(settingsProvider).defaultOutputDirectory,
+    );
+    final base = FileUtils.getFileNameWithoutExtension(files.first);
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      '${base}_organized',
+      'pdf',
+    );
+
+    setState(() => _isProcessing = true);
+    try {
+      final startTime = DateTime.now();
+      await PdfToolsService.reorganizePdf(
+        inputPath: files.first,
+        pageOrder1Based: order,
+        pageRotationsDegrees: rotations,
+        outputPath: outPath,
+      );
+      final duration = DateTime.now().difference(startTime);
+
+      await _recordHistory('Organize PDF', files, outPath, duration);
+      if (mounted) {
+        _showSuccessDialog('PDF Reorganized Successfully', outPath);
+      }
+    } catch (e) {
+      _showError('Reorganizing PDF failed: $e');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
+      FileService.cleanTempProcessingDirectory().ignore();
+    }
+  }
+
+  Future<void> _runSignPdf() async {
+    final files = await FileService.pickPdfFiles(allowMultiple: false);
+    if (!mounted || files.isEmpty) return;
+
+    // Show Digital Signature Drawing Pad
+    final sigBytes = await DigitalSignatureDialog.show(context);
+    if (sigBytes == null || !mounted) {
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
+      return;
+    }
+
+    // Position Selection Dialog
+    String selectedPos = 'bottom_right';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDState) => AlertDialog(
+          title: const Text('Signature Placement'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Where should your signature be placed?'),
+              const SizedBox(height: 16),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'bottom_left',
+                    label: Text('Bottom Left'),
+                  ),
+                  ButtonSegment(
+                    value: 'center',
+                    label: Text('Center'),
+                  ),
+                  ButtonSegment(
+                    value: 'bottom_right',
+                    label: Text('Bottom Right'),
+                  ),
+                ],
+                selected: {selectedPos},
+                onSelectionChanged: (set) =>
+                    setDState(() => selectedPos = set.first),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Apply Signature'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
+      return;
+    }
+
+    final outDir = await FileService.getEffectiveOutputDirectory(
+      ref.read(settingsProvider).defaultOutputDirectory,
+    );
+    final base = FileUtils.getFileNameWithoutExtension(files.first);
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      '${base}_signed',
+      'pdf',
+    );
+
+    setState(() => _isProcessing = true);
+    try {
+      final startTime = DateTime.now();
+      await PdfToolsService.stampSignature(
+        inputPath: files.first,
+        signatureBytes: sigBytes,
+        outputPath: outPath,
+        position: selectedPos,
+      );
+      final duration = DateTime.now().difference(startTime);
+
+      await _recordHistory('Sign PDF', files, outPath, duration);
+      if (mounted) {
+        _showSuccessDialog('PDF Signed Successfully', outPath);
+      }
+    } catch (e) {
+      _showError('Signing PDF failed: $e');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
+      FileService.cleanTempProcessingDirectory().ignore();
+    }
+  }
+
   Future<void> _runViewMetadata() async {
     final files = await FileService.pickPdfFiles(allowMultiple: false);
     if (!mounted || files.isEmpty) return;
@@ -840,13 +1003,13 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: cols == 1 ? 2.1 : 1.7,
+                  childAspectRatio: cols == 1 ? 1.9 : 1.65,
                   children: PdfToolType.values.map((tool) {
                     return AppCard(
                       onTap: _isProcessing
                           ? null
                           : () => _handleToolSelected(tool),
-                      padding: const EdgeInsets.all(18),
+                      padding: const EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,

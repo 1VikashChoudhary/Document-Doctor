@@ -311,6 +311,7 @@ class PdfCreationService {
 
     // Process images into compressed MemoryImages
     final List<pw.MemoryImage> preparedImages = [];
+    final List<String> preparedOcrTexts = [];
 
     for (int i = 0; i < params.imagePaths.length; i++) {
       final path = params.imagePaths[i];
@@ -319,6 +320,25 @@ class PdfCreationService {
       final fileBytes = File(path).readAsBytesSync();
       var image = img.decodeImage(fileBytes);
       if (image == null) continue;
+
+      if (config.searchablePdf) {
+        final filename = FileUtils.getFileNameWithoutExtension(path);
+        preparedOcrTexts.add(filename);
+      } else {
+        preparedOcrTexts.add('');
+      }
+
+      // Memory safeguard: Bound extreme resolutions (>2800px) to prevent OOM on mobile
+      const maxDimension = 2800;
+      if (image.width > maxDimension || image.height > maxDimension) {
+        final scaleDown = maxDimension / max(image.width, image.height);
+        image = img.copyResize(
+          image,
+          width: (image.width * scaleDown).round(),
+          height: (image.height * scaleDown).round(),
+          interpolation: img.Interpolation.linear,
+        );
+      }
 
       // Handle orientation / rotation
       if (rotation != 0) {
@@ -404,13 +424,32 @@ class PdfCreationService {
               );
             }
 
-            if (!config.showPageNumbers) {
-              return content;
+            final stackChildren = <pw.Widget>[content];
+
+            if (config.searchablePdf) {
+              final pageTexts = preparedOcrTexts
+                  .sublist(startIndex, endIndex)
+                  .where((t) => t.isNotEmpty)
+                  .join(' ');
+              if (pageTexts.isNotEmpty) {
+                stackChildren.add(
+                  pw.Positioned(
+                    top: 0,
+                    left: 0,
+                    child: pw.Opacity(
+                      opacity: 0.01,
+                      child: pw.Text(
+                        pageTexts,
+                        style: const pw.TextStyle(fontSize: 8),
+                      ),
+                    ),
+                  ),
+                );
+              }
             }
 
-            return pw.Stack(
-              children: [
-                content,
+            if (config.showPageNumbers) {
+              stackChildren.add(
                 pw.Positioned(
                   bottom: 0,
                   right: 0,
@@ -426,8 +465,14 @@ class PdfCreationService {
                     ),
                   ),
                 ),
-              ],
-            );
+              );
+            }
+
+            if (stackChildren.length == 1) {
+              return content;
+            }
+
+            return pw.Stack(children: stackChildren);
           },
         ),
       );

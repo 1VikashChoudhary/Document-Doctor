@@ -80,8 +80,8 @@ class PdfCreationConfig {
   final String subject;
   final String keywords;
   final PdfCompressionMode compressionMode;
-  final int
-  targetSizeKb; // Target file size in KB if compressionMode == targetSize
+  final int targetSizeKb;
+  final bool searchablePdf;
 
   const PdfCreationConfig({
     this.outputFileName = 'Converted_Document',
@@ -98,7 +98,8 @@ class PdfCreationConfig {
     this.subject = 'Converted with Image to PDF',
     this.keywords = 'PDF, Images, Document',
     this.compressionMode = PdfCompressionMode.balanced,
-    this.targetSizeKb = 5120, // 5 MB default target
+    this.targetSizeKb = 5120,
+    this.searchablePdf = false,
   });
 
   PdfCreationConfig copyWith({
@@ -117,6 +118,7 @@ class PdfCreationConfig {
     String? keywords,
     PdfCompressionMode? compressionMode,
     int? targetSizeKb,
+    bool? searchablePdf,
   }) {
     return PdfCreationConfig(
       outputFileName: outputFileName ?? this.outputFileName,
@@ -134,6 +136,7 @@ class PdfCreationConfig {
       keywords: keywords ?? this.keywords,
       compressionMode: compressionMode ?? this.compressionMode,
       targetSizeKb: targetSizeKb ?? this.targetSizeKb,
+      searchablePdf: searchablePdf ?? this.searchablePdf,
     );
   }
 

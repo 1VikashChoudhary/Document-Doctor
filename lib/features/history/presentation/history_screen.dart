@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/file_service.dart';
+import '../../../core/services/haptic_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../common/widgets/app_card.dart';
@@ -160,7 +161,65 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   final item = filtered[index];
                   final fileExists = File(item.outputFile).existsSync();
 
-                  return AppCard(
+                  return Dismissible(
+                    key: ValueKey(item.id),
+                    direction: DismissDirection.horizontal,
+                    background: Container(
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      decoration: BoxDecoration(
+                        color: AppColors.successGreen,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.share, color: Colors.white, size: 20),
+                          SizedBox(width: 8),
+                          Text(
+                            'Share',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    secondaryBackground: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      decoration: BoxDecoration(
+                        color: Colors.red,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Delete',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Icon(Icons.delete_outline, color: Colors.white, size: 20),
+                        ],
+                      ),
+                    ),
+                    confirmDismiss: (direction) async {
+                      HapticService.medium();
+                      if (direction == DismissDirection.startToEnd) {
+                        if (fileExists) {
+                          FileService.shareFile(item.outputFile);
+                        }
+                        return false;
+                      } else {
+                        ref.read(historyListProvider.notifier).deleteEntry(item.id);
+                        return true;
+                      }
+                    },
+                    child: AppCard(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 14,
@@ -261,6 +320,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         ],
                       ],
                     ),
+                  ),
                   );
                 },
               ),

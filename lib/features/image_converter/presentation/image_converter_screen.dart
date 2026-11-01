@@ -247,6 +247,14 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
             icon: const Icon(Icons.clear_all, size: 16),
             label: const Text('Clear All'),
           ),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final photo = await FileService.captureImageFromCamera();
+            if (photo != null) _importFiles([photo]);
+          },
+          icon: const Icon(Icons.camera_alt_outlined, size: 18),
+          label: const Text('Camera'),
+        ),
         ElevatedButton.icon(
           onPressed: () async {
             final picked = await FileService.pickImages();

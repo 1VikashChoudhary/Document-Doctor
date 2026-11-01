@@ -94,6 +94,80 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
+            // Language Selection Section
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Language',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Choose your preferred application display language',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue: settings.languageCode,
+                    decoration: InputDecoration(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      prefixIcon: const Icon(Icons.language_outlined, size: 20),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'system',
+                        child: Text('System Default (Auto)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'en',
+                        child: Text('English (US / UK)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'es',
+                        child: Text('Español (Spanish)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'fr',
+                        child: Text('Français (French)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'de',
+                        child: Text('Deutsch (German)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'hi',
+                        child: Text('हिन्दी (Hindi)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'ja',
+                        child: Text('日本語 (Japanese)'),
+                      ),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        ref
+                            .read(settingsProvider.notifier)
+                            .setLanguageCode(val);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
             // Storage & File System Section
             AppCard(
               child: Column(
