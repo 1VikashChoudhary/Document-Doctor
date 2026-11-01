@@ -47,12 +47,13 @@ void main() {
 
       expect(find.text('PDF Tools Suite'), findsOneWidget);
       expect(find.text('Offline'), findsOneWidget);
-      expect(find.text('Search 14 PDF utilities (e.g. merge, compress, protect, sign)...'), findsOneWidget);
+      expect(find.text('Search 15 PDF utilities (e.g. merge, compress, protect, sign)...'), findsOneWidget);
 
       // Verify tools across categories render
       expect(find.text('Merge PDFs'), findsOneWidget);
       expect(find.text('Split PDF'), findsOneWidget);
       expect(find.text('PDF to Image'), findsOneWidget);
+      expect(find.text('OCR Searchable PDF'), findsOneWidget);
       expect(find.text('Organize & Reorder'), findsOneWidget);
       expect(find.text('Add Page Numbers'), findsOneWidget);
       expect(find.text('Compress PDF'), findsOneWidget);

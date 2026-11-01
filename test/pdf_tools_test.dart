@@ -142,6 +142,18 @@ void main() {
       );
       expect(missingResult.isSuccess, false);
       expect(missingResult.errorMessage, contains('PDF file not found'));
+
+      // 11. OCR Searchable PDF Params & graceful handling
+      const ocrParams = OcrSearchablePdfParams(
+        inputPath: '/non/existent/input.pdf',
+        outputPath: '/mock/output/searchable.pdf',
+        maskAadhaar: true,
+      );
+      expect(ocrParams.maskAadhaar, true);
+
+      final ocrMissingResult = await PdfToolsService.createSearchablePdfWithOcr(ocrParams);
+      expect(ocrMissingResult.isSuccess, false);
+      expect(ocrMissingResult.errorMessage, contains('Input file does not exist'));
     },
   );
 
@@ -153,5 +165,15 @@ void main() {
     expect(tool.keywords, contains('png'));
     expect(tool.keywords, contains('webp'));
     expect(tool.category, PdfToolCategory.organize);
+  });
+
+  test('PdfToolType.ocrSearchablePdf has correct metadata and keywords', () {
+    final tool = PdfToolType.ocrSearchablePdf;
+    expect(tool.title, 'OCR Searchable PDF');
+    expect(tool.badge, 'OCR');
+    expect(tool.keywords, contains('ocr'));
+    expect(tool.keywords, contains('searchable'));
+    expect(tool.keywords, contains('ctrl+f'));
+    expect(tool.category, PdfToolCategory.edit);
   });
 }

@@ -157,6 +157,27 @@ class FileService {
     }
   }
 
+  /// Picks PDF documents or image files for OCR and document tools
+  static Future<List<String>> pickDocumentOrImageFiles({
+    bool allowMultiple = false,
+  }) async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+        dialogTitle: 'Select Document or Image for OCR',
+      );
+      if (files.isEmpty) return [];
+      return files
+          .map((f) => f.path)
+          .whereType<String>()
+          .where((path) => File(path).existsSync())
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
   /// Prompts user to pick an output directory
   static Future<String?> pickOutputDirectory() async {
     try {

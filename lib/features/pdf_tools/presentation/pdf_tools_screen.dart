@@ -76,6 +76,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       case PdfToolType.signPdf:
         await _runSignPdf();
         break;
+      case PdfToolType.ocrSearchablePdf:
+        await _runOcrSearchablePdf();
+        break;
       case PdfToolType.viewMetadata:
         await _runViewMetadata();
         break;
@@ -1162,6 +1165,298 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       }
       FileService.cleanTempProcessingDirectory().ignore();
     }
+  }
+
+  Future<void> _runOcrSearchablePdf() async {
+    final files = await FileService.pickDocumentOrImageFiles(allowMultiple: false);
+    if (!mounted || files.isEmpty) return;
+
+    final inputPath = files.first;
+    final isPdf = FileUtils.getFileExtension(inputPath).toLowerCase() == 'pdf';
+    bool maskSensitive = false;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          return AlertDialog(
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.document_scanner_outlined,
+                    color: Color(0xFF6366F1),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'OCR to Searchable PDF',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.darkSurface : AppColors.lightSurfaceSecondary,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded,
+                            size: 22,
+                            color: isPdf ? Colors.redAccent : AppColors.primaryBlue,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  FileUtils.getFileName(inputPath),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  isPdf ? 'Scanned PDF Document' : 'Document Image',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.15 : 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.lock_outline_rounded, color: Color(0xFF10B981), size: 20),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '100% Offline Optical Character Recognition. All text recognition runs on-device with zero cloud exposure.',
+                              style: TextStyle(fontSize: 12, color: Color(0xFF10B981), height: 1.3),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'What this tool does:',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      '• Preserves the original visual scan with pixel-perfect fidelity.\n'
+                      '• Overlays an invisible, selectable text layer at exact word coordinates.\n'
+                      '• Enables Ctrl+F search, text selection, copy-pasting, and screen readers.',
+                      style: TextStyle(fontSize: 12, height: 1.4),
+                    ),
+                    const SizedBox(height: 14),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: maskSensitive,
+                      title: const Text('Mask Aadhaar / ID numbers', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      subtitle: const Text('Replaces detected 12-digit numbers with XXXX for privacy', style: TextStyle(fontSize: 11)),
+                      onChanged: (val) => setDState(() => maskSensitive = val),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF6366F1),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                label: const Text('Generate Searchable PDF'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final outDir = await FileService.getEffectiveOutputDirectory(
+      ref.read(settingsProvider).defaultOutputDirectory,
+    );
+    final base = FileUtils.getFileNameWithoutExtension(inputPath);
+    final outPath = FileUtils.getSafeUniquePath(
+      outDir,
+      '${base}_searchable',
+      'pdf',
+    );
+
+    setState(() => _isProcessing = true);
+    try {
+      final startTime = DateTime.now();
+      final result = await PdfToolsService.createSearchablePdfWithOcr(
+        OcrSearchablePdfParams(
+          inputPath: inputPath,
+          outputPath: outPath,
+          maskAadhaar: maskSensitive,
+        ),
+      );
+      final duration = DateTime.now().difference(startTime);
+
+      if (!result.isSuccess) {
+        throw Exception(result.errorMessage ?? 'OCR Searchable PDF generation failed');
+      }
+
+      await _recordHistory('OCR Searchable PDF', files, outPath, duration);
+      if (mounted) {
+        _showOcrSearchablePdfSuccessDialog(result);
+      }
+    } catch (e) {
+      _showError('OCR Searchable PDF failed: $e');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
+      FileService.cleanTempProcessingDirectory().ignore();
+    }
+  }
+
+  void _showOcrSearchablePdfSuccessDialog(OcrSearchablePdfResult result) {
+    HapticService.success();
+    ref
+        .read(settingsProvider.notifier)
+        .incrementConversionCount()
+        .then(ReviewService.checkAndPromptReview)
+        .ignore();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(
+              Icons.check_circle_rounded,
+              color: AppColors.successGreen,
+              size: 26,
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Searchable PDF Ready!',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  MetricBadge(
+                    label: '${result.totalPagesProcessed} ${result.totalPagesProcessed == 1 ? 'page' : 'pages'}',
+                    icon: Icons.layers_rounded,
+                    color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                    textColor: AppColors.primaryBlue,
+                  ),
+                  MetricBadge(
+                    label: '${result.totalWordsRecognized} words indexed',
+                    icon: Icons.text_snippet_rounded,
+                    color: AppColors.accentCyan.withValues(alpha: 0.12),
+                    textColor: AppColors.accentCyan,
+                  ),
+                  MetricBadge(
+                    label: 'Ctrl+F Ready',
+                    icon: Icons.search_rounded,
+                    color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                    textColor: const Color(0xFF6366F1),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Saved to:\n${result.outputPath}',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              FileService.openDirectory(
+                File(result.outputPath).parent.path,
+              );
+            },
+            icon: const Icon(Icons.folder_open_rounded, size: 16),
+            label: const Text('Open Folder'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF6366F1),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              FileService.openFile(result.outputPath);
+            },
+            icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+            label: const Text('Open Searchable PDF'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _runViewMetadata() async {

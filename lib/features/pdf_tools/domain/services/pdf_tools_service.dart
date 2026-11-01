@@ -1,11 +1,42 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Offset, Rect;
+import 'package:flutter/material.dart' show Offset, Rect, Size;
+import 'package:flutter_ocr_native/flutter_ocr_native.dart';
 import 'package:image/image.dart' as img;
 import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import '../../../../core/utils/file_utils.dart';
 import '../models/pdf_tool_item.dart';
+
+class OcrSearchablePdfParams {
+  final String inputPath;
+  final String outputPath;
+  final bool maskAadhaar;
+
+  const OcrSearchablePdfParams({
+    required this.inputPath,
+    required this.outputPath,
+    this.maskAadhaar = false,
+  });
+}
+
+class OcrSearchablePdfResult {
+  final bool isSuccess;
+  final String? errorMessage;
+  final String outputPath;
+  final int totalPagesProcessed;
+  final int totalWordsRecognized;
+  final Duration duration;
+
+  const OcrSearchablePdfResult({
+    required this.isSuccess,
+    this.errorMessage,
+    this.outputPath = '',
+    this.totalPagesProcessed = 0,
+    this.totalWordsRecognized = 0,
+    required this.duration,
+  });
+}
 
 class PdfToImageParams {
   final String inputPath;
@@ -628,6 +659,176 @@ class PdfToolsService {
       return PdfToImageResult(
         isSuccess: false,
         errorMessage: 'Failed to convert PDF to images: $e',
+        duration: DateTime.now().difference(startTime),
+      );
+    }
+  }
+
+  /// Creates a searchable PDF by running offline OCR and overlaying an invisible selectable text layer
+  static Future<OcrSearchablePdfResult> createSearchablePdfWithOcr(
+    OcrSearchablePdfParams params, {
+    void Function(int current, int total)? onProgress,
+  }) async {
+    final startTime = DateTime.now();
+    try {
+      final inputFile = File(params.inputPath);
+      if (!await inputFile.exists()) {
+        return OcrSearchablePdfResult(
+          isSuccess: false,
+          errorMessage: 'Input file does not exist: ${params.inputPath}',
+          duration: DateTime.now().difference(startTime),
+        );
+      }
+
+      final ext = FileUtils.getFileExtension(params.inputPath).toLowerCase();
+      final isPdf = ext == 'pdf';
+      final ocrReader = OcrReader(maskAadhaar: params.maskAadhaar);
+
+      final outDoc = sf.PdfDocument();
+      int totalPages = 0;
+      int totalWords = 0;
+
+      if (isPdf) {
+        final pdfBytes = await inputFile.readAsBytes();
+        final srcDoc = sf.PdfDocument(inputBytes: pdfBytes);
+        final pageCount = srcDoc.pages.count;
+
+        for (int i = 0; i < pageCount; i++) {
+          onProgress?.call(i + 1, pageCount);
+          final srcPage = srcDoc.pages[i];
+          final pageSize = srcPage.size;
+
+          // Render page to image at 150 DPI for fast and accurate OCR
+          Uint8List? rasterBytes;
+          await for (final r in Printing.raster(pdfBytes, pages: [i], dpi: 150)) {
+            rasterBytes = await r.toPng();
+            break;
+          }
+
+          outDoc.pageSettings.size = Size(pageSize.width, pageSize.height);
+          final newPage = outDoc.pages.add();
+          final template = srcPage.createTemplate();
+          newPage.graphics.drawPdfTemplate(template, const Offset(0, 0));
+
+          if (rasterBytes != null && rasterBytes.isNotEmpty) {
+            final decodedImg = img.decodeImage(rasterBytes);
+            final imgW = decodedImg?.width.toDouble() ?? (pageSize.width * 150.0 / 72.0);
+            final imgH = decodedImg?.height.toDouble() ?? (pageSize.height * 150.0 / 72.0);
+
+            final scaleX = pageSize.width / imgW;
+            final scaleY = pageSize.height / imgH;
+
+            final ocrResult = await ocrReader.readFromBytes(rasterBytes);
+            for (final block in ocrResult.blocks) {
+              for (final line in block.lines) {
+                final lineText = line.text.trim();
+                if (lineText.isEmpty) continue;
+                totalWords += lineText.split(RegExp(r'\s+')).length;
+
+                final b = line.boundingBox;
+                final pdfX = b.left * scaleX;
+                final pdfY = b.top * scaleY;
+                final pdfW = b.width * scaleX;
+                final pdfH = b.height * scaleY;
+                final fontSize = (pdfH * 0.8).clamp(6.0, 36.0);
+
+                newPage.graphics.save();
+                newPage.graphics.setTransparency(0.001); // invisible but selectable
+                final font = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, fontSize);
+                newPage.graphics.drawString(
+                  lineText,
+                  font,
+                  bounds: Rect.fromLTWH(
+                    pdfX,
+                    pdfY,
+                    pdfW.clamp(10.0, pageSize.width),
+                    pdfH.clamp(8.0, pageSize.height),
+                  ),
+                  brush: sf.PdfSolidBrush(sf.PdfColor(0, 0, 0)),
+                );
+                newPage.graphics.restore();
+              }
+            }
+          }
+          totalPages++;
+        }
+        srcDoc.dispose();
+      } else {
+        // Scanned Image input (e.g. JPG, PNG, WEBP)
+        onProgress?.call(1, 1);
+        final imgBytes = await inputFile.readAsBytes();
+        final decodedImg = img.decodeImage(imgBytes);
+        if (decodedImg == null) {
+          throw Exception('Could not decode input image format.');
+        }
+
+        final ocrResult = await ocrReader.readFromBytes(imgBytes);
+
+        // Standard PDF points (72 points per inch assuming 150 DPI scan)
+        final pdfW = decodedImg.width * 72.0 / 150.0;
+        final pdfH = decodedImg.height * 72.0 / 150.0;
+        final scaleX = pdfW / decodedImg.width;
+        final scaleY = pdfH / decodedImg.height;
+
+        outDoc.pageSettings.size = Size(pdfW, pdfH);
+        final page = outDoc.pages.add();
+
+        // Draw original background image
+        final bitmap = sf.PdfBitmap(imgBytes);
+        page.graphics.drawImage(bitmap, Rect.fromLTWH(0, 0, pdfW, pdfH));
+
+        // Draw invisible selectable text layer
+        for (final block in ocrResult.blocks) {
+          for (final line in block.lines) {
+            final lineText = line.text.trim();
+            if (lineText.isEmpty) continue;
+            totalWords += lineText.split(RegExp(r'\s+')).length;
+
+            final b = line.boundingBox;
+            final pdfX = b.left * scaleX;
+            final pdfY = b.top * scaleY;
+            final rectW = b.width * scaleX;
+            final rectH = b.height * scaleY;
+            final fontSize = (rectH * 0.8).clamp(6.0, 36.0);
+
+            page.graphics.save();
+            page.graphics.setTransparency(0.001);
+            final font = sf.PdfStandardFont(sf.PdfFontFamily.helvetica, fontSize);
+            page.graphics.drawString(
+              lineText,
+              font,
+              bounds: Rect.fromLTWH(
+                pdfX,
+                pdfY,
+                rectW.clamp(10.0, pdfW),
+                rectH.clamp(8.0, pdfH),
+              ),
+              brush: sf.PdfSolidBrush(sf.PdfColor(0, 0, 0)),
+            );
+            page.graphics.restore();
+          }
+        }
+        totalPages = 1;
+      }
+
+      final outBytes = outDoc.saveSync();
+      outDoc.dispose();
+      await ocrReader.dispose();
+
+      final outFile = File(params.outputPath);
+      await outFile.writeAsBytes(outBytes, flush: true);
+
+      return OcrSearchablePdfResult(
+        isSuccess: true,
+        outputPath: params.outputPath,
+        totalPagesProcessed: totalPages,
+        totalWordsRecognized: totalWords,
+        duration: DateTime.now().difference(startTime),
+      );
+    } catch (e) {
+      return OcrSearchablePdfResult(
+        isSuccess: false,
+        errorMessage: 'OCR Searchable PDF creation failed: $e',
         duration: DateTime.now().difference(startTime),
       );
     }

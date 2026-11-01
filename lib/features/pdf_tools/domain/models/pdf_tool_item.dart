@@ -122,6 +122,15 @@ enum PdfToolType {
     badge: 'Signature',
     keywords: ['sign', 'stamp', 'signature', 'handwritten', 'initials', 'contract'],
   ),
+  ocrSearchablePdf(
+    'OCR Searchable PDF',
+    'Create selectable & searchable text layer on scanned PDFs and images',
+    Icons.document_scanner_outlined,
+    category: PdfToolCategory.edit,
+    accentColor: Color(0xFF6366F1),
+    badge: 'OCR',
+    keywords: ['ocr', 'searchable', 'text', 'recognize', 'scan', 'copy', 'ctrl+f', 'pdf'],
+  ),
   viewMetadata(
     'PDF Metadata',
     'Inspect document title, author, creation date, and properties',
