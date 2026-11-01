@@ -1641,6 +1641,15 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
             'Studio Background Color',
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           ),
+          const SizedBox(height: 3),
+          Text(
+            'Fills canvas backdrop for transparent cutouts and framed margins. Keep "Original" for natural photo backgrounds.',
+            style: TextStyle(
+              fontSize: 11,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
+              height: 1.25,
+            ),
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,

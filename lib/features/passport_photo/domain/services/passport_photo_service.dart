@@ -227,14 +227,11 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
     final b = (toneColor.b * 255.0).round().clamp(0, 255);
 
     if (singlePhoto.hasAlpha) {
-      // Clean backdrop composite for transparent cutouts
+      // Clean backdrop composite for transparent cutout portraits
       final bg = img.Image(width: targetW, height: targetH);
       img.fill(bg, color: img.ColorRgb8(r, g, b));
       img.compositeImage(bg, singlePhoto);
       singlePhoto = bg;
-    } else {
-      // Offline studio tone leveling on opaque photo
-      singlePhoto = _applyStudioToneLeveling(singlePhoto, r, g, b);
     }
   }
 
@@ -400,53 +397,6 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
     printSheetPdfBytes: printSheetPdfBytes,
     duration: DateTime.now().difference(startTime),
   );
-}
-
-/// Applies studio background tone leveling to lighten and tint plain backgrounds.
-img.Image _applyStudioToneLeveling(img.Image input, int targetR, int targetG, int targetB) {
-  final output = img.Image.from(input);
-  final w = output.width;
-  final h = output.height;
-
-  // Sample top corners to gauge background luminance
-  int cornerLuminanceSum = 0;
-  int sampleCount = 0;
-  for (int y = 0; y < (h * 0.15).toInt(); y++) {
-    for (int x = 0; x < (w * 0.15).toInt(); x++) {
-      final p1 = output.getPixel(x, y);
-      final p2 = output.getPixel(w - 1 - x, y);
-      cornerLuminanceSum += (p1.r * 0.299 + p1.g * 0.587 + p1.b * 0.114).round();
-      cornerLuminanceSum += (p2.r * 0.299 + p2.g * 0.587 + p2.b * 0.114).round();
-      sampleCount += 2;
-    }
-  }
-
-  final avgBgLum = sampleCount > 0 ? cornerLuminanceSum / sampleCount : 200.0;
-
-  // Only apply background tint leveling if background is light (> 140)
-  if (avgBgLum > 140) {
-    for (int y = 0; y < h; y++) {
-      for (int x = 0; x < w; x++) {
-        final p = output.getPixel(x, y);
-        final lum = p.r * 0.299 + p.g * 0.587 + p.b * 0.114;
-
-        // If pixel is high luminance and low saturation (likely background)
-        final maxC = p.r > p.g ? (p.r > p.b ? p.r : p.b) : (p.g > p.b ? p.g : p.b);
-        final minC = p.r < p.g ? (p.r < p.b ? p.r : p.b) : (p.g < p.b ? p.g : p.b);
-        final sat = maxC > 0 ? (maxC - minC) / maxC : 0.0;
-
-        if (lum > 160 && sat < 0.25) {
-          final factor = ((lum - 160) / 95.0).clamp(0.0, 1.0);
-          final newR = (p.r * (1.0 - factor) + targetR * factor).round().clamp(0, 255);
-          final newG = (p.g * (1.0 - factor) + targetG * factor).round().clamp(0, 255);
-          final newB = (p.b * (1.0 - factor) + targetB * factor).round().clamp(0, 255);
-          output.setPixelRgb(x, y, newR, newG, newB);
-        }
-      }
-    }
-  }
-
-  return output;
 }
 
 /// Applies brightness, contrast, saturation, and color warmth to photographic image.
