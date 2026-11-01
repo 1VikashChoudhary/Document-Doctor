@@ -24,7 +24,9 @@ import '../domain/models/passport_preset.dart';
 import '../domain/services/passport_photo_service.dart';
 
 class PassportPhotoScreen extends ConsumerStatefulWidget {
-  const PassportPhotoScreen({super.key});
+  final String? initialImagePath;
+
+  const PassportPhotoScreen({super.key, this.initialImagePath});
 
   @override
   ConsumerState<PassportPhotoScreen> createState() => _PassportPhotoScreenState();
@@ -74,6 +76,11 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
       (p) => p.id == defaultPaperId,
       orElse: () => PaperSizePreset.defaultPaperSizes[1], // 4x6" 4R
     );
+    if (widget.initialImagePath != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadImage(widget.initialImagePath!);
+      });
+    }
   }
 
   @override
@@ -986,13 +993,47 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                 ),
               ],
             ),
+          ] else ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: (theme.brightness == Brightness.dark
+                    ? AppColors.darkSurfaceSecondary
+                    : AppColors.lightSurfaceSecondary),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: (theme.brightness == Brightness.dark
+                      ? AppColors.darkBorder
+                      : AppColors.lightBorder),
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.primaryBlue),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Live 1:1 Print Sheet: All photos automatically mirror your framing, zoom, tilt & color adjustments.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
           const SizedBox(height: 12),
           Theme(
             data: theme.copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              initiallyExpanded: _showColorAdjustments,
-              onExpansionChanged: (val) => setState(() => _showColorAdjustments = val),
+            child: Material(
+              type: MaterialType.transparency,
+              child: ExpansionTile(
+                initiallyExpanded: _showColorAdjustments,
+                onExpansionChanged: (val) => setState(() => _showColorAdjustments = val),
               tilePadding: EdgeInsets.zero,
               childrenPadding: const EdgeInsets.only(top: 4, bottom: 8),
               leading: Container(
@@ -1076,7 +1117,8 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
               ],
             ),
           ),
-        ],
+        ),
+      ],
       ),
     );
   }
@@ -1283,24 +1325,18 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                     children: [
                       for (int c = 0; c < grid.cols; c++)
                         Expanded(
-                          child: Container(
-                            margin: const EdgeInsets.all(2),
-                            decoration: BoxDecoration(
-                              color: _selectedTone.color ?? Colors.white,
-                              border: _drawCutLines
-                                  ? Border.all(color: Colors.grey.shade300, width: 0.5)
-                                  : null,
-                            ),
-                            child: ClipRect(
-                              child: Transform.rotate(
-                                angle: (_rotationAngle + _tiltDegrees) * math.pi / 180,
-                                child: ColorFiltered(
-                                  colorFilter: ColorFilter.matrix(_buildColorFilterMatrix()),
-                                  child: Image.file(
-                                    File(_loadedImage!.path),
-                                    fit: BoxFit.cover,
-                                  ),
+                          child: Center(
+                            child: AspectRatio(
+                              aspectRatio: photoW / photoH,
+                              child: Container(
+                                margin: const EdgeInsets.all(1.5),
+                                decoration: BoxDecoration(
+                                  color: _selectedTone.color ?? Colors.white,
+                                  border: _drawCutLines
+                                      ? Border.all(color: Colors.grey.shade300, width: 0.5)
+                                      : null,
                                 ),
+                                child: _buildAdjustedPhotoCell(photoW / photoH),
                               ),
                             ),
                           ),
@@ -1308,6 +1344,72 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                     ],
                   ),
                 ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAdjustedPhotoCell(double photoAspect) {
+    final isRotated90 = (_rotationAngle % 180 != 0);
+    final imgOrigW =
+        _loadedImage!.width > 0 ? _loadedImage!.width.toDouble() : 1000.0;
+    final imgOrigH =
+        _loadedImage!.height > 0 ? _loadedImage!.height.toDouble() : 1000.0;
+    final imgW = isRotated90 ? imgOrigH : imgOrigW;
+    final imgH = isRotated90 ? imgOrigW : imgOrigH;
+    final studioBgColor = _selectedTone.color ?? Colors.white;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cellW = constraints.maxWidth;
+        final cellH = constraints.maxHeight;
+
+        if (cellW <= 0 || cellH <= 0) return const SizedBox.shrink();
+
+        // 1:1 scale matching Crop View
+        final s0 = math.max(cellW / imgW, cellH / imgH);
+        final currentScale = s0 * _zoomScale;
+        final dispW = imgW * currentScale;
+        final dispH = imgH * currentScale;
+
+        // Scale pan offset according to ratio of cell size to viewport size
+        final refW = _viewportW > 0 ? _viewportW : 350.0;
+        final scaleRatio = cellW / refW;
+        final centerX = cellW / 2 + (_panOffset.dx * scaleRatio);
+        final centerY = cellH / 2 + (_panOffset.dy * scaleRatio);
+        final imgLeft = centerX - dispW / 2;
+        final imgTop = centerY - dispH / 2;
+
+        return ClipRect(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Studio background color backdrop
+              Container(color: studioBgColor),
+
+              // Live adjusted image positioned with 1:1 mapped coordinates
+              Positioned(
+                left: imgLeft,
+                top: imgTop,
+                width: dispW,
+                height: dispH,
+                child: Transform.rotate(
+                  angle: (_rotationAngle + _tiltDegrees) * math.pi / 180,
+                  child: SizedBox(
+                    width: isRotated90 ? dispH : dispW,
+                    height: isRotated90 ? dispW : dispH,
+                    child: ColorFiltered(
+                      colorFilter: ColorFilter.matrix(_buildColorFilterMatrix()),
+                      child: Image.file(
+                        File(_loadedImage!.path),
+                        fit: BoxFit.fill,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         );
@@ -1611,19 +1713,22 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
           const SizedBox(height: 14),
 
           // 5. Cut lines switch
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: const Text(
-              'Add Scissors / Cut Lines',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text(
+                'Add Scissors / Cut Lines',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text(
+                'Subtle guidelines between photos for clean cutting',
+                style: TextStyle(fontSize: 11.5),
+              ),
+              value: _drawCutLines,
+              onChanged: (val) => setState(() => _drawCutLines = val),
             ),
-            subtitle: const Text(
-              'Subtle guidelines between photos for clean cutting',
-              style: TextStyle(fontSize: 11.5),
-            ),
-            value: _drawCutLines,
-            onChanged: (val) => setState(() => _drawCutLines = val),
           ),
 
           // 6. Online Portal Target Size limit (Optional)
