@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 import '../../../../core/theme/app_colors.dart';
 
@@ -95,12 +95,29 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
   }
 
   void _rotatePage(int index) {
+    HapticFeedback.lightImpact();
     setState(() {
       _pages[index].rotationAngle = (_pages[index].rotationAngle + 90) % 360;
     });
   }
 
+  void _duplicatePage(int index) {
+    HapticFeedback.mediumImpact();
+    final p = _pages[index];
+    setState(() {
+      _pages.insert(
+        index + 1,
+        VisualPdfPage(
+          originalPageNumber: p.originalPageNumber,
+          thumbnailPng: p.thumbnailPng,
+          rotationAngle: p.rotationAngle,
+        ),
+      );
+    });
+  }
+
   void _removePage(int index) {
+    HapticFeedback.mediumImpact();
     if (_pages.length <= 1) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -115,7 +132,58 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
     });
   }
 
+  void _showZoomPreview(VisualPdfPage page, int displayIndex) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Page $displayIndex Preview',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Flexible(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: InteractiveViewer(
+                  panEnabled: true,
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  child: RotatedBox(
+                    quarterTurns: (page.rotationAngle / 90).round(),
+                    child: Image.memory(
+                      page.thumbnailPng,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _reset() {
+    HapticFeedback.lightImpact();
     setState(() {
       _pages = _originalPages
           .map(
@@ -130,11 +198,13 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
   }
 
   void _apply() {
+    HapticFeedback.selectionClick();
     final order = _pages.map((p) => p.originalPageNumber).toList();
     final rotations = <int, int>{};
-    for (final p in _pages) {
-      if (p.rotationAngle != 0) {
-        rotations[p.originalPageNumber] = p.rotationAngle;
+    for (int i = 0; i < _pages.length; i++) {
+      if (_pages[i].rotationAngle != 0) {
+        rotations[i] = _pages[i].rotationAngle;
+        rotations[_pages[i].originalPageNumber] = _pages[i].rotationAngle;
       }
     }
 
@@ -257,16 +327,43 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                                     const Icon(Icons.drag_indicator, color: Colors.grey),
                                     const SizedBox(width: 10),
 
-                                    // Thumbnail preview with rotation
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: RotatedBox(
-                                        quarterTurns: (page.rotationAngle / 90).round(),
-                                        child: Image.memory(
-                                          page.thumbnailPng,
-                                          width: 65,
-                                          height: 90,
-                                          fit: BoxFit.contain,
+                                    // Thumbnail preview with rotation & zoom on tap
+                                    Tooltip(
+                                      message: 'Tap to zoom page',
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: () => _showZoomPreview(page, index + 1),
+                                        child: Stack(
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius: BorderRadius.circular(8),
+                                              child: RotatedBox(
+                                                quarterTurns: (page.rotationAngle / 90).round(),
+                                                child: Image.memory(
+                                                  page.thumbnailPng,
+                                                  width: 65,
+                                                  height: 90,
+                                                  fit: BoxFit.contain,
+                                                ),
+                                              ),
+                                            ),
+                                            Positioned(
+                                              right: 2,
+                                              bottom: 2,
+                                              child: Container(
+                                                padding: const EdgeInsets.all(2),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black.withValues(alpha: 0.6),
+                                                  borderRadius: BorderRadius.circular(4),
+                                                ),
+                                                child: const Icon(
+                                                  Icons.zoom_in_rounded,
+                                                  color: Colors.white,
+                                                  size: 14,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
@@ -297,14 +394,19 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                                       ),
                                     ),
 
-                                    // Actions: Rotate & Delete
+                                    // Actions: Rotate, Duplicate, Delete
                                     IconButton(
-                                      icon: const Icon(Icons.rotate_right),
+                                      icon: const Icon(Icons.rotate_right_rounded),
                                       tooltip: 'Rotate 90°',
                                       onPressed: () => _rotatePage(index),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                      icon: const Icon(Icons.copy_rounded, size: 20),
+                                      tooltip: 'Duplicate page',
+                                      onPressed: () => _duplicatePage(index),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
                                       tooltip: 'Delete page',
                                       onPressed: () => _removePage(index),
                                     ),

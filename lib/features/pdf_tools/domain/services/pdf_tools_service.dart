@@ -526,14 +526,15 @@ class PdfToolsService {
       final srcDoc = sf.PdfDocument(inputBytes: File(inPath).readAsBytesSync());
       final newDoc = sf.PdfDocument();
 
-      for (final pageNum in order) {
+      for (int i = 0; i < order.length; i++) {
+        final pageNum = order[i];
         final idx = pageNum - 1;
         if (idx >= 0 && idx < srcDoc.pages.count) {
           final srcPage = srcDoc.pages[idx];
           final template = srcPage.createTemplate();
           final newPage = newDoc.pages.add();
 
-          final rotation = rotations[pageNum] ?? 0;
+          final rotation = rotations[i] ?? rotations[pageNum] ?? 0;
           if (rotation != 0) {
             final rotEnum = switch (rotation % 360) {
               90 => sf.PdfPageRotateAngle.rotateAngle90,
