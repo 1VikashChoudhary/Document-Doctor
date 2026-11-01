@@ -429,24 +429,51 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    MetricBadge(
-                      label: '${result.photoCount} photos',
-                      icon: Icons.filter_rounded,
-                      color: AppColors.primaryBlue.withValues(alpha: 0.12),
-                      textColor: AppColors.primaryBlue,
-                    ),
-                    MetricBadge(
-                      label: '${result.photoWidthPx} × ${result.photoHeightPx} px',
-                      icon: Icons.aspect_ratio_rounded,
-                      color: AppColors.accentCyan.withValues(alpha: 0.12),
-                      textColor: AppColors.accentCyan,
-                    ),
-                    MetricBadge(
-                      label: '${result.dpi} DPI',
-                      icon: Icons.high_quality_rounded,
-                      color: AppColors.accentPurple.withValues(alpha: 0.12),
-                      textColor: AppColors.accentPurple,
-                    ),
+                    if (result.printSheetImagePath != null) ...[
+                      MetricBadge(
+                        label: '${result.photoCount} photos',
+                        icon: Icons.filter_rounded,
+                        color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                        textColor: AppColors.primaryBlue,
+                      ),
+                      MetricBadge(
+                        label: 'Sheet: ${result.sheetWidthPx} × ${result.sheetHeightPx} px',
+                        icon: Icons.aspect_ratio_rounded,
+                        color: AppColors.accentCyan.withValues(alpha: 0.12),
+                        textColor: AppColors.accentCyan,
+                      ),
+                      MetricBadge(
+                        label: 'Photo: ${result.photoWidthPx} × ${result.photoHeightPx} px',
+                        icon: Icons.crop_portrait_rounded,
+                        color: AppColors.warningOrange.withValues(alpha: 0.12),
+                        textColor: AppColors.warningOrange,
+                      ),
+                      MetricBadge(
+                        label: '${result.dpi} DPI',
+                        icon: Icons.high_quality_rounded,
+                        color: AppColors.accentPurple.withValues(alpha: 0.12),
+                        textColor: AppColors.accentPurple,
+                      ),
+                    ] else ...[
+                      MetricBadge(
+                        label: '1 photo',
+                        icon: Icons.person_rounded,
+                        color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                        textColor: AppColors.primaryBlue,
+                      ),
+                      MetricBadge(
+                        label: '${result.photoWidthPx} × ${result.photoHeightPx} px',
+                        icon: Icons.aspect_ratio_rounded,
+                        color: AppColors.accentCyan.withValues(alpha: 0.12),
+                        textColor: AppColors.accentCyan,
+                      ),
+                      MetricBadge(
+                        label: '${result.dpi} DPI',
+                        icon: Icons.high_quality_rounded,
+                        color: AppColors.accentPurple.withValues(alpha: 0.12),
+                        textColor: AppColors.accentPurple,
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -466,7 +493,7 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                           icon: Icons.image_rounded,
                           title: 'High-Res Print Grid Sheet (JPG)',
                           subtitle:
-                              '${FileUtils.formatBytes(result.printSheetImageBytes)} • ${result.dpi} DPI ready for photo lab print',
+                              '${FileUtils.formatBytes(result.printSheetImageBytes)} • ${result.sheetWidthPx} × ${result.sheetHeightPx} px • ${result.dpi} DPI ready for photo lab print',
                           onTap: () => OpenFilex.open(result.printSheetImagePath!),
                         ),
                       if (result.singlePhotoPath != null) ...[
@@ -475,7 +502,7 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                           icon: Icons.person_rounded,
                           title: 'Single Digital Photo',
                           subtitle:
-                              '${FileUtils.formatBytes(result.singlePhotoBytes)} • Ready for official portal upload',
+                              '${FileUtils.formatBytes(result.singlePhotoBytes)} • ${result.photoWidthPx} × ${result.photoHeightPx} px • Ready for official portal upload',
                           onTap: () => OpenFilex.open(result.singlePhotoPath!),
                         ),
                       ],

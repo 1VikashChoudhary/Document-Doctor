@@ -31,6 +31,8 @@ class PassportPhotoResult {
   final int photoCount;
   final int photoWidthPx;
   final int photoHeightPx;
+  final int sheetWidthPx;
+  final int sheetHeightPx;
   final int dpi;
   final int singlePhotoBytes;
   final int printSheetImageBytes;
@@ -46,6 +48,8 @@ class PassportPhotoResult {
     required this.photoCount,
     required this.photoWidthPx,
     required this.photoHeightPx,
+    this.sheetWidthPx = 0,
+    this.sheetHeightPx = 0,
     required this.dpi,
     this.singlePhotoBytes = 0,
     this.printSheetImageBytes = 0,
@@ -74,6 +78,8 @@ class PassportPhotoService {
         photoCount: result.photoCount,
         photoWidthPx: result.photoWidthPx,
         photoHeightPx: result.photoHeightPx,
+        sheetWidthPx: result.sheetWidthPx,
+        sheetHeightPx: result.sheetHeightPx,
         dpi: result.dpi,
         singlePhotoBytes: result.singlePhotoBytes,
         printSheetImageBytes: result.printSheetImageBytes,
@@ -278,6 +284,8 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
   int printSheetImageBytes = 0;
   int printSheetPdfBytes = 0;
   int totalPhotoCount = 1;
+  int sheetWidthPx = targetW;
+  int sheetHeightPx = targetH;
 
   if (!config.paperSize.isSinglePhoto) {
     final grid = config.paperSize.calculateGrid(
@@ -289,6 +297,8 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
     // Raster Grid Image (at same DPI) - Default primary export
     final paperWPx = ((grid.paperWidthMm * config.dpi) / 25.4).round();
     final paperHPx = ((grid.paperHeightMm * config.dpi) / 25.4).round();
+    sheetWidthPx = paperWPx;
+    sheetHeightPx = paperHPx;
     final spacingPx = ((grid.spacingMm * config.dpi) / 25.4).round();
 
     final sheetImage = img.Image(width: paperWPx, height: paperHPx);
@@ -403,6 +413,8 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
     photoCount: totalPhotoCount,
     photoWidthPx: targetW,
     photoHeightPx: targetH,
+    sheetWidthPx: sheetWidthPx,
+    sheetHeightPx: sheetHeightPx,
     dpi: config.dpi,
     singlePhotoBytes: singlePhotoBytesLength,
     printSheetImageBytes: printSheetImageBytes,

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_to_pdf/features/passport_photo/domain/models/passport_preset.dart';
+import 'package:image_to_pdf/features/passport_photo/domain/services/passport_photo_service.dart';
 import 'package:image_to_pdf/features/settings/data/settings_controller.dart';
 
 void main() {
@@ -171,6 +172,26 @@ void main() {
 
       expect(config.exportSinglePhoto, isTrue);
       expect(config.exportPdfSheet, isTrue);
+    });
+
+    test('PassportPhotoResult records both sheet and photo dimensions correctly', () {
+      const result = PassportPhotoResult(
+        isSuccess: true,
+        photoCount: 30,
+        photoWidthPx: 413,
+        photoHeightPx: 531,
+        sheetWidthPx: 2480,
+        sheetHeightPx: 3508,
+        dpi: 300,
+        duration: Duration(milliseconds: 120),
+      );
+
+      expect(result.photoCount, 30);
+      expect(result.photoWidthPx, 413);
+      expect(result.photoHeightPx, 531);
+      expect(result.sheetWidthPx, 2480);
+      expect(result.sheetHeightPx, 3508);
+      expect(result.dpi, 300);
     });
   });
 
