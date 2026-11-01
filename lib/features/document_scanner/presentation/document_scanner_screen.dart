@@ -87,13 +87,15 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     final List<ScannedDocumentPage> newPages = [];
     for (int i = 0; i < paths.length; i++) {
       final path = paths[i];
-      final corners = await DocumentScannerService.autoDetectEdges(path);
+      final docInfo = await DocumentScannerService.autoDetectDocument(path);
       newPages.add(
         ScannedDocumentPage(
           id: '${DateTime.now().microsecondsSinceEpoch}_$i',
           originalImagePath: path,
-          corners: corners,
+          corners: docInfo.corners,
           filter: DocumentScanFilter.magicColor,
+          originalWidth: docInfo.imageWidth,
+          originalHeight: docInfo.imageHeight,
         ),
       );
     }
@@ -115,10 +117,14 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     setState(() => _isAutoDetecting = true);
     HapticService.selection();
 
-    final detected = await DocumentScannerService.autoDetectEdges(page.originalImagePath);
+    final docInfo = await DocumentScannerService.autoDetectDocument(page.originalImagePath);
     if (mounted) {
       setState(() {
-        _pages[_activePageIndex] = page.copyWith(corners: detected);
+        _pages[_activePageIndex] = page.copyWith(
+          corners: docInfo.corners,
+          originalWidth: docInfo.imageWidth > 0 ? docInfo.imageWidth : page.originalWidth,
+          originalHeight: docInfo.imageHeight > 0 ? docInfo.imageHeight : page.originalHeight,
+        );
         _isAutoDetecting = false;
       });
       HapticService.success();
@@ -539,9 +545,11 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
         // Main Document Workbench
         Expanded(
           child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: isDesktop ? 24 : 12,
-              vertical: 8,
+            padding: EdgeInsets.fromLTRB(
+              isDesktop ? 24 : 10,
+              6,
+              isDesktop ? 24 : 10,
+              6,
             ),
             child: _buildQuadCanvas(context),
           ),
@@ -562,11 +570,9 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.darkSurface.withValues(alpha: 0.85)
-            : Colors.white.withValues(alpha: 0.90),
+        color: isDark ? AppColors.darkSurface : Colors.white,
         border: Border(
           bottom: BorderSide(
             color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
@@ -581,7 +587,10 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
               color: const Color(0xFF10B981).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: const Color(0xFF10B981).withValues(alpha: 0.3),
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -589,13 +598,13 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                 const Icon(
                   Icons.document_scanner_rounded,
                   color: Color(0xFF10B981),
-                  size: 16,
+                  size: 15,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   'Page ${_activePageIndex + 1} of ${_pages.length}',
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF10B981),
                   ),
@@ -609,7 +618,7 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
           // Toolbar Action Icons with generous spacing
           if (_isAutoDetecting)
             const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
+              padding: EdgeInsets.symmetric(horizontal: 10),
               child: SizedBox(
                 width: 18,
                 height: 18,
@@ -623,10 +632,11 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
             _ToolbarIconButton(
               icon: Icons.auto_awesome_rounded,
               tooltip: 'Smart Auto-Detect Edges',
+              color: const Color(0xFF10B981),
               onPressed: _runAutoDetectOnCurrent,
             ),
           _ToolbarIconButton(
-            icon: Icons.fullscreen_rounded,
+            icon: Icons.crop_free_rounded,
             tooltip: 'Snap to Full Page',
             onPressed: _snapCurrentToFullBounds,
           ),
@@ -658,52 +668,78 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Interactive Quad Canvas with 2.5x Magnifying Loupe
+  // Interactive Quad Canvas with Exact Letterbox Coordinate Mapping & Loupe
   // ---------------------------------------------------------------------------
 
   Widget _buildQuadCanvas(BuildContext context) {
+    final page = _currentPage!;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final page = _currentPage!;
 
-    return AppCard(
-      padding: EdgeInsets.zero,
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final isQuarterTurn = (page.rotationDegrees ~/ 90).isOdd;
+            final natW = (isQuarterTurn ? page.originalHeight : page.originalWidth).toDouble();
+            final natH = (isQuarterTurn ? page.originalWidth : page.originalHeight).toDouble();
+            final imageSize = (natW > 0 && natH > 0) ? Size(natW, natH) : constraints.biggest;
+
+            final fitted = applyBoxFit(BoxFit.contain, imageSize, constraints.biggest);
+            final imageRect = Alignment.center.inscribe(
+              fitted.destination,
+              Offset.zero & constraints.biggest,
+            );
+
+            Offset toNorm(Offset screenPos) {
+              final nx = ((screenPos.dx - imageRect.left) / imageRect.width).clamp(0.0, 1.0);
+              final ny = ((screenPos.dy - imageRect.top) / imageRect.height).clamp(0.0, 1.0);
+              return Offset(nx, ny);
+            }
+
             return Stack(
               children: [
-                // Background Document Image
-                Positioned.fill(
+                // 1. Centered Rotated Document Image
+                Positioned.fromRect(
+                  rect: imageRect,
                   child: RotatedBox(
                     quarterTurns: (page.rotationDegrees ~/ 90),
                     child: Image.file(
                       File(page.originalImagePath),
-                      fit: BoxFit.contain,
+                      fit: BoxFit.fill,
                     ),
                   ),
                 ),
 
-                // Quad Overlay Painter
+                // 2. High-Precision Quad Overlay Painter strictly mapped to imageRect
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _QuadOverlayPainter(
                       corners: page.corners,
+                      imageRect: imageRect,
                       isDark: isDark,
                     ),
                   ),
                 ),
 
-                // Gesture Detector for Dragging Corners
+                // 3. Gesture Detector for Dragging Corners mapped to imageRect
                 Positioned.fill(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onPanStart: (details) {
-                      final localPos = details.localPosition;
-                      final normX = (localPos.dx / constraints.maxWidth).clamp(0.0, 1.0);
-                      final normY = (localPos.dy / constraints.maxHeight).clamp(0.0, 1.0);
-                      final touchNorm = Offset(normX, normY);
+                      final touchNorm = toNorm(details.localPosition);
 
                       double dist(Offset a, Offset b) =>
                           math.sqrt(math.pow(a.dx - b.dx, 2) + math.pow(a.dy - b.dy, 2));
@@ -724,10 +760,7 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                     },
                     onPanUpdate: (details) {
                       if (_activeCornerIndex == null) return;
-                      final localPos = details.localPosition;
-                      final normX = (localPos.dx / constraints.maxWidth).clamp(0.0, 1.0);
-                      final normY = (localPos.dy / constraints.maxHeight).clamp(0.0, 1.0);
-                      final updated = Offset(normX, normY);
+                      final updated = toNorm(details.localPosition);
 
                       setState(() {
                         switch (_activeCornerIndex!) {
@@ -761,9 +794,9 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                   ),
                 ),
 
-                // Magnifying Loupe
+                // 4. Magnifying Loupe
                 if (_activeCornerIndex != null)
-                  _buildLoupe(constraints, page),
+                  _buildLoupe(imageRect, constraints, page),
               ],
             );
           },
@@ -772,22 +805,22 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     );
   }
 
-  Widget _buildLoupe(BoxConstraints constraints, ScannedDocumentPage page) {
-    late Offset activeCoord;
+  Widget _buildLoupe(Rect imageRect, BoxConstraints constraints, ScannedDocumentPage page) {
+    late Offset activeNorm;
     switch (_activeCornerIndex!) {
-      case 0: activeCoord = page.corners.topLeft; break;
-      case 1: activeCoord = page.corners.topRight; break;
-      case 2: activeCoord = page.corners.bottomRight; break;
-      case 3: activeCoord = page.corners.bottomLeft; break;
-      default: activeCoord = const Offset(0.5, 0.5);
+      case 0: activeNorm = page.corners.topLeft; break;
+      case 1: activeNorm = page.corners.topRight; break;
+      case 2: activeNorm = page.corners.bottomRight; break;
+      case 3: activeNorm = page.corners.bottomLeft; break;
+      default: activeNorm = const Offset(0.5, 0.5);
     }
 
-    final screenX = activeCoord.dx * constraints.maxWidth;
-    final screenY = activeCoord.dy * constraints.maxHeight;
+    final screenX = imageRect.left + activeNorm.dx * imageRect.width;
+    final screenY = imageRect.top + activeNorm.dy * imageRect.height;
 
-    const loupeRadius = 55.0;
+    const loupeRadius = 52.0;
     double loupeLeft = screenX - loupeRadius;
-    double loupeTop = screenY - loupeRadius - 75.0;
+    double loupeTop = screenY - loupeRadius - 70.0;
 
     if (loupeTop < 10) {
       loupeTop = screenY + 35.0;
@@ -806,7 +839,7 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
             border: Border.all(color: const Color(0xFF10B981), width: 3),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.45),
+                color: Colors.black.withValues(alpha: 0.50),
                 blurRadius: 16,
                 offset: const Offset(0, 4),
               ),
@@ -817,25 +850,35 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
               children: [
                 Positioned.fill(
                   child: Transform.scale(
-                    scale: 2.5,
+                    scale: 2.8,
                     alignment: Alignment(
-                      activeCoord.dx * 2.0 - 1.0,
-                      activeCoord.dy * 2.0 - 1.0,
+                      activeNorm.dx * 2.0 - 1.0,
+                      activeNorm.dy * 2.0 - 1.0,
                     ),
-                    child: Image.file(
-                      File(page.originalImagePath),
-                      fit: BoxFit.contain,
+                    child: RotatedBox(
+                      quarterTurns: (page.rotationDegrees ~/ 90),
+                      child: Image.file(
+                        File(page.originalImagePath),
+                        fit: BoxFit.cover,
+                      ),
                     ),
                   ),
                 ),
                 Center(
                   child: Container(
-                    width: 14,
-                    height: 14,
+                    width: 12,
+                    height: 12,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: const Color(0xFF10B981), width: 2),
+                      color: Colors.white.withValues(alpha: 0.35),
                     ),
+                  ),
+                ),
+                Center(
+                  child: CustomPaint(
+                    size: const Size(24, 24),
+                    painter: _CrosshairPainter(),
                   ),
                 ),
               ],
@@ -858,7 +901,7 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop ? 24 : 14,
-        vertical: 10,
+        vertical: 8,
       ),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
@@ -1006,7 +1049,7 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
             ],
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
 
           // Primary Export Button Row
           Row(
@@ -1065,6 +1108,8 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
 
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1072,89 +1117,96 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(10),
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  MediaQuery.of(ctx).viewInsets.bottom + 20,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Export & Layout Settings',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 14),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Export & Layout Settings',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 14),
 
-                  // Format Segmented Toggle
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(
-                        value: true,
-                        icon: Icon(Icons.picture_as_pdf_rounded, size: 16),
-                        label: Text('Multi-Page PDF'),
-                      ),
-                      ButtonSegment(
-                        value: false,
-                        icon: Icon(Icons.image_outlined, size: 16),
-                        label: Text('Images (JPG)'),
-                      ),
-                    ],
-                    selected: {_exportAsPdf},
-                    onSelectionChanged: (val) {
-                      setState(() => _exportAsPdf = val.first);
-                      setModalState(() {});
-                    },
-                  ),
-                  if (_exportAsPdf) ...[
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<DocumentPageExportFormat>(
-                      initialValue: _selectedPageFormat,
-                      decoration: const InputDecoration(
-                        labelText: 'Document Paper Size',
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      ),
-                      items: DocumentPageExportFormat.values.map((f) {
-                        return DropdownMenuItem(
-                          value: f,
-                          child: Text(f.label, style: const TextStyle(fontSize: 13)),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _selectedPageFormat = val);
-                          setModalState(() {});
-                        }
+                    // Format Segmented Toggle
+                    SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(
+                          value: true,
+                          icon: Icon(Icons.picture_as_pdf_rounded, size: 16),
+                          label: Text('Multi-Page PDF'),
+                        ),
+                        ButtonSegment(
+                          value: false,
+                          icon: Icon(Icons.image_outlined, size: 16),
+                          label: Text('Images (JPG)'),
+                        ),
+                      ],
+                      selected: {_exportAsPdf},
+                      onSelectionChanged: (val) {
+                        setState(() => _exportAsPdf = val.first);
+                        setModalState(() {});
                       },
                     ),
-                  ],
-                  const SizedBox(height: 16),
+                    if (_exportAsPdf) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<DocumentPageExportFormat>(
+                        initialValue: _selectedPageFormat,
+                        decoration: const InputDecoration(
+                          labelText: 'Document Paper Size',
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        items: DocumentPageExportFormat.values.map((f) {
+                          return DropdownMenuItem(
+                            value: f,
+                            child: Text(f.label, style: const TextStyle(fontSize: 13)),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _selectedPageFormat = val);
+                            setModalState(() {});
+                          }
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 16),
 
-                  // Send to Image to PDF Bridge
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _sendToImageToPdf();
-                    },
-                    icon: const Icon(Icons.send_rounded, size: 16),
-                    label: const Text('Send to Image to PDF Converter'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                    // Send to Image to PDF Bridge
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _sendToImageToPdf();
+                      },
+                      icon: const Icon(Icons.send_rounded, size: 16),
+                      label: const Text('Send to Image to PDF Converter'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
@@ -1333,19 +1385,33 @@ class _ToolbarIconButton extends StatelessWidget {
 
 class _QuadOverlayPainter extends CustomPainter {
   final DocumentQuadCorners corners;
+  final Rect imageRect;
   final bool isDark;
 
   _QuadOverlayPainter({
     required this.corners,
+    required this.imageRect,
     required this.isDark,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p0 = Offset(corners.topLeft.dx * size.width, corners.topLeft.dy * size.height);
-    final p1 = Offset(corners.topRight.dx * size.width, corners.topRight.dy * size.height);
-    final p2 = Offset(corners.bottomRight.dx * size.width, corners.bottomRight.dy * size.height);
-    final p3 = Offset(corners.bottomLeft.dx * size.width, corners.bottomLeft.dy * size.height);
+    final p0 = Offset(
+      imageRect.left + corners.topLeft.dx * imageRect.width,
+      imageRect.top + corners.topLeft.dy * imageRect.height,
+    );
+    final p1 = Offset(
+      imageRect.left + corners.topRight.dx * imageRect.width,
+      imageRect.top + corners.topRight.dy * imageRect.height,
+    );
+    final p2 = Offset(
+      imageRect.left + corners.bottomRight.dx * imageRect.width,
+      imageRect.top + corners.bottomRight.dy * imageRect.height,
+    );
+    final p3 = Offset(
+      imageRect.left + corners.bottomLeft.dx * imageRect.width,
+      imageRect.top + corners.bottomLeft.dy * imageRect.height,
+    );
 
     // Quad Polygon Path
     final quadPath = Path()
@@ -1355,7 +1421,7 @@ class _QuadOverlayPainter extends CustomPainter {
       ..lineTo(p3.dx, p3.dy)
       ..close();
 
-    // Darkened Scrim Outside Quad
+    // Darkened Scrim Outside Quad (relative to entire viewport)
     final scrimPath = Path.combine(
       PathOperation.difference,
       Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height)),
@@ -1363,7 +1429,7 @@ class _QuadOverlayPainter extends CustomPainter {
     );
     canvas.drawPath(
       scrimPath,
-      Paint()..color = Colors.black.withValues(alpha: 0.45),
+      Paint()..color = Colors.black.withValues(alpha: 0.52),
     );
 
     // Subtle emerald tint inside quad
@@ -1372,7 +1438,14 @@ class _QuadOverlayPainter extends CustomPainter {
       Paint()..color = const Color(0xFF10B981).withValues(alpha: 0.08),
     );
 
-    // Border lines with glowing high contrast
+    // Glowing boundary line
+    final glowPaint = Paint()
+      ..color = const Color(0xFF10B981).withValues(alpha: 0.40)
+      ..strokeWidth = 6.0
+      ..style = PaintingStyle.stroke;
+    canvas.drawPath(quadPath, glowPaint);
+
+    // Sharp border line
     final linePaint = Paint()
       ..color = const Color(0xFF10B981)
       ..strokeWidth = 2.4
@@ -1384,12 +1457,12 @@ class _QuadOverlayPainter extends CustomPainter {
     for (final p in pinPoints) {
       canvas.drawCircle(
         p,
-        14,
+        15,
         Paint()..color = const Color(0xFF10B981).withValues(alpha: 0.35),
       );
       canvas.drawCircle(
         p,
-        8,
+        8.5,
         Paint()..color = Colors.white,
       );
       canvas.drawCircle(
@@ -1402,8 +1475,28 @@ class _QuadOverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _QuadOverlayPainter oldDelegate) {
-    return oldDelegate.corners != corners || oldDelegate.isDark != isDark;
+    return oldDelegate.corners != corners ||
+        oldDelegate.imageRect != imageRect ||
+        oldDelegate.isDark != isDark;
   }
+}
+
+class _CrosshairPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color(0xFF10B981)
+      ..strokeWidth = 1.2;
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    canvas.drawLine(Offset(cx, 0), Offset(cx, cy - 4), p);
+    canvas.drawLine(Offset(cx, cy + 4), Offset(cx, size.height), p);
+    canvas.drawLine(Offset(0, cy), Offset(cx - 4, cy), p);
+    canvas.drawLine(Offset(cx + 4, cy), Offset(size.width, cy), p);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 // -----------------------------------------------------------------------------

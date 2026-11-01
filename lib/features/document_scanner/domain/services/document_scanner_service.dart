@@ -133,6 +133,18 @@ class BatchDocumentScanResult {
   });
 }
 
+class DetectedDocumentInfo {
+  final DocumentQuadCorners corners;
+  final int imageWidth;
+  final int imageHeight;
+
+  const DetectedDocumentInfo({
+    required this.corners,
+    required this.imageWidth,
+    required this.imageHeight,
+  });
+}
+
 class DocumentScannerService {
   /// Captures documents using modern auto-capture camera on mobile (Google ML Kit Document Scanner on Android / VisionKit on iOS)
   /// with live real-time border tracking and automatic steady capture without clicking shutter.
@@ -164,13 +176,23 @@ class DocumentScannerService {
 
   /// Smart AI-grade automatic detection of document sheet boundaries and corners.
   /// Identifies the paper quadrilateral against background tables/surfaces using
-  /// fast inward multi-slice edge gradient detection in background isolate.
+  /// fast Otsu binarization and convex hull contour tracking.
   static Future<DocumentQuadCorners> autoDetectEdges(String imagePath) async {
+    final info = await autoDetectDocument(imagePath);
+    return info.corners;
+  }
+
+  /// Returns both detected corners and natural image dimensions.
+  static Future<DetectedDocumentInfo> autoDetectDocument(String imagePath) async {
     try {
       return await compute(_runAutoDetectIsolate, imagePath);
     } catch (e) {
       debugPrint('Auto-detect edges failed: $e');
-      return DocumentQuadCorners.defaultInset;
+      return const DetectedDocumentInfo(
+        corners: DocumentQuadCorners.defaultInset,
+        imageWidth: 0,
+        imageHeight: 0,
+      );
     }
   }
 
@@ -194,126 +216,225 @@ class DocumentScannerService {
 // ISOLATE IMPLEMENTATIONS
 // ============================================================================
 
-Future<DocumentQuadCorners> _runAutoDetectIsolate(String imagePath) async {
+class _PointD {
+  final double x;
+  final double y;
+  const _PointD(this.x, this.y);
+
+  _PointD operator -(_PointD other) => _PointD(x - other.x, y - other.y);
+  double cross(_PointD other) => x * other.y - y * other.x;
+}
+
+List<_PointD> _computeConvexHull(List<_PointD> points) {
+  if (points.length <= 3) return points;
+  final sorted = List<_PointD>.from(points)
+    ..sort((a, b) => a.x != b.x ? a.x.compareTo(b.x) : a.y.compareTo(b.y));
+
+  final lower = <_PointD>[];
+  for (final p in sorted) {
+    while (lower.length >= 2 &&
+        (lower[lower.length - 1] - lower[lower.length - 2]).cross(p - lower[lower.length - 1]) <= 0) {
+      lower.removeLast();
+    }
+    lower.add(p);
+  }
+
+  final upper = <_PointD>[];
+  for (final p in sorted.reversed) {
+    while (upper.length >= 2 &&
+        (upper[upper.length - 1] - upper[upper.length - 2]).cross(p - upper[upper.length - 1]) <= 0) {
+      upper.removeLast();
+    }
+    upper.add(p);
+  }
+
+  lower.removeLast();
+  upper.removeLast();
+  return lower..addAll(upper);
+}
+
+Future<DetectedDocumentInfo> _runAutoDetectIsolate(String imagePath) async {
   try {
     final rawBytes = await File(imagePath).readAsBytes();
     final src = img.decodeImage(rawBytes);
-    if (src == null) return DocumentQuadCorners.defaultInset;
+    if (src == null) {
+      return const DetectedDocumentInfo(
+        corners: DocumentQuadCorners.defaultInset,
+        imageWidth: 0,
+        imageHeight: 0,
+      );
+    }
 
-    // 1. Downscale to fast thumbnail for rapid analysis (sub-15ms)
-    const maxDim = 360;
-    final scale = maxDim / math.max(src.width, src.height);
-    final targetW = (src.width * scale).round().clamp(50, maxDim);
-    final targetH = (src.height * scale).round().clamp(50, maxDim);
+    final origW = src.width;
+    final origH = src.height;
+
+    // 1. Downscale to fast thumbnail for rapid sub-20ms analysis
+    const maxDim = 320;
+    final scale = maxDim / math.max(origW, origH);
+    final w = (origW * scale).round().clamp(50, maxDim);
+    final h = (origH * scale).round().clamp(50, maxDim);
     final thumb = img.copyResize(
       src,
-      width: targetW,
-      height: targetH,
+      width: w,
+      height: h,
       interpolation: img.Interpolation.linear,
     );
 
-    final w = thumb.width;
-    final h = thumb.height;
+    final hist = List<int>.filled(256, 0);
     final lums = List<int>.filled(w * h, 0);
 
     for (int y = 0; y < h; y++) {
       for (int x = 0; x < w; x++) {
         final p = thumb.getPixel(x, y);
-        lums[y * w + x] = (0.299 * p.r + 0.587 * p.g + 0.114 * p.b).round().clamp(0, 255);
+        final lum = (0.299 * p.r + 0.587 * p.g + 0.114 * p.b).round().clamp(0, 255);
+        lums[y * w + x] = lum;
+        hist[lum]++;
       }
     }
 
-    // 2. Sample center document paper luminance vs corner desk surface luminance
-    int centerSum = 0, centerCount = 0;
-    for (int y = (h * 0.40).round(); y < (h * 0.60).round(); y++) {
-      for (int x = (w * 0.40).round(); x < (w * 0.60).round(); x++) {
-        centerSum += lums[y * w + x];
-        centerCount++;
+    // 2. Otsu's optimal global binarization threshold
+    final total = w * h;
+    double sum = 0;
+    for (int t = 0; t < 256; t++) {
+      sum += t * hist[t];
+    }
+
+    double sumB = 0;
+    int wB = 0;
+    double varMax = 0;
+    int threshold = 128;
+
+    for (int t = 0; t < 256; t++) {
+      wB += hist[t];
+      if (wB == 0) continue;
+      final wF = total - wB;
+      if (wF == 0) break;
+
+      sumB += t * hist[t];
+      final mB = sumB / wB;
+      final mF = (sum - sumB) / wF;
+      final varBetween = wB.toDouble() * wF.toDouble() * (mB - mF) * (mB - mF);
+      if (varBetween > varMax) {
+        varMax = varBetween;
+        threshold = t;
       }
     }
-    final paperLum = centerSum / math.max(1, centerCount);
 
-    int borderSum = 0, borderCount = 0;
-    for (int y = 0; y < (h * 0.08).round(); y++) {
-      for (int x = 0; x < (w * 0.08).round(); x++) {
-        borderSum += lums[y * w + x];
-        borderCount++;
+    // 3. Find center-most paper seed point
+    int seedX = w ~/ 2;
+    int seedY = h ~/ 2;
+    bool foundSeed = false;
+
+    for (int r = 0; r <= math.min(w, h) ~/ 3; r += 2) {
+      for (int dy = -r; dy <= r; dy += (r == 0 ? 1 : r * 2)) {
+        for (int dx = -r; dx <= r; dx += (r == 0 ? 1 : r * 2)) {
+          final sx = (w ~/ 2 + dx).clamp(0, w - 1);
+          final sy = (h ~/ 2 + dy).clamp(0, h - 1);
+          if (lums[sy * w + sx] >= threshold) {
+            seedX = sx;
+            seedY = sy;
+            foundSeed = true;
+            break;
+          }
+        }
+        if (foundSeed) break;
       }
+      if (foundSeed) break;
     }
-    final deskLum = borderSum / math.max(1, borderCount);
 
-    final isLightPaper = paperLum >= deskLum;
-    final thresh = (paperLum + deskLum) / 2.0;
+    // 4. Flood-fill document connected component and collect boundary pixels
+    final visited = List<bool>.filled(w * h, false);
+    final queueX = <int>[seedX];
+    final queueY = <int>[seedY];
+    visited[seedY * w + seedX] = true;
 
-    bool isPaper(int lum) => isLightPaper ? (lum >= thresh) : (lum <= thresh);
+    final perimeterPoints = <_PointD>[];
+    int head = 0;
+    final paperCutoff = math.max(35, threshold - 15);
 
-    // 3. Scan inward from 4 sides across multiple slices
-    final List<double> leftPoints = [];
-    final List<double> rightPoints = [];
+    while (head < queueX.length) {
+      final cx = queueX[head];
+      final cy = queueY[head];
+      head++;
 
-    for (double yf in [0.25, 0.35, 0.50, 0.65, 0.75]) {
-      final y = (h * yf).round().clamp(0, h - 1);
-      for (int x = 2; x < w * 0.45; x++) {
-        if (isPaper(lums[y * w + x]) && isPaper(lums[y * w + (x + 2)])) {
-          leftPoints.add(x / w);
-          break;
+      bool isEdge = false;
+      for (final (dx, dy) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
+        final nx = cx + dx;
+        final ny = cy + dy;
+        if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+          final idx = ny * w + nx;
+          if (lums[idx] < paperCutoff) {
+            isEdge = true;
+          } else if (!visited[idx]) {
+            visited[idx] = true;
+            queueX.add(nx);
+            queueY.add(ny);
+          }
+        } else {
+          isEdge = true;
         }
       }
-      for (int x = w - 3; x > w * 0.55; x--) {
-        if (isPaper(lums[y * w + x]) && isPaper(lums[y * w + (x - 2)])) {
-          rightPoints.add(x / w);
-          break;
-        }
+      if (isEdge) {
+        perimeterPoints.add(_PointD(cx / w, cy / h));
       }
     }
 
-    final List<double> topPoints = [];
-    final List<double> botPoints = [];
+    if (perimeterPoints.length < 10) {
+      return DetectedDocumentInfo(
+        corners: DocumentQuadCorners.defaultInset,
+        imageWidth: origW,
+        imageHeight: origH,
+      );
+    }
 
-    for (double xf in [0.25, 0.35, 0.50, 0.65, 0.75]) {
-      final x = (w * xf).round().clamp(0, w - 1);
-      for (int y = 2; y < h * 0.45; y++) {
-        if (isPaper(lums[y * w + x]) && isPaper(lums[(y + 2) * w + x])) {
-          topPoints.add(y / h);
-          break;
-        }
-      }
-      for (int y = h - 3; y > h * 0.55; y--) {
-        if (isPaper(lums[y * w + x]) && isPaper(lums[(y - 2) * w + x])) {
-          botPoints.add(y / h);
-          break;
-        }
+    // 5. Compute convex hull
+    final hull = _computeConvexHull(perimeterPoints);
+
+    // 6. Find 4 extremal corners of quadrilateral
+    _PointD? tl, tr, br, bl;
+    double minSum = double.infinity, maxSum = -double.infinity;
+    double minDiff = double.infinity, maxDiff = -double.infinity;
+
+    for (final p in hull) {
+      final sum = p.x + p.y;
+      final diff = p.x - p.y;
+      if (sum < minSum) { minSum = sum; tl = p; }
+      if (sum > maxSum) { maxSum = sum; br = p; }
+      if (diff > maxDiff) { maxDiff = diff; tr = p; }
+      if (diff < minDiff) { minDiff = diff; bl = p; }
+    }
+
+    if (tl != null && tr != null && br != null && bl != null) {
+      final detected = DocumentQuadCorners(
+        topLeft: Offset(tl.x.clamp(0.0, 1.0), tl.y.clamp(0.0, 1.0)),
+        topRight: Offset(tr.x.clamp(0.0, 1.0), tr.y.clamp(0.0, 1.0)),
+        bottomRight: Offset(br.x.clamp(0.0, 1.0), br.y.clamp(0.0, 1.0)),
+        bottomLeft: Offset(bl.x.clamp(0.0, 1.0), bl.y.clamp(0.0, 1.0)),
+      );
+
+      if (detected.isConvex &&
+          detected.normalizedArea >= 0.10 &&
+          detected.normalizedArea <= 0.98) {
+        return DetectedDocumentInfo(
+          corners: detected,
+          imageWidth: origW,
+          imageHeight: origH,
+        );
       }
     }
 
-    double median(List<double> list, double fallback) {
-      if (list.isEmpty) return fallback;
-      list.sort();
-      return list[list.length ~/ 2];
-    }
-
-    final l = median(leftPoints, 0.05).clamp(0.0, 0.45);
-    final r = median(rightPoints, 0.95).clamp(0.55, 1.0);
-    final t = median(topPoints, 0.05).clamp(0.0, 0.45);
-    final b = median(botPoints, 0.95).clamp(0.55, 1.0);
-
-    final detected = DocumentQuadCorners(
-      topLeft: Offset(l, t),
-      topRight: Offset(r, t),
-      bottomRight: Offset(r, b),
-      bottomLeft: Offset(l, b),
+    return DetectedDocumentInfo(
+      corners: DocumentQuadCorners.defaultInset,
+      imageWidth: origW,
+      imageHeight: origH,
     );
-
-    if (detected.isConvex &&
-        detected.normalizedArea >= 0.15 &&
-        detected.normalizedArea <= 0.98) {
-      return detected;
-    }
-
-    return DocumentQuadCorners.defaultInset;
   } catch (e) {
     debugPrint('Auto detect isolate error: $e');
-    return DocumentQuadCorners.defaultInset;
+    return const DetectedDocumentInfo(
+      corners: DocumentQuadCorners.defaultInset,
+      imageWidth: 0,
+      imageHeight: 0,
+    );
   }
 }
 
