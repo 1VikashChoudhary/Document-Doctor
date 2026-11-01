@@ -18,6 +18,8 @@ import '../../common/widgets/metric_badge.dart';
 import '../../history/data/history_repository.dart';
 import '../../history/domain/models/history_entry.dart';
 import '../../settings/data/settings_controller.dart';
+import '../../document_scanner/domain/services/document_scanner_service.dart';
+import '../../document_scanner/presentation/document_scanner_dialog.dart';
 import '../domain/models/pdf_creation_config.dart';
 import '../domain/models/pdf_optimization_result.dart';
 import '../domain/services/pdf_creation_service.dart';
@@ -638,6 +640,30 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
     );
   }
 
+  Future<void> _openDocumentScanner() async {
+    final images = await FileService.pickImages();
+    if (!mounted || images.isEmpty) return;
+
+    final outDir = await FileService.getEffectiveOutputDirectory(
+      ref.read(settingsProvider).defaultOutputDirectory,
+    );
+    if (!mounted) return;
+
+    final result = await showDialog<DocumentScannerResult>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => DocumentScannerDialog(
+        imagePath: images.first,
+        defaultOutputDirectory: outDir,
+      ),
+    );
+
+    if (result != null && result.isSuccess && mounted) {
+      _importFiles([result.outputPath]);
+      HapticService.success();
+    }
+  }
+
   Widget _buildTopActionButtons() {
     final l10n = AppLocalizations.of(context);
     return Wrap(
@@ -657,6 +683,11 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
             label: Text(l10n.clearAll),
           ),
         ],
+        OutlinedButton.icon(
+          onPressed: _openDocumentScanner,
+          icon: const Icon(Icons.crop_free_rounded, size: 18),
+          label: const Text('Scan Document'),
+        ),
         OutlinedButton.icon(
           onPressed: () async {
             final photo = await FileService.captureImageFromCamera();
@@ -694,35 +725,34 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
       children: [
         // Header & Action Bar
         if (isDesktop)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            runSpacing: 12,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.imageToPdfTitle,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.imageToPdfTitle,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Selected ${_images.length} images (${FileUtils.formatBytes(totalBytes)})',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: theme.colorScheme.onSurface.withOpacity(0.6),
-                      ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Selected ${_images.length} images (${FileUtils.formatBytes(totalBytes)})',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: theme.colorScheme.onSurface.withOpacity(0.6),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              if (_images.isNotEmpty) ...[
-                const SizedBox(width: 12),
+              if (_images.isNotEmpty)
                 _buildTopActionButtons(),
-              ],
             ],
           )
         else

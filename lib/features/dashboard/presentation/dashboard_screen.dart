@@ -9,6 +9,8 @@ import '../../common/widgets/drop_target_zone.dart';
 import '../../common/widgets/metric_badge.dart';
 import '../../history/data/history_repository.dart';
 import '../../settings/data/settings_controller.dart';
+import '../../document_scanner/domain/services/document_scanner_service.dart';
+import '../../document_scanner/presentation/document_scanner_dialog.dart';
 
 class DashboardScreen extends ConsumerWidget {
   final void Function(int tabIndex, {int subTab}) onNavigate;
@@ -307,6 +309,34 @@ class DashboardScreen extends ConsumerWidget {
                       icon: Icons.badge_outlined,
                       color: AppColors.warningOrange,
                       onTap: () => onNavigate(2, subTab: 3),
+                    ),
+                    _FeatureQuickCard(
+                      title: 'Document Scanner',
+                      subtitle:
+                          '4-corner perspective crop, deskew & clean document filters',
+                      icon: Icons.crop_free_rounded,
+                      color: const Color(0xFF10B981),
+                      onTap: () async {
+                        final images = await FileService.pickImages();
+                        if (images.isNotEmpty && context.mounted) {
+                          final outDir = await FileService.getEffectiveOutputDirectory(
+                            ref.read(settingsProvider).defaultOutputDirectory,
+                          );
+                          if (!context.mounted) return;
+                          final result = await showDialog<DocumentScannerResult>(
+                            context: context,
+                            barrierDismissible: false,
+                            builder: (ctx) => DocumentScannerDialog(
+                              imagePath: images.first,
+                              defaultOutputDirectory: outDir,
+                            ),
+                          );
+                          if (result != null && result.isSuccess) {
+                            onQuickImport([result.outputPath]);
+                            onNavigate(1);
+                          }
+                        }
+                      },
                     ),
                   ],
                 );
