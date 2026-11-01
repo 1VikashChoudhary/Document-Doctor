@@ -9,9 +9,7 @@ import 'features/common/widgets/app_scaffold.dart';
 import 'features/common/widgets/legal_disclaimer_dialog.dart';
 import 'features/dashboard/presentation/dashboard_screen.dart';
 import 'features/history/presentation/history_screen.dart';
-import 'features/image_compressor/presentation/image_compressor_screen.dart';
-import 'features/image_converter/presentation/image_converter_screen.dart';
-import 'features/image_resizer/presentation/image_resizer_screen.dart';
+import 'features/image_tools/presentation/image_tools_screen.dart';
 import 'features/image_to_pdf/presentation/image_to_pdf_screen.dart';
 import 'features/pdf_tools/presentation/pdf_tools_screen.dart';
 import 'features/settings/data/settings_controller.dart';
@@ -83,6 +81,7 @@ class MainNavigationHost extends ConsumerStatefulWidget {
 class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
     with WidgetsBindingObserver {
   int _selectedIndex = 0;
+  int _imageToolsTabIndex = 0;
   List<String>? _queuedImportFiles;
 
   @override
@@ -116,9 +115,12 @@ class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
     }
   }
 
-  void _navigateToTab(int index) {
+  void _navigateToTab(int index, {int subTab = 0}) {
     setState(() {
       _selectedIndex = index;
+      if (index == 2) {
+        _imageToolsTabIndex = subTab;
+      }
     });
   }
 
@@ -147,9 +149,12 @@ class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
         initialFiles: _queuedImportFiles,
         onInitialFilesConsumed: _clearQueuedImport,
       ),
-      const ImageConverterScreen(),
-      const ImageResizerScreen(),
-      const ImageCompressorScreen(),
+      ImageToolsScreen(
+        initialTabIndex: _imageToolsTabIndex,
+        onInitialTabConsumed: () {
+          // Sub-tab consumed
+        },
+      ),
       const PdfToolsScreen(),
       const HistoryScreen(),
       const SettingsScreen(),

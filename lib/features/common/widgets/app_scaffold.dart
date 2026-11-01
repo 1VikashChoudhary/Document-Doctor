@@ -48,22 +48,10 @@ class AppScaffold extends StatefulWidget {
       routeName: '/image-to-pdf',
     ),
     NavSection(
-      title: 'Image Converter',
-      icon: Icons.transform_outlined,
-      activeIcon: Icons.transform,
-      routeName: '/converter',
-    ),
-    NavSection(
-      title: 'Image Resizer',
-      icon: Icons.aspect_ratio_outlined,
-      activeIcon: Icons.aspect_ratio,
-      routeName: '/resizer',
-    ),
-    NavSection(
-      title: 'Image Compressor',
-      icon: Icons.compress_outlined,
-      activeIcon: Icons.compress,
-      routeName: '/compressor',
+      title: 'Image Tools',
+      icon: Icons.photo_library_outlined,
+      activeIcon: Icons.photo_library,
+      routeName: '/image-tools',
     ),
     NavSection(
       title: 'PDF Tools',
@@ -100,16 +88,12 @@ class _AppScaffoldState extends State<AppScaffold> {
       case 1:
         return isShort ? l10n.toPdf : l10n.imageToPdf;
       case 2:
-        return isShort ? l10n.convert : l10n.imageConverter;
+        return l10n.imageTools;
       case 3:
-        return isShort ? l10n.resize : l10n.imageResizer;
-      case 4:
-        return isShort ? l10n.compress : l10n.imageCompressor;
-      case 5:
         return l10n.pdfTools;
-      case 6:
+      case 4:
         return l10n.history;
-      case 7:
+      case 5:
         return l10n.settings;
       default:
         return '';
@@ -154,12 +138,12 @@ class _AppScaffoldState extends State<AppScaffold> {
                 IconButton(
                   icon: const Icon(Icons.history_outlined),
                   tooltip: l10n.history,
-                  onPressed: () => widget.onDestinationSelected(6),
+                  onPressed: () => widget.onDestinationSelected(4),
                 ),
                 IconButton(
                   icon: const Icon(Icons.settings_outlined),
                   tooltip: l10n.settings,
-                  onPressed: () => widget.onDestinationSelected(7),
+                  onPressed: () => widget.onDestinationSelected(5),
                 ),
               ],
             ),
@@ -168,7 +152,7 @@ class _AppScaffoldState extends State<AppScaffold> {
           children: widget.children,
         ),
         bottomNavigationBar: NavigationBar(
-          selectedIndex: widget.selectedIndex > 5 ? 0 : widget.selectedIndex,
+          selectedIndex: widget.selectedIndex > 4 ? 0 : widget.selectedIndex,
           onDestinationSelected: (idx) {
             widget.onDestinationSelected(idx);
           },
@@ -184,24 +168,19 @@ class _AppScaffoldState extends State<AppScaffold> {
               label: _getSectionTitle(context, 1, isShort: true),
             ),
             NavigationDestination(
-              icon: const Icon(Icons.transform_outlined),
-              selectedIcon: const Icon(Icons.transform),
+              icon: const Icon(Icons.photo_library_outlined),
+              selectedIcon: const Icon(Icons.photo_library),
               label: _getSectionTitle(context, 2, isShort: true),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.aspect_ratio_outlined),
-              selectedIcon: const Icon(Icons.aspect_ratio),
-              label: _getSectionTitle(context, 3, isShort: true),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.compress_outlined),
-              selectedIcon: const Icon(Icons.compress),
-              label: _getSectionTitle(context, 4, isShort: true),
             ),
             NavigationDestination(
               icon: const Icon(Icons.build_circle_outlined),
               selectedIcon: const Icon(Icons.build_circle),
-              label: _getSectionTitle(context, 5, isShort: true),
+              label: _getSectionTitle(context, 3, isShort: true),
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.history_outlined),
+              selectedIcon: const Icon(Icons.history),
+              label: _getSectionTitle(context, 4, isShort: true),
             ),
           ],
         ),
@@ -312,7 +291,7 @@ class _AppScaffoldState extends State<AppScaffold> {
                     ),
                     itemCount: AppScaffold.sections.length,
                     separatorBuilder: (_, idx) {
-                      if (idx == 5) {
+                      if (idx == 3) {
                         return const Padding(
                           padding: EdgeInsets.symmetric(vertical: 8),
                           child: Divider(height: 1),

@@ -33,6 +33,7 @@ class AppLocalizations {
       'compress': 'Compress',
       'pdfTools': 'PDF Tools',
       'imageToPdf': 'Image to PDF',
+      'imageTools': 'Image Tools',
       'imageConverter': 'Image Converter',
       'imageResizer': 'Image Resizer',
       'imageCompressor': 'Image Compressor',
@@ -102,6 +103,7 @@ class AppLocalizations {
       'compress': 'कंप्रेस',
       'pdfTools': 'पीडीएफ टूल्स',
       'imageToPdf': 'इमेज से पीडीएफ',
+      'imageTools': 'इमेज टूल्स',
       'imageConverter': 'इमेज कनवर्टर',
       'imageResizer': 'इमेज रिसाइज़र',
       'imageCompressor': 'इमेज कंप्रेसर',
@@ -171,6 +173,7 @@ class AppLocalizations {
       'compress': 'Comprimir',
       'pdfTools': 'Herramientas PDF',
       'imageToPdf': 'Imagen a PDF',
+      'imageTools': 'Herramientas de imagen',
       'imageConverter': 'Convertidor de imágenes',
       'imageResizer': 'Redimensionador de imágenes',
       'imageCompressor': 'Compresor de imágenes',
@@ -240,6 +243,7 @@ class AppLocalizations {
       'compress': 'Compresser',
       'pdfTools': 'Outils PDF',
       'imageToPdf': 'Image en PDF',
+      'imageTools': 'Outils d\'image',
       'imageConverter': 'Convertisseur d\'images',
       'imageResizer': 'Redimensionneur d\'images',
       'imageCompressor': 'Compresseur d\'images',
@@ -309,6 +313,7 @@ class AppLocalizations {
       'compress': 'Komprimieren',
       'pdfTools': 'PDF-Tools',
       'imageToPdf': 'Bild zu PDF',
+      'imageTools': 'Bildwerkzeuge',
       'imageConverter': 'Bildkonverter',
       'imageResizer': 'Bildgröße ändern',
       'imageCompressor': 'Bildkompressor',
@@ -378,6 +383,7 @@ class AppLocalizations {
       'compress': '圧縮',
       'pdfTools': 'PDFツール',
       'imageToPdf': '画像をPDFに',
+      'imageTools': '画像ツール',
       'imageConverter': '画像変換',
       'imageResizer': '画像リサイズ',
       'imageCompressor': '画像圧縮',
@@ -454,6 +460,7 @@ class AppLocalizations {
   String get resize => translate('resize');
   String get compress => translate('compress');
   String get imageToPdf => translate('imageToPdf');
+  String get imageTools => translate('imageTools');
   String get imageConverter => translate('imageConverter');
   String get imageResizer => translate('imageResizer');
   String get imageCompressor => translate('imageCompressor');

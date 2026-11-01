@@ -11,7 +11,7 @@ import '../../history/data/history_repository.dart';
 import '../../settings/data/settings_controller.dart';
 
 class DashboardScreen extends ConsumerWidget {
-  final Function(int tabIndex) onNavigate;
+  final void Function(int tabIndex, {int subTab}) onNavigate;
   final Function(List<String> paths) onQuickImport;
 
   const DashboardScreen({
@@ -281,14 +281,14 @@ class DashboardScreen extends ConsumerWidget {
                       subtitle: 'Batch convert PNG, JPG, WEBP, BMP, TIFF, GIF',
                       icon: Icons.transform_outlined,
                       color: AppColors.accentCyan,
-                      onTap: () => onNavigate(2),
+                      onTap: () => onNavigate(2, subTab: 0),
                     ),
                     _FeatureQuickCard(
                       title: 'Image Resizer',
                       subtitle: 'Exact W×H, %, presets, Lanczos interpolation',
                       icon: Icons.aspect_ratio_outlined,
                       color: AppColors.accentPurple,
-                      onTap: () => onNavigate(3),
+                      onTap: () => onNavigate(2, subTab: 1),
                     ),
                     _FeatureQuickCard(
                       title: 'Image Compressor',
@@ -296,7 +296,7 @@ class DashboardScreen extends ConsumerWidget {
                           'Strict target KB/MB reduction & quality tuning',
                       icon: Icons.compress_outlined,
                       color: AppColors.successGreen,
-                      onTap: () => onNavigate(4),
+                      onTap: () => onNavigate(2, subTab: 2),
                     ),
                   ],
                 );
@@ -356,7 +356,7 @@ class DashboardScreen extends ConsumerWidget {
                 ),
                 if (history.isNotEmpty)
                   TextButton.icon(
-                    onPressed: () => onNavigate(6), // History tab
+                    onPressed: () => onNavigate(4), // History tab
                     icon: const Icon(Icons.arrow_forward, size: 16),
                     label: const Text('View All'),
                   ),

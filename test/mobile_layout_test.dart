@@ -10,6 +10,7 @@ import 'package:image_to_pdf/features/image_compressor/presentation/image_compre
 import 'package:image_to_pdf/features/image_converter/presentation/image_converter_screen.dart';
 import 'package:image_to_pdf/features/image_resizer/presentation/image_resizer_screen.dart';
 import 'package:image_to_pdf/features/image_to_pdf/presentation/image_to_pdf_screen.dart';
+import 'package:image_to_pdf/features/image_tools/presentation/image_tools_screen.dart';
 import 'package:image_to_pdf/features/pdf_tools/presentation/pdf_tools_screen.dart';
 import 'package:image_to_pdf/features/settings/presentation/settings_screen.dart';
 import 'package:image_to_pdf/main.dart';
@@ -145,7 +146,7 @@ void main() {
         ProviderScope(
           child: MaterialApp(
             home: DashboardScreen(
-              onNavigate: (_) {},
+              onNavigate: (_, {subTab = 0}) {},
               onQuickImport: (_) {},
             ),
           ),
@@ -253,6 +254,11 @@ void main() {
       await tester.tap(find.text('To PDF'));
       await tester.pumpAndSettle();
       expect(find.byType(ImageToPdfScreen), findsOneWidget);
+
+      // Tap 'Image Tools' in mobile bottom navigation bar
+      await tester.tap(find.text('Image Tools'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ImageToolsScreen), findsOneWidget);
 
       // Tap 'Convert'
       await tester.tap(find.text('Convert'));
