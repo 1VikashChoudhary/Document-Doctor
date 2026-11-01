@@ -235,34 +235,44 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
     }
   }
 
-  // 7. Save Single Digital Photo
+  // 7. Process Single Digital Photo (saved if requested or in single photo mode)
   final singlePhotoExt = config.exportFormat.toLowerCase() == 'png' ? 'png' : 'jpg';
-  final singlePhotoPath = FileUtils.getSafeUniquePath(
-    params.outputDirectory,
-    '${params.outputBaseName}_single',
-    singlePhotoExt,
-  );
+  final shouldSaveSinglePhoto = config.paperSize.isSinglePhoto || config.exportSinglePhoto;
+  String? singlePhotoPath;
+  Uint8List? singlePhotoBytes;
+  int singlePhotoBytesLength = 0;
 
-  Uint8List singlePhotoBytes;
-  if (singlePhotoExt == 'png') {
-    singlePhotoBytes = Uint8List.fromList(img.encodePng(singlePhoto));
-  } else {
-    int quality = 98;
-    singlePhotoBytes = Uint8List.fromList(img.encodeJpg(singlePhoto, quality: quality));
+  if (shouldSaveSinglePhoto || config.exportPdfSheet) {
+    late Uint8List encoded;
+    if (singlePhotoExt == 'png') {
+      encoded = Uint8List.fromList(img.encodePng(singlePhoto));
+    } else {
+      int quality = 98;
+      encoded = Uint8List.fromList(img.encodeJpg(singlePhoto, quality: quality));
 
-    // If user specified an online portal target KB limit, refine quality
-    if (config.exportTargetKb != null && config.exportTargetKb! > 0) {
-      final targetBytes = config.exportTargetKb! * 1024;
-      while (singlePhotoBytes.lengthInBytes > targetBytes && quality > 40) {
-        quality -= 5;
-        singlePhotoBytes = Uint8List.fromList(img.encodeJpg(singlePhoto, quality: quality));
+      // If user specified an online portal target KB limit, refine quality
+      if (config.exportTargetKb != null && config.exportTargetKb! > 0) {
+        final targetBytes = config.exportTargetKb! * 1024;
+        while (encoded.lengthInBytes > targetBytes && quality > 40) {
+          quality -= 5;
+          encoded = Uint8List.fromList(img.encodeJpg(singlePhoto, quality: quality));
+        }
       }
+    }
+    singlePhotoBytes = encoded;
+    singlePhotoBytesLength = encoded.lengthInBytes;
+
+    if (shouldSaveSinglePhoto) {
+      singlePhotoPath = FileUtils.getSafeUniquePath(
+        params.outputDirectory,
+        '${params.outputBaseName}_single',
+        singlePhotoExt,
+      );
+      await File(singlePhotoPath).writeAsBytes(encoded);
     }
   }
 
-  await File(singlePhotoPath).writeAsBytes(singlePhotoBytes);
-
-  // 8. If Paper Sheet Layout is selected, generate Grid Image and PDF
+  // 8. If Paper Sheet Layout is selected, generate Grid Image (Default) and optional PDF
   String? printSheetImagePath;
   String? printSheetPdfPath;
   int printSheetImageBytes = 0;
@@ -276,7 +286,7 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
     );
     totalPhotoCount = grid.totalPhotos;
 
-    // Raster Grid Image (at same DPI)
+    // Raster Grid Image (at same DPI) - Default primary export
     final paperWPx = ((grid.paperWidthMm * config.dpi) / 25.4).round();
     final paperHPx = ((grid.paperHeightMm * config.dpi) / 25.4).round();
     final spacingPx = ((grid.spacingMm * config.dpi) / 25.4).round();
@@ -317,69 +327,71 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
     await File(printSheetImagePath).writeAsBytes(sheetBytes);
     printSheetImageBytes = sheetBytes.lengthInBytes;
 
-    // 9. Generate 1:1 Scale Print-Ready PDF with exact millimeter layout
-    try {
-      final pdf = pw.Document();
-      final pdfPageFormat = PdfPageFormat(
-        grid.paperWidthMm * PdfPageFormat.mm,
-        grid.paperHeightMm * PdfPageFormat.mm,
-        marginAll: 0,
-      );
+    // 9. Generate 1:1 Scale Print-Ready PDF ONLY if explicitly enabled
+    if (config.exportPdfSheet && singlePhotoBytes != null) {
+      try {
+        final pdf = pw.Document();
+        final pdfPageFormat = PdfPageFormat(
+          grid.paperWidthMm * PdfPageFormat.mm,
+          grid.paperHeightMm * PdfPageFormat.mm,
+          marginAll: 0,
+        );
 
-      final pdfSinglePhotoImage = pw.MemoryImage(singlePhotoBytes);
-      final photoWMm = config.effectiveWidthMm;
-      final photoHMm = config.effectiveHeightMm;
-      final totalGridWMm = grid.cols * photoWMm + (grid.cols - 1) * grid.spacingMm;
-      final totalGridHMm = grid.rows * photoHMm + (grid.rows - 1) * grid.spacingMm;
-      final startXMm = (grid.paperWidthMm - totalGridWMm) / 2;
-      final startYMm = (grid.paperHeightMm - totalGridHMm) / 2;
+        final pdfSinglePhotoImage = pw.MemoryImage(singlePhotoBytes);
+        final photoWMm = config.effectiveWidthMm;
+        final photoHMm = config.effectiveHeightMm;
+        final totalGridWMm = grid.cols * photoWMm + (grid.cols - 1) * grid.spacingMm;
+        final totalGridHMm = grid.rows * photoHMm + (grid.rows - 1) * grid.spacingMm;
+        final startXMm = (grid.paperWidthMm - totalGridWMm) / 2;
+        final startYMm = (grid.paperHeightMm - totalGridHMm) / 2;
 
-      pdf.addPage(
-        pw.Page(
-          pageFormat: pdfPageFormat,
-          build: (pw.Context context) {
-            return pw.Stack(
-              children: [
-                for (int r = 0; r < grid.rows; r++)
-                  for (int c = 0; c < grid.cols; c++)
-                    pw.Positioned(
-                      left: (startXMm + c * (photoWMm + grid.spacingMm)) *
-                          PdfPageFormat.mm,
-                      top: (startYMm + r * (photoHMm + grid.spacingMm)) *
-                          PdfPageFormat.mm,
-                      child: pw.Container(
-                        width: photoWMm * PdfPageFormat.mm,
-                        height: photoHMm * PdfPageFormat.mm,
-                        decoration: config.drawCutLines
-                            ? pw.BoxDecoration(
-                                border: pw.Border.all(
-                                  color: PdfColors.grey400,
-                                  width: 0.5,
-                                ),
-                              )
-                            : null,
-                        child: pw.Image(
-                          pdfSinglePhotoImage,
-                          fit: pw.BoxFit.fill,
+        pdf.addPage(
+          pw.Page(
+            pageFormat: pdfPageFormat,
+            build: (pw.Context context) {
+              return pw.Stack(
+                children: [
+                  for (int r = 0; r < grid.rows; r++)
+                    for (int c = 0; c < grid.cols; c++)
+                      pw.Positioned(
+                        left: (startXMm + c * (photoWMm + grid.spacingMm)) *
+                            PdfPageFormat.mm,
+                        top: (startYMm + r * (photoHMm + grid.spacingMm)) *
+                            PdfPageFormat.mm,
+                        child: pw.Container(
+                          width: photoWMm * PdfPageFormat.mm,
+                          height: photoHMm * PdfPageFormat.mm,
+                          decoration: config.drawCutLines
+                              ? pw.BoxDecoration(
+                                  border: pw.Border.all(
+                                    color: PdfColors.grey400,
+                                    width: 0.5,
+                                  ),
+                                )
+                              : null,
+                          child: pw.Image(
+                            pdfSinglePhotoImage,
+                            fit: pw.BoxFit.fill,
+                          ),
                         ),
                       ),
-                    ),
-              ],
-            );
-          },
-        ),
-      );
+                ],
+              );
+            },
+          ),
+        );
 
-      printSheetPdfPath = FileUtils.getSafeUniquePath(
-        params.outputDirectory,
-        '${params.outputBaseName}_print_sheet_${config.paperSize.id}',
-        'pdf',
-      );
-      final pdfBytes = await pdf.save();
-      await File(printSheetPdfPath).writeAsBytes(pdfBytes);
-      printSheetPdfBytes = pdfBytes.lengthInBytes;
-    } catch (e) {
-      debugPrint('Error generating print-ready PDF: $e');
+        printSheetPdfPath = FileUtils.getSafeUniquePath(
+          params.outputDirectory,
+          '${params.outputBaseName}_print_sheet_${config.paperSize.id}',
+          'pdf',
+        );
+        final pdfBytes = await pdf.save();
+        await File(printSheetPdfPath).writeAsBytes(pdfBytes);
+        printSheetPdfBytes = pdfBytes.lengthInBytes;
+      } catch (e) {
+        debugPrint('Error generating print-ready PDF: $e');
+      }
     }
   }
 
@@ -392,7 +404,7 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
     photoWidthPx: targetW,
     photoHeightPx: targetH,
     dpi: config.dpi,
-    singlePhotoBytes: singlePhotoBytes.lengthInBytes,
+    singlePhotoBytes: singlePhotoBytesLength,
     printSheetImageBytes: printSheetImageBytes,
     printSheetPdfBytes: printSheetPdfBytes,
     duration: DateTime.now().difference(startTime),

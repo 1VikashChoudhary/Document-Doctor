@@ -139,6 +139,39 @@ void main() {
       );
       expect(configWithWarmth.hasColorAdjustments, isTrue);
     });
+
+    test('PassportConfig defaults to exporting only High-Res Print Grid Sheet', () {
+      final defaultPreset = PassportPreset.defaultPresets.first;
+      final defaultPaper = PaperSizePreset.defaultPaperSizes[1]; // 4R sheet
+      final tone = StudioBackgroundTone.defaultTones.first;
+
+      final config = PassportConfig(
+        preset: defaultPreset,
+        paperSize: defaultPaper,
+        backgroundTone: tone,
+      );
+
+      // Default: only print sheet is generated, optional single photo and PDF are false
+      expect(config.exportSinglePhoto, isFalse);
+      expect(config.exportPdfSheet, isFalse);
+    });
+
+    test('PassportConfig allows opting into single photo and PDF exports', () {
+      final defaultPreset = PassportPreset.defaultPresets.first;
+      final defaultPaper = PaperSizePreset.defaultPaperSizes[1];
+      final tone = StudioBackgroundTone.defaultTones.first;
+
+      final config = PassportConfig(
+        preset: defaultPreset,
+        paperSize: defaultPaper,
+        backgroundTone: tone,
+        exportSinglePhoto: true,
+        exportPdfSheet: true,
+      );
+
+      expect(config.exportSinglePhoto, isTrue);
+      expect(config.exportPdfSheet, isTrue);
+    });
   });
 
   group('AppSettings Passport Paper Size Preference Tests', () {

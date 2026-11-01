@@ -62,6 +62,8 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
   bool _showColorAdjustments = false;
 
   int? _targetKb; // optional target KB for digital online portals
+  bool _exportSinglePhoto = false; // Optional single photo when grid sheet is selected
+  bool _exportPdfSheet = false; // Optional PDF sheet when grid sheet is selected
 
   final TextEditingController _customWidthController =
       TextEditingController(text: '35.0');
@@ -285,6 +287,8 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
       contrast: _contrast,
       saturation: _saturation,
       warmth: _warmth,
+      exportSinglePhoto: _exportSinglePhoto,
+      exportPdfSheet: _exportPdfSheet,
     );
 
     final baseName = FileUtils.getFileNameWithoutExtension(_loadedImage!.name);
@@ -457,7 +461,16 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                   ),
                   child: Column(
                     children: [
-                      if (result.singlePhotoPath != null)
+                      if (result.printSheetImagePath != null)
+                        _buildFileRow(
+                          icon: Icons.image_rounded,
+                          title: 'High-Res Print Grid Sheet (JPG)',
+                          subtitle:
+                              '${FileUtils.formatBytes(result.printSheetImageBytes)} • ${result.dpi} DPI ready for photo lab print',
+                          onTap: () => OpenFilex.open(result.printSheetImagePath!),
+                        ),
+                      if (result.singlePhotoPath != null) ...[
+                        if (result.printSheetImagePath != null) const Divider(height: 16),
                         _buildFileRow(
                           icon: Icons.person_rounded,
                           title: 'Single Digital Photo',
@@ -465,24 +478,16 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                               '${FileUtils.formatBytes(result.singlePhotoBytes)} • Ready for official portal upload',
                           onTap: () => OpenFilex.open(result.singlePhotoPath!),
                         ),
+                      ],
                       if (result.printSheetPdfPath != null) ...[
-                        const Divider(height: 16),
+                        if (result.printSheetImagePath != null || result.singlePhotoPath != null)
+                          const Divider(height: 16),
                         _buildFileRow(
                           icon: Icons.picture_as_pdf_rounded,
                           title: '1:1 Print-Ready PDF Sheet',
                           subtitle:
                               '${FileUtils.formatBytes(result.printSheetPdfBytes)} • Perfect physical scale on photo paper',
                           onTap: () => OpenFilex.open(result.printSheetPdfPath!),
-                        ),
-                      ],
-                      if (result.printSheetImagePath != null) ...[
-                        const Divider(height: 16),
-                        _buildFileRow(
-                          icon: Icons.image_rounded,
-                          title: 'High-Res Print Grid Sheet (JPG)',
-                          subtitle:
-                              '${FileUtils.formatBytes(result.printSheetImageBytes)} • 300 DPI ready for photo lab print',
-                          onTap: () => OpenFilex.open(result.printSheetImagePath!),
                         ),
                       ],
                     ],
@@ -499,10 +504,14 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
               icon: const Icon(Icons.folder_open_rounded, size: 18),
               label: const Text('Open Folder'),
             ),
-            if (result.printSheetPdfPath != null || result.singlePhotoPath != null)
+            if (result.printSheetImagePath != null ||
+                result.printSheetPdfPath != null ||
+                result.singlePhotoPath != null)
               TextButton.icon(
                 onPressed: () {
-                  final sharePath = result.printSheetPdfPath ?? result.singlePhotoPath!;
+                  final sharePath = result.printSheetImagePath ??
+                      result.printSheetPdfPath ??
+                      result.singlePhotoPath!;
                   FileService.shareFile(sharePath);
                 },
                 icon: const Icon(Icons.share_rounded, size: 18),
@@ -1739,6 +1748,67 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
               ),
             ],
           ),
+
+          if (!_selectedPaperSize.isSinglePhoto) ...[
+            const SizedBox(height: 14),
+            Material(
+              type: MaterialType.transparency,
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 6),
+                shape: const Border(),
+                collapsedShape: const Border(),
+                dense: true,
+                title: const Text(
+                  'Additional Output Files (Optional)',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  _exportSinglePhoto && _exportPdfSheet
+                      ? 'Also exporting: Single Photo & PDF Sheet'
+                      : _exportSinglePhoto
+                          ? 'Also exporting: Single Photo'
+                          : _exportPdfSheet
+                              ? 'Also exporting: PDF Sheet'
+                              : 'Default: High-Res Print Grid Sheet only',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+                children: [
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: _exportSinglePhoto,
+                    onChanged: (val) => setState(() => _exportSinglePhoto = val ?? false),
+                    title: const Text(
+                      'Also export Single Digital Photo',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'Standalone cropped single photo for online portal uploads',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: _exportPdfSheet,
+                    onChanged: (val) => setState(() => _exportPdfSheet = val ?? false),
+                    title: const Text(
+                      'Also export 1:1 Print-Ready PDF Sheet',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'Vector scaled PDF document for paper printing',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           const SizedBox(height: 24),
 

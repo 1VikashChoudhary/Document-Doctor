@@ -355,6 +355,8 @@ class PassportConfig {
   final double contrast; // -50.0 to +50.0, default 0.0
   final double saturation; // -50.0 to +50.0, default 0.0
   final double warmth; // -50.0 to +50.0, default 0.0
+  final bool exportSinglePhoto; // Optional export of single cropped photo when grid sheet is selected
+  final bool exportPdfSheet; // Optional export of 1:1 scale PDF print document
 
   const PassportConfig({
     required this.preset,
@@ -373,6 +375,8 @@ class PassportConfig {
     this.contrast = 0.0,
     this.saturation = 0.0,
     this.warmth = 0.0,
+    this.exportSinglePhoto = false,
+    this.exportPdfSheet = false,
   });
 
   bool get hasColorAdjustments =>
@@ -405,6 +409,8 @@ class PassportConfig {
     double? contrast,
     double? saturation,
     double? warmth,
+    bool? exportSinglePhoto,
+    bool? exportPdfSheet,
   }) {
     return PassportConfig(
       preset: preset ?? this.preset,
@@ -423,6 +429,8 @@ class PassportConfig {
       contrast: contrast ?? this.contrast,
       saturation: saturation ?? this.saturation,
       warmth: warmth ?? this.warmth,
+      exportSinglePhoto: exportSinglePhoto ?? this.exportSinglePhoto,
+      exportPdfSheet: exportPdfSheet ?? this.exportPdfSheet,
     );
   }
 }
