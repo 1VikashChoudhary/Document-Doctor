@@ -7,6 +7,7 @@ import '../../../core/services/file_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../common/widgets/app_card.dart';
+import '../../passport_photo/domain/models/passport_preset.dart';
 import '../data/settings_controller.dart';
 
 final cacheSizeProvider = FutureProvider.autoDispose<int>((ref) async {
@@ -284,6 +285,53 @@ class SettingsScreen extends ConsumerWidget {
                           ref.read(settingsProvider.notifier).setAutoOpen(v),
                       contentPadding: EdgeInsets.zero,
                     ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Passport Studio Defaults Section
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.defaultPassportPaperSize,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.defaultPassportPaperSizeSubtitle,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(settings.defaultPassportPaperSize),
+                    initialValue: settings.defaultPassportPaperSize,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    items: PaperSizePreset.defaultPaperSizes.map((paper) {
+                      return DropdownMenuItem<String>(
+                        value: paper.id,
+                        child: Text(
+                          paper.name,
+                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        ref.read(settingsProvider.notifier).setDefaultPassportPaperSize(val);
+                      }
+                    },
                   ),
                 ],
               ),

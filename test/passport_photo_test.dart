@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_to_pdf/features/passport_photo/domain/models/passport_preset.dart';
+import 'package:image_to_pdf/features/settings/data/settings_controller.dart';
 
 void main() {
   group('PassportPreset Tests', () {
@@ -82,6 +83,85 @@ void main() {
       expect(grid.totalPhotos, 1);
       expect(grid.cols, 1);
       expect(grid.rows, 1);
+    });
+
+    test('PaperSizePreset supports value equality', () {
+      const p1 = PaperSizePreset(
+        id: 'photo_4r',
+        name: '4x6',
+        widthMm: 101.6,
+        heightMm: 152.4,
+        description: 'Test',
+      );
+      const p2 = PaperSizePreset(
+        id: 'photo_4r',
+        name: 'Different Name',
+        widthMm: 100,
+        heightMm: 150,
+        description: 'Other',
+      );
+      expect(p1, equals(p2));
+      expect(p1.hashCode, equals(p2.hashCode));
+    });
+
+    test('PassportConfig hasColorAdjustments correctly reports adjustment state', () {
+      final defaultPreset = PassportPreset.defaultPresets.first;
+      final defaultPaper = PaperSizePreset.defaultPaperSizes[1];
+      final tone = StudioBackgroundTone.defaultTones.first;
+
+      final configNoAdjust = PassportConfig(
+        preset: defaultPreset,
+        paperSize: defaultPaper,
+        backgroundTone: tone,
+        dpi: 300,
+        brightness: 0.0,
+        contrast: 0.0,
+        saturation: 0.0,
+        warmth: 0.0,
+      );
+      expect(configNoAdjust.hasColorAdjustments, isFalse);
+
+      final configWithBrightness = PassportConfig(
+        preset: defaultPreset,
+        paperSize: defaultPaper,
+        backgroundTone: tone,
+        dpi: 300,
+        brightness: 12.0,
+      );
+      expect(configWithBrightness.hasColorAdjustments, isTrue);
+
+      final configWithWarmth = PassportConfig(
+        preset: defaultPreset,
+        paperSize: defaultPaper,
+        backgroundTone: tone,
+        dpi: 300,
+        warmth: -5.0,
+      );
+      expect(configWithWarmth.hasColorAdjustments, isTrue);
+    });
+  });
+
+  group('AppSettings Passport Paper Size Preference Tests', () {
+    test('Defaults to photo_4r paper size', () {
+      const settings = AppSettings();
+      expect(settings.defaultPassportPaperSize, 'photo_4r');
+    });
+
+    test('Serializes and deserializes defaultPassportPaperSize correctly', () {
+      final json = const AppSettings(
+        defaultPassportPaperSize: 'sheet_a4',
+      ).toJson();
+
+      expect(json['defaultPassportPaperSize'], 'sheet_a4');
+
+      final restored = AppSettings.fromJson(json);
+      expect(restored.defaultPassportPaperSize, 'sheet_a4');
+    });
+
+    test('copyWith updates defaultPassportPaperSize', () {
+      const settings = AppSettings();
+      final updated = settings.copyWith(defaultPassportPaperSize: 'photo_5r');
+      expect(updated.defaultPassportPaperSize, 'photo_5r');
     });
   });
 }

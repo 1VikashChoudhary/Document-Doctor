@@ -123,6 +123,14 @@ class PassportPreset {
     heightMm: 45.0,
     description: 'User-specified exact physical width and height',
   );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PassportPreset && other.id == id);
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 /// Paper specifications for printing sheets.
@@ -248,6 +256,14 @@ class PaperSizePreset {
       );
     }
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PaperSizePreset && other.id == id);
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 /// Result of a paper grid layout calculation.
@@ -335,6 +351,10 @@ class PassportConfig {
   final String exportFormat; // 'jpg' or 'png'
   final int? exportTargetKb; // optional target KB for online portals
   final Rect cropRect; // Normalized (0.0 to 1.0) relative to rotated image bounds
+  final double brightness; // -50.0 to +50.0, default 0.0
+  final double contrast; // -50.0 to +50.0, default 0.0
+  final double saturation; // -50.0 to +50.0, default 0.0
+  final double warmth; // -50.0 to +50.0, default 0.0
 
   const PassportConfig({
     required this.preset,
@@ -349,7 +369,14 @@ class PassportConfig {
     this.exportFormat = 'jpg',
     this.exportTargetKb,
     this.cropRect = const Rect.fromLTWH(0.1, 0.05, 0.8, 0.9),
+    this.brightness = 0.0,
+    this.contrast = 0.0,
+    this.saturation = 0.0,
+    this.warmth = 0.0,
   });
+
+  bool get hasColorAdjustments =>
+      brightness != 0.0 || contrast != 0.0 || saturation != 0.0 || warmth != 0.0;
 
   double get effectiveWidthMm =>
       preset.id == 'custom' ? customWidthMm : preset.widthMm;
@@ -374,6 +401,10 @@ class PassportConfig {
     String? exportFormat,
     int? exportTargetKb,
     Rect? cropRect,
+    double? brightness,
+    double? contrast,
+    double? saturation,
+    double? warmth,
   }) {
     return PassportConfig(
       preset: preset ?? this.preset,
@@ -388,6 +419,10 @@ class PassportConfig {
       exportFormat: exportFormat ?? this.exportFormat,
       exportTargetKb: exportTargetKb ?? this.exportTargetKb,
       cropRect: cropRect ?? this.cropRect,
+      brightness: brightness ?? this.brightness,
+      contrast: contrast ?? this.contrast,
+      saturation: saturation ?? this.saturation,
+      warmth: warmth ?? this.warmth,
     );
   }
 }

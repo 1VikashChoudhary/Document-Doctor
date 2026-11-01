@@ -38,7 +38,7 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
   bool _showSheetPreview = false;
 
   PassportPreset _selectedPreset = PassportPreset.defaultPresets.first;
-  PaperSizePreset _selectedPaperSize = PaperSizePreset.defaultPaperSizes[1]; // 4x6" 4R
+  late PaperSizePreset _selectedPaperSize;
   StudioBackgroundTone _selectedTone = StudioBackgroundTone.defaultTones.first;
   int _selectedDpi = 300;
   bool _drawCutLines = true;
@@ -51,6 +51,13 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
   double _scaleStartZoom = 1.0;
   Offset _lastFocalPoint = Offset.zero;
 
+  // Color & Brightness Adjustments
+  double _brightness = 0.0; // -50.0 to +50.0
+  double _contrast = 0.0; // -50.0 to +50.0
+  double _saturation = 0.0; // -50.0 to +50.0
+  double _warmth = 0.0; // -50.0 to +50.0
+  bool _showColorAdjustments = false;
+
   int? _targetKb; // optional target KB for digital online portals
 
   final TextEditingController _customWidthController =
@@ -59,10 +66,100 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
       TextEditingController(text: '45.0');
 
   @override
+  void initState() {
+    super.initState();
+    final defaultPaperId = ref.read(settingsProvider).defaultPassportPaperSize;
+    _selectedPaperSize = PaperSizePreset.defaultPaperSizes.firstWhere(
+      (p) => p.id == defaultPaperId,
+      orElse: () => PaperSizePreset.defaultPaperSizes[1], // 4x6" 4R
+    );
+  }
+
+  @override
   void dispose() {
     _customWidthController.dispose();
     _customHeightController.dispose();
     super.dispose();
+  }
+
+  void _resetColors() {
+    setState(() {
+      _brightness = 0.0;
+      _contrast = 0.0;
+      _saturation = 0.0;
+      _warmth = 0.0;
+    });
+    HapticService.selection();
+  }
+
+  List<double> _buildColorFilterMatrix() {
+    final cFactor = _contrast >= 0
+        ? 1.0 + (_contrast / 50.0) * 0.8
+        : 1.0 + (_contrast / 50.0) * 0.5;
+    final cOff = 128.0 * (1.0 - cFactor);
+    final bOff = (_brightness / 50.0) * 80.0;
+    final wShift = (_warmth / 50.0) * 25.0;
+
+    final sFactor = _saturation >= 0
+        ? 1.0 + (_saturation / 50.0) * 1.0
+        : 1.0 + (_saturation / 50.0) * 1.0;
+    final invS = 1.0 - sFactor;
+
+    const lr = 0.299;
+    const lg = 0.587;
+    const lb = 0.114;
+
+    return <double>[
+      (invS * lr + sFactor) * cFactor, (invS * lg) * cFactor, (invS * lb) * cFactor, 0, cOff + bOff + wShift,
+      (invS * lr) * cFactor, (invS * lg + sFactor) * cFactor, (invS * lb) * cFactor, 0, cOff + bOff,
+      (invS * lr) * cFactor, (invS * lg) * cFactor, (invS * lb + sFactor) * cFactor, 0, cOff + bOff - wShift,
+      0, 0, 0, 1, 0,
+    ];
+  }
+
+  Widget _buildColorSlider({
+    required IconData icon,
+    required String label,
+    required double value,
+    required ValueChanged<double> onChanged,
+  }) {
+    final valInt = value.round();
+    final formattedVal = valInt > 0 ? '+$valInt' : '$valInt';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: AppColors.primaryBlue),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 78,
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+            ),
+          ),
+          Expanded(
+            child: Slider(
+              value: value,
+              min: -50.0,
+              max: 50.0,
+              divisions: 100,
+              label: formattedVal,
+              onChanged: onChanged,
+            ),
+          ),
+          SizedBox(
+            width: 36,
+            child: Text(
+              formattedVal,
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _pickImage() async {
@@ -90,6 +187,10 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
           _panOffset = Offset.zero;
           _rotationAngle = 0;
           _tiltDegrees = 0.0;
+          _brightness = 0.0;
+          _contrast = 0.0;
+          _saturation = 0.0;
+          _warmth = 0.0;
           _isLoading = false;
         });
         HapticService.selection();
@@ -105,6 +206,10 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
       _panOffset = Offset.zero;
       _rotationAngle = 0;
       _tiltDegrees = 0.0;
+      _brightness = 0.0;
+      _contrast = 0.0;
+      _saturation = 0.0;
+      _warmth = 0.0;
     });
     HapticService.selection();
   }
@@ -173,6 +278,10 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
       tiltDegrees: _tiltDegrees,
       exportTargetKb: _targetKb,
       cropRect: _calculateCropRect(),
+      brightness: _brightness,
+      contrast: _contrast,
+      saturation: _saturation,
+      warmth: _warmth,
     );
 
     final baseName = FileUtils.getFileNameWithoutExtension(_loadedImage!.name);
@@ -639,6 +748,7 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
   }
 
   Widget _buildPreviewAndViewportCard(ThemeData theme) {
+    final l10n = AppLocalizations.of(context);
     final aspect = _selectedPreset.id == 'custom'
         ? ((double.tryParse(_customWidthController.text) ?? 35.0) /
             (double.tryParse(_customHeightController.text) ?? 45.0))
@@ -782,6 +892,91 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
               ],
             ),
           ],
+          const SizedBox(height: 12),
+          Theme(
+            data: theme.copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              initiallyExpanded: _showColorAdjustments,
+              onExpansionChanged: (val) => setState(() => _showColorAdjustments = val),
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(top: 4, bottom: 8),
+              leading: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppColors.accentPurple.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.tune_rounded, size: 18, color: AppColors.accentPurple),
+              ),
+              title: Text(
+                l10n.lightingAndColor,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_brightness != 0 || _contrast != 0 || _saturation != 0 || _warmth != 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentPurple.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Text(
+                        'Modified',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.accentPurple,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _showColorAdjustments ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                    size: 20,
+                  ),
+                ],
+              ),
+              children: [
+                _buildColorSlider(
+                  icon: Icons.brightness_6_rounded,
+                  label: l10n.brightness,
+                  value: _brightness,
+                  onChanged: (val) => setState(() => _brightness = val),
+                ),
+                _buildColorSlider(
+                  icon: Icons.contrast_rounded,
+                  label: l10n.contrast,
+                  value: _contrast,
+                  onChanged: (val) => setState(() => _contrast = val),
+                ),
+                _buildColorSlider(
+                  icon: Icons.color_lens_outlined,
+                  label: l10n.saturation,
+                  value: _saturation,
+                  onChanged: (val) => setState(() => _saturation = val),
+                ),
+                _buildColorSlider(
+                  icon: Icons.wb_sunny_outlined,
+                  label: l10n.warmth,
+                  value: _warmth,
+                  onChanged: (val) => setState(() => _warmth = val),
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: (_brightness != 0 || _contrast != 0 || _saturation != 0 || _warmth != 0)
+                        ? _resetColors
+                        : null,
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: Text(l10n.resetColors, style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -862,9 +1057,12 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                     child: SizedBox(
                       width: isRotated90 ? dispH : dispW,
                       height: isRotated90 ? dispW : dispH,
-                      child: Image.file(
-                        File(_loadedImage!.path),
-                        fit: BoxFit.fill,
+                      child: ColorFiltered(
+                        colorFilter: ColorFilter.matrix(_buildColorFilterMatrix()),
+                        child: Image.file(
+                          File(_loadedImage!.path),
+                          fit: BoxFit.fill,
+                        ),
                       ),
                     ),
                   ),
@@ -975,9 +1173,12 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                             child: ClipRect(
                               child: Transform.rotate(
                                 angle: (_rotationAngle + _tiltDegrees) * math.pi / 180,
-                                child: Image.file(
-                                  File(_loadedImage!.path),
-                                  fit: BoxFit.cover,
+                                child: ColorFiltered(
+                                  colorFilter: ColorFilter.matrix(_buildColorFilterMatrix()),
+                                  child: Image.file(
+                                    File(_loadedImage!.path),
+                                    fit: BoxFit.cover,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1082,12 +1283,82 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
           const SizedBox(height: 18),
 
           // 2. Paper Size & Print Grid
-          const Text(
-            'Paper Size / Output Layout',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Paper Size / Output Layout',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              Consumer(
+                builder: (context, ref, _) {
+                  final defaultPaperId =
+                      ref.watch(settingsProvider).defaultPassportPaperSize;
+                  final isCurrentDefault =
+                      _selectedPaperSize.id == defaultPaperId;
+                  final l10n = AppLocalizations.of(context);
+                  return Tooltip(
+                    message: isCurrentDefault
+                        ? '${_selectedPaperSize.name} is saved as default'
+                        : 'Set ${_selectedPaperSize.name} as default paper size',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: isCurrentDefault
+                          ? null
+                          : () {
+                              ref
+                                  .read(settingsProvider.notifier)
+                                  .setDefaultPassportPaperSize(_selectedPaperSize.id);
+                              HapticService.selection();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '${_selectedPaperSize.name} saved as default paper size',
+                                  ),
+                                  duration: const Duration(seconds: 2),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isCurrentDefault
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              size: 16,
+                              color: isCurrentDefault
+                                  ? AppColors.warningOrange
+                                  : theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isCurrentDefault ? 'Default' : l10n.setAsDefault,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: isCurrentDefault
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: isCurrentDefault
+                                    ? AppColors.warningOrange
+                                    : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           DropdownButtonFormField<PaperSizePreset>(
+            key: ValueKey(_selectedPaperSize.id),
             initialValue: _selectedPaperSize,
             isExpanded: true,
             decoration: InputDecoration(

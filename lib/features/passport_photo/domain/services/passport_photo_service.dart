@@ -208,6 +208,17 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
     interpolation: img.Interpolation.cubic,
   );
 
+  // 5.5. Apply Color, Brightness & Contrast Adjustments
+  if (config.hasColorAdjustments) {
+    singlePhoto = _applyColorAdjustments(
+      singlePhoto,
+      brightness: config.brightness,
+      contrast: config.contrast,
+      saturation: config.saturation,
+      warmth: config.warmth,
+    );
+  }
+
   // 6. Studio Background Tone Adjustment
   if (!config.backgroundTone.isOriginal && config.backgroundTone.color != null) {
     final toneColor = config.backgroundTone.color!;
@@ -432,6 +443,55 @@ img.Image _applyStudioToneLeveling(img.Image input, int targetR, int targetG, in
           output.setPixelRgb(x, y, newR, newG, newB);
         }
       }
+    }
+  }
+
+  return output;
+}
+
+/// Applies brightness, contrast, saturation, and color warmth to photographic image.
+img.Image _applyColorAdjustments(
+  img.Image input, {
+  required double brightness, // -50.0 to +50.0
+  required double contrast,   // -50.0 to +50.0
+  required double saturation, // -50.0 to +50.0
+  required double warmth,     // -50.0 to +50.0
+}) {
+  final output = img.Image.from(input);
+  final w = output.width;
+  final h = output.height;
+
+  final bOffset = (brightness / 50.0) * 80.0;
+  final cFactor = contrast >= 0
+      ? 1.0 + (contrast / 50.0) * 0.8
+      : 1.0 + (contrast / 50.0) * 0.5;
+  final sFactor = saturation >= 0
+      ? 1.0 + (saturation / 50.0) * 1.0
+      : 1.0 + (saturation / 50.0) * 1.0;
+  final wShift = (warmth / 50.0) * 25.0;
+
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < w; x++) {
+      final p = output.getPixel(x, y);
+
+      // Contrast & Brightness & Warmth
+      var r = (p.r - 128) * cFactor + 128 + bOffset + wShift;
+      var g = (p.g - 128) * cFactor + 128 + bOffset;
+      var b = (p.b - 128) * cFactor + 128 + bOffset - wShift;
+
+      // Saturation
+      if (sFactor != 1.0) {
+        final lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        r = lum + (r - lum) * sFactor;
+        g = lum + (g - lum) * sFactor;
+        b = lum + (b - lum) * sFactor;
+      }
+
+      final finalR = r.round().clamp(0, 255);
+      final finalG = g.round().clamp(0, 255);
+      final finalB = b.round().clamp(0, 255);
+
+      output.setPixelRgb(x, y, finalR, finalG, finalB);
     }
   }
 

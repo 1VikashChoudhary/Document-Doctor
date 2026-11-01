@@ -14,6 +14,7 @@ class AppSettings {
   final bool hasAcceptedDisclaimer;
   final int successfulConversionsCount;
   final String languageCode;
+  final String defaultPassportPaperSize;
 
   const AppSettings({
     this.themeMode = ThemeMode.system,
@@ -23,6 +24,7 @@ class AppSettings {
     this.hasAcceptedDisclaimer = false,
     this.successfulConversionsCount = 0,
     this.languageCode = 'system',
+    this.defaultPassportPaperSize = 'photo_4r',
   });
 
   AppSettings copyWith({
@@ -33,6 +35,7 @@ class AppSettings {
     bool? hasAcceptedDisclaimer,
     int? successfulConversionsCount,
     String? languageCode,
+    String? defaultPassportPaperSize,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -47,6 +50,8 @@ class AppSettings {
       successfulConversionsCount:
           successfulConversionsCount ?? this.successfulConversionsCount,
       languageCode: languageCode ?? this.languageCode,
+      defaultPassportPaperSize:
+          defaultPassportPaperSize ?? this.defaultPassportPaperSize,
     );
   }
 
@@ -58,6 +63,7 @@ class AppSettings {
     'hasAcceptedDisclaimer': hasAcceptedDisclaimer,
     'successfulConversionsCount': successfulConversionsCount,
     'languageCode': languageCode,
+    'defaultPassportPaperSize': defaultPassportPaperSize,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -77,6 +83,8 @@ class AppSettings {
       successfulConversionsCount:
           json['successfulConversionsCount'] as int? ?? 0,
       languageCode: json['languageCode'] as String? ?? 'system',
+      defaultPassportPaperSize:
+          json['defaultPassportPaperSize'] as String? ?? 'photo_4r',
     );
   }
 }
@@ -180,6 +188,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void setLanguageCode(String code) {
     state = state.copyWith(languageCode: code);
+    SettingsRepository.saveSettings(state);
+  }
+
+  void setDefaultPassportPaperSize(String id) {
+    state = state.copyWith(defaultPassportPaperSize: id);
     SettingsRepository.saveSettings(state);
   }
 

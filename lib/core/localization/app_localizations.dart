@@ -40,6 +40,16 @@ class AppLocalizations {
       'passportPhoto': 'Passport Photo',
       'passportPhotoStudio': 'Passport & ID Photo Studio',
       'passport': 'Passport',
+      'defaultPassportPaperSize': 'Default Passport Paper Size',
+      'defaultPassportPaperSizeSubtitle': 'Default paper layout for passport and ID print sheets',
+      'lightingAndColor': 'Lighting & Color Adjustments',
+      'brightness': 'Brightness',
+      'contrast': 'Contrast',
+      'saturation': 'Color Saturation',
+      'warmth': 'Color Warmth',
+      'resetColors': 'Reset Colors',
+      'setAsDefault': 'Set as Default',
+      'defaultPageSize': 'Default Page Size',
       'history': 'History',
       'settings': 'Settings',
       'about': 'About',
@@ -113,6 +123,16 @@ class AppLocalizations {
       'passportPhoto': 'पासपोर्ट फोटो',
       'passportPhotoStudio': 'पासपोर्ट एवं आईडी फोटो स्टूडियो',
       'passport': 'पासपोर्ट',
+      'defaultPassportPaperSize': 'डिफ़ॉल्ट पासपोर्ट पेपर साइज़',
+      'defaultPassportPaperSizeSubtitle': 'पासपोर्ट प्रिंट शीट के लिए डिफ़ॉल्ट लेआउट',
+      'lightingAndColor': 'लाइटिंग एवं कलर समायोजन',
+      'brightness': 'ब्राइटनेस (चमक)',
+      'contrast': 'कंट्रास्ट',
+      'saturation': 'कलर संतृप्ति (Saturation)',
+      'warmth': 'कलर वॉर्मथ (तापमान)',
+      'resetColors': 'कलर रीसेट करें',
+      'setAsDefault': 'डिफ़ॉल्ट बनाएं',
+      'defaultPageSize': 'डिफ़ॉल्ट पेज साइज़',
       'history': 'इतिहास',
       'settings': 'सेटिंग्स',
       'about': 'ऐप परिचय',
@@ -186,6 +206,16 @@ class AppLocalizations {
       'passportPhoto': 'Foto de pasaporte',
       'passportPhotoStudio': 'Estudio de fotos para pasaporte e identificación',
       'passport': 'Pasaporte',
+      'defaultPassportPaperSize': 'Tamaño de papel de pasaporte predeterminado',
+      'defaultPassportPaperSizeSubtitle': 'Diseño de papel predeterminado para fotos de pasaporte',
+      'lightingAndColor': 'Ajustes de iluminación y color',
+      'brightness': 'Brillo',
+      'contrast': 'Contraste',
+      'saturation': 'Saturación',
+      'warmth': 'Calidez',
+      'resetColors': 'Restablecer colores',
+      'setAsDefault': 'Establecer predeterminado',
+      'defaultPageSize': 'Tamaño predeterminado',
       'history': 'Historial',
       'settings': 'Ajustes',
       'about': 'Acerca de',
@@ -259,6 +289,16 @@ class AppLocalizations {
       'passportPhoto': 'Photo de passeport',
       'passportPhotoStudio': 'Studio photo passeport & identité',
       'passport': 'Passeport',
+      'defaultPassportPaperSize': 'Format de papier passeport par défaut',
+      'defaultPassportPaperSizeSubtitle': 'Disposition par défaut pour les planches photos',
+      'lightingAndColor': 'Ajustements de lumière et couleur',
+      'brightness': 'Luminosité',
+      'contrast': 'Contraste',
+      'saturation': 'Saturation',
+      'warmth': 'Chaleur',
+      'resetColors': 'Réinitialiser couleurs',
+      'setAsDefault': 'Définir par défaut',
+      'defaultPageSize': 'Format par défaut',
       'history': 'Historique',
       'settings': 'Paramètres',
       'about': 'À propos',
@@ -332,6 +372,16 @@ class AppLocalizations {
       'passportPhoto': 'Passfoto',
       'passportPhotoStudio': 'Pass- & Ausweisfoto-Studio',
       'passport': 'Passfoto',
+      'defaultPassportPaperSize': 'Standard-Passfoto-Papierformat',
+      'defaultPassportPaperSizeSubtitle': 'Standard-Papierlayout für Passfoto-Druckbögen',
+      'lightingAndColor': 'Beleuchtungs- & Farbanpassung',
+      'brightness': 'Helligkeit',
+      'contrast': 'Kontrast',
+      'saturation': 'Sättigung',
+      'warmth': 'Wärme',
+      'resetColors': 'Farben zurücksetzen',
+      'setAsDefault': 'Als Standard festlegen',
+      'defaultPageSize': 'Standardgröße',
       'history': 'Verlauf',
       'settings': 'Einstellungen',
       'about': 'Über',
@@ -405,6 +455,16 @@ class AppLocalizations {
       'passportPhoto': '証明写真',
       'passportPhotoStudio': 'パスポート・身分証写真スタジオ',
       'passport': 'パスポート',
+      'defaultPassportPaperSize': '既定の証明写真用紙サイズ',
+      'defaultPassportPaperSizeSubtitle': '印刷シート用の標準用紙レイアウト',
+      'lightingAndColor': '明るさ・色調整',
+      'brightness': '明るさ',
+      'contrast': 'コントラスト',
+      'saturation': '彩度',
+      'warmth': '色温度（暖かみ）',
+      'resetColors': '色をリセット',
+      'setAsDefault': '既定に設定',
+      'defaultPageSize': '既定のサイズ',
       'history': '履歴',
       'settings': '設定',
       'about': '情報',
@@ -485,6 +545,16 @@ class AppLocalizations {
   String get passportPhoto => translate('passportPhoto');
   String get passportPhotoStudio => translate('passportPhotoStudio');
   String get passport => translate('passport');
+  String get defaultPassportPaperSize => translate('defaultPassportPaperSize');
+  String get defaultPassportPaperSizeSubtitle => translate('defaultPassportPaperSizeSubtitle');
+  String get lightingAndColor => translate('lightingAndColor');
+  String get brightness => translate('brightness');
+  String get contrast => translate('contrast');
+  String get saturation => translate('saturation');
+  String get warmth => translate('warmth');
+  String get resetColors => translate('resetColors');
+  String get setAsDefault => translate('setAsDefault');
+  String get defaultPageSize => translate('defaultPageSize');
   String get pdfTools => translate('pdfTools');
   String get history => translate('history');
   String get settings => translate('settings');
