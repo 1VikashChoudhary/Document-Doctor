@@ -147,6 +147,61 @@ void main() {
       expect(doc.pages.count, 2);
       doc.dispose();
     });
+
+    test('Batch single-page document exports JPG and exists at outputPath', () async {
+      final outSingleJpg = p.join(tempDir.path, 'scanned_single.jpg');
+      final batchResult = await DocumentScannerService.batchProcessMultiPageDocument(
+        BatchDocumentScanParams(
+          pages: [
+            ScannedDocumentPage(
+              id: 'p1',
+              originalImagePath: sampleImgPath,
+              corners: DocumentQuadCorners.defaultInset,
+              filter: DocumentScanFilter.magicColor,
+            ),
+          ],
+          outputPath: outSingleJpg,
+          exportAsPdf: false,
+        ),
+      );
+
+      expect(batchResult.isSuccess, isTrue);
+      expect(batchResult.pageCount, 1);
+      expect(batchResult.outputPath, equals(outSingleJpg));
+      expect(File(batchResult.outputPath).existsSync(), isTrue);
+    });
+
+    test('Batch multi-page document exports JPGs and exists at outputPath', () async {
+      final outMultiJpg = p.join(tempDir.path, 'scanned_multipage.jpg');
+      final batchResult = await DocumentScannerService.batchProcessMultiPageDocument(
+        BatchDocumentScanParams(
+          pages: [
+            ScannedDocumentPage(
+              id: 'p1',
+              originalImagePath: sampleImgPath,
+              corners: DocumentQuadCorners.defaultInset,
+              filter: DocumentScanFilter.magicColor,
+            ),
+            ScannedDocumentPage(
+              id: 'p2',
+              originalImagePath: sampleImgPath,
+              corners: DocumentQuadCorners.defaultInset,
+              filter: DocumentScanFilter.blackAndWhite,
+            ),
+          ],
+          outputPath: outMultiJpg,
+          exportAsPdf: false,
+        ),
+      );
+
+      expect(batchResult.isSuccess, isTrue);
+      expect(batchResult.pageCount, 2);
+      expect(File(batchResult.outputPath).existsSync(), isTrue);
+      expect(batchResult.generatedImagePaths.length, 2);
+      for (final pth in batchResult.generatedImagePaths) {
+        expect(File(pth).existsSync(), isTrue);
+      }
+    });
   });
 
   group('Legal Bates Numbering Tests', () {

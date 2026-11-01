@@ -604,22 +604,35 @@ Future<BatchDocumentScanResult> _runBatchScannerIsolate(
       final pdfBytes = await pdf.save();
       await File(params.outputPath).writeAsBytes(pdfBytes);
     } else {
-      // Export as JPG or PNG images in output directory
+      // Export as JPG images in output directory
       final baseDir = File(params.outputPath).parent.path;
-      final baseName = File(params.outputPath).path.replaceAll(RegExp(r'\.[^.]+$'), '');
+      final fileObj = File(params.outputPath);
+      final rawName = fileObj.uri.pathSegments.last.replaceAll(RegExp(r'\.[^.]+$'), '');
 
-      for (int i = 0; i < processedImages.length; i++) {
-        final pageImg = processedImages[i];
-        final pagePath = '$baseDir/${File(baseName).uri.pathSegments.last}_page_${i + 1}.jpg';
-        final jpgBytes = img.encodeJpg(pageImg, quality: 95);
-        await File(pagePath).writeAsBytes(jpgBytes);
-        generatedImagePaths.add(pagePath);
+      if (processedImages.length == 1) {
+        // Single page: write directly to params.outputPath so file matches exact name
+        final jpgBytes = img.encodeJpg(processedImages[0], quality: 95);
+        await File(params.outputPath).writeAsBytes(jpgBytes);
+        generatedImagePaths.add(params.outputPath);
+      } else {
+        // Multi-page: write each page with _page_N suffix
+        for (int i = 0; i < processedImages.length; i++) {
+          final pageImg = processedImages[i];
+          final pagePath = '$baseDir/${rawName}_page_${i + 1}.jpg';
+          final jpgBytes = img.encodeJpg(pageImg, quality: 95);
+          await File(pagePath).writeAsBytes(jpgBytes);
+          generatedImagePaths.add(pagePath);
+        }
       }
     }
 
+    final effectiveOutputPath = generatedImagePaths.isNotEmpty
+        ? generatedImagePaths.first
+        : params.outputPath;
+
     return BatchDocumentScanResult(
       isSuccess: true,
-      outputPath: params.outputPath,
+      outputPath: effectiveOutputPath,
       generatedImagePaths: generatedImagePaths,
       pageCount: processedImages.length,
       duration: DateTime.now().difference(startTime),

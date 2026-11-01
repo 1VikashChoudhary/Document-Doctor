@@ -40,7 +40,7 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   int? _activeCornerIndex; // 0 = TL, 1 = TR, 2 = BR, 3 = BL
 
   DocumentPageExportFormat _selectedPageFormat = DocumentPageExportFormat.a4;
-  bool _exportAsPdf = true;
+  bool _exportAsPdf = false; // Default to Image (JPG) as requested
 
   ScannedDocumentPage? get _currentPage =>
       _pages.isNotEmpty && _activePageIndex < _pages.length
@@ -1066,9 +1066,18 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                             strokeWidth: 2,
                           ),
                         )
-                      : const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                      : Icon(
+                          _exportAsPdf
+                              ? Icons.picture_as_pdf_rounded
+                              : Icons.image_rounded,
+                          size: 18,
+                        ),
                   label: Text(
-                    'Export PDF (${_pages.length} Pages)',
+                    _exportAsPdf
+                        ? 'Export PDF (${_pages.length} ${_pages.length == 1 ? 'Page' : 'Pages'})'
+                        : (_pages.length == 1
+                            ? 'Save Image (JPG)'
+                            : 'Save Images (${_pages.length} JPGs)'),
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -1146,18 +1155,18 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    // Format Segmented Toggle
+                    // Format Segmented Toggle (Images JPG default first)
                     SegmentedButton<bool>(
                       segments: const [
-                        ButtonSegment(
-                          value: true,
-                          icon: Icon(Icons.picture_as_pdf_rounded, size: 16),
-                          label: Text('Multi-Page PDF'),
-                        ),
                         ButtonSegment(
                           value: false,
                           icon: Icon(Icons.image_outlined, size: 16),
                           label: Text('Images (JPG)'),
+                        ),
+                        ButtonSegment(
+                          value: true,
+                          icon: Icon(Icons.picture_as_pdf_rounded, size: 16),
+                          label: Text('Multi-Page PDF'),
                         ),
                       ],
                       selected: {_exportAsPdf},
@@ -1283,8 +1292,10 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                 runSpacing: 8,
                 children: [
                   _MetricBadge(
-                    icon: Icons.pages_rounded,
-                    label: '${result.pageCount} Pages',
+                    icon: _exportAsPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded,
+                    label: _exportAsPdf
+                        ? '${result.pageCount} ${result.pageCount == 1 ? 'Page' : 'Pages'} (PDF)'
+                        : '${result.pageCount} ${result.pageCount == 1 ? 'Image' : 'Images'} (JPG)',
                     color: AppColors.primaryBlue,
                   ),
                   _MetricBadge(
@@ -1304,9 +1315,18 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () {
+                      onPressed: () async {
                         Navigator.pop(ctx);
-                        OpenFilex.open(result.outputPath);
+                        final targetPath = result.outputPath;
+                        if (File(targetPath).existsSync()) {
+                          await OpenFilex.open(targetPath);
+                        } else if (result.generatedImagePaths.isNotEmpty &&
+                            File(result.generatedImagePaths.first).existsSync()) {
+                          await OpenFilex.open(result.generatedImagePaths.first);
+                        } else {
+                          final dir = File(targetPath).parent.path;
+                          await FileService.openDirectory(dir);
+                        }
                       },
                       icon: const Icon(Icons.open_in_new_rounded, size: 18),
                       label: const Text('Open File'),
@@ -1318,12 +1338,33 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      final dir = File(result.outputPath).parent.path;
+                      FileService.openDirectory(dir);
+                    },
+                    icon: const Icon(Icons.folder_open_rounded, size: 18),
+                    tooltip: 'Open Output Folder',
+                    style: IconButton.styleFrom(
+                      padding: const EdgeInsets.all(14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
-                        FileService.shareFile(result.outputPath);
+                        final targetPath = File(result.outputPath).existsSync()
+                            ? result.outputPath
+                            : (result.generatedImagePaths.isNotEmpty
+                                ? result.generatedImagePaths.first
+                                : result.outputPath);
+                        FileService.shareFile(targetPath);
                       },
                       icon: const Icon(Icons.share_rounded, size: 18),
                       label: const Text('Share'),
