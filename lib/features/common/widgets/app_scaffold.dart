@@ -42,6 +42,12 @@ class AppScaffold extends StatefulWidget {
       routeName: '/home',
     ),
     NavSection(
+      title: 'Doc Scanner',
+      icon: Icons.document_scanner_outlined,
+      activeIcon: Icons.document_scanner,
+      routeName: '/scanner',
+    ),
+    NavSection(
       title: 'Image to PDF',
       icon: Icons.picture_as_pdf_outlined,
       activeIcon: Icons.picture_as_pdf,
@@ -86,14 +92,16 @@ class _AppScaffoldState extends State<AppScaffold> {
       case 0:
         return l10n.home;
       case 1:
-        return isShort ? l10n.toPdf : l10n.imageToPdf;
+        return isShort ? l10n.scanner : l10n.documentScanner;
       case 2:
-        return l10n.imageTools;
+        return isShort ? l10n.toPdf : l10n.imageToPdf;
       case 3:
-        return l10n.pdfTools;
+        return l10n.imageTools;
       case 4:
-        return l10n.history;
+        return l10n.pdfTools;
       case 5:
+        return l10n.history;
+      case 6:
         return l10n.settings;
       default:
         return '';
@@ -138,7 +146,7 @@ class _AppScaffoldState extends State<AppScaffold> {
                 IconButton(
                   icon: const Icon(Icons.settings_outlined),
                   tooltip: l10n.settings,
-                  onPressed: () => widget.onDestinationSelected(5),
+                  onPressed: () => widget.onDestinationSelected(6),
                 ),
               ],
             ),
@@ -147,7 +155,7 @@ class _AppScaffoldState extends State<AppScaffold> {
           children: widget.children,
         ),
         bottomNavigationBar: NavigationBar(
-          selectedIndex: widget.selectedIndex > 4 ? 0 : widget.selectedIndex,
+          selectedIndex: widget.selectedIndex > 5 ? 0 : widget.selectedIndex,
           onDestinationSelected: (idx) {
             widget.onDestinationSelected(idx);
           },
@@ -158,24 +166,29 @@ class _AppScaffoldState extends State<AppScaffold> {
               label: _getSectionTitle(context, 0, isShort: true),
             ),
             NavigationDestination(
+              icon: const Icon(Icons.document_scanner_outlined),
+              selectedIcon: const Icon(Icons.document_scanner),
+              label: _getSectionTitle(context, 1, isShort: true),
+            ),
+            NavigationDestination(
               icon: const Icon(Icons.picture_as_pdf_outlined),
               selectedIcon: const Icon(Icons.picture_as_pdf),
-              label: _getSectionTitle(context, 1, isShort: true),
+              label: _getSectionTitle(context, 2, isShort: true),
             ),
             NavigationDestination(
               icon: const Icon(Icons.photo_library_outlined),
               selectedIcon: const Icon(Icons.photo_library),
-              label: _getSectionTitle(context, 2, isShort: true),
+              label: _getSectionTitle(context, 3, isShort: true),
             ),
             NavigationDestination(
               icon: const Icon(Icons.build_circle_outlined),
               selectedIcon: const Icon(Icons.build_circle),
-              label: _getSectionTitle(context, 3, isShort: true),
+              label: _getSectionTitle(context, 4, isShort: true),
             ),
             NavigationDestination(
               icon: const Icon(Icons.history_outlined),
               selectedIcon: const Icon(Icons.history),
-              label: _getSectionTitle(context, 4, isShort: true),
+              label: _getSectionTitle(context, 5, isShort: true),
             ),
           ],
         ),
@@ -353,6 +366,27 @@ class _AppScaffoldState extends State<AppScaffold> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
+                                if (index == 1) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 1.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      'HD',
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF10B981),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ],
                           ),

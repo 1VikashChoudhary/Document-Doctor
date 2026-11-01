@@ -1,7 +1,8 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_to_pdf/features/document_scanner/domain/models/document_quad_corners.dart';
+import 'package:image_to_pdf/features/document_scanner/domain/models/scanned_document_page.dart';
 import 'package:image_to_pdf/features/document_scanner/domain/services/document_scanner_service.dart';
 import 'package:image_to_pdf/features/pdf_tools/domain/models/pdf_tool_item.dart';
 import 'package:image_to_pdf/features/pdf_tools/domain/services/pdf_tools_service.dart';
@@ -90,6 +91,61 @@ void main() {
       final decoded = img.decodeImage(File(outJpg).readAsBytesSync());
       expect(decoded, isNotNull);
       expect(decoded!.width, greaterThan(100));
+    });
+
+    test('Auto-detects document edges on sample image', () async {
+      final corners = await DocumentScannerService.autoDetectEdges(sampleImgPath);
+      expect(corners.isConvex, isTrue);
+      expect(corners.normalizedArea, greaterThan(0.1));
+      expect(corners.topLeft.dx, inInclusiveRange(0.0, 0.5));
+      expect(corners.topRight.dx, inInclusiveRange(0.5, 1.0));
+      expect(corners.bottomRight.dx, inInclusiveRange(0.5, 1.0));
+      expect(corners.bottomLeft.dx, inInclusiveRange(0.0, 0.5));
+    });
+
+    test('DocumentQuadCorners validates convexity, clamping, and rotation', () {
+      const corners = DocumentQuadCorners.defaultInset;
+      expect(corners.isConvex, isTrue);
+      expect(corners.normalizedArea, closeTo(0.81, 0.05));
+
+      final rotatedCw = corners.rotate90Clockwise();
+      expect(rotatedCw.isConvex, isTrue);
+
+      final rotatedCcw = corners.rotate90CounterClockwise();
+      expect(rotatedCcw.isConvex, isTrue);
+    });
+
+    test('Batch multi-page document compiles unified multi-page PDF', () async {
+      final outBatchPdf = p.join(tempDir.path, 'scanned_batch.pdf');
+      final batchResult = await DocumentScannerService.batchProcessMultiPageDocument(
+        BatchDocumentScanParams(
+          pages: [
+            ScannedDocumentPage(
+              id: 'p1',
+              originalImagePath: sampleImgPath,
+              corners: DocumentQuadCorners.defaultInset,
+              filter: DocumentScanFilter.magicColor,
+            ),
+            ScannedDocumentPage(
+              id: 'p2',
+              originalImagePath: sampleImgPath,
+              corners: DocumentQuadCorners.defaultInset,
+              filter: DocumentScanFilter.blackAndWhite,
+            ),
+          ],
+          outputPath: outBatchPdf,
+          exportAsPdf: true,
+          pageFormat: DocumentPageExportFormat.a4,
+        ),
+      );
+
+      expect(batchResult.isSuccess, isTrue);
+      expect(batchResult.pageCount, 2);
+      expect(File(outBatchPdf).existsSync(), isTrue);
+
+      final doc = sf.PdfDocument(inputBytes: File(outBatchPdf).readAsBytesSync());
+      expect(doc.pages.count, 2);
+      doc.dispose();
     });
   });
 

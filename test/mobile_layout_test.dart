@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_to_pdf/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:image_to_pdf/features/document_scanner/presentation/document_scanner_screen.dart';
 import 'package:image_to_pdf/features/history/presentation/history_screen.dart';
 import 'package:image_to_pdf/features/image_compressor/presentation/image_compressor_screen.dart';
 import 'package:image_to_pdf/features/image_converter/presentation/image_converter_screen.dart';
@@ -251,6 +252,11 @@ void main() {
       // Starts on Dashboard
       expect(find.text('Quick Feature Actions'), findsOneWidget);
 
+      // Tap 'Scanner' in mobile bottom navigation bar
+      await tester.tap(find.text('Scanner'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DocumentScannerScreen), findsOneWidget);
+
       // Tap 'To PDF' in mobile bottom navigation bar
       await tester.tap(find.text('To PDF'));
       await tester.pumpAndSettle();
@@ -302,6 +308,28 @@ void main() {
       expect(find.text('Drag & Drop Portrait or Selfie Here'), findsOneWidget);
       expect(find.text('Browse Photo'), findsOneWidget);
       expect(find.text('Take Photo'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'DocumentScannerScreen renders cleanly on mobile screen dimensions (360x800) without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: DocumentScannerScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Smart Document Scanner'), findsOneWidget);
+      expect(find.text('Capture with Camera'), findsOneWidget);
+      expect(find.text('Browse Images / Pages'), findsOneWidget);
+      expect(find.text('Smart Edge Detection'), findsOneWidget);
     },
   );
 }

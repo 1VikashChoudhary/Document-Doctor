@@ -19,7 +19,12 @@ import '../../document_scanner/domain/services/document_scanner_service.dart';
 import '../../document_scanner/presentation/document_scanner_dialog.dart';
 
 class PdfToolsScreen extends ConsumerStatefulWidget {
-  const PdfToolsScreen({super.key});
+  final void Function(int tabIndex, {int subTab})? onNavigate;
+
+  const PdfToolsScreen({
+    super.key,
+    this.onNavigate,
+  });
 
   @override
   ConsumerState<PdfToolsScreen> createState() => _PdfToolsScreenState();
@@ -1172,6 +1177,10 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
   }
 
   Future<void> _runDocumentScanner() async {
+    if (widget.onNavigate != null) {
+      widget.onNavigate!(1);
+      return;
+    }
     final images = await FileService.pickImages();
     if (!mounted || images.isEmpty) return;
 

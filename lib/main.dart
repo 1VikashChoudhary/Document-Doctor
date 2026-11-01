@@ -9,6 +9,7 @@ import 'core/theme/app_theme.dart';
 import 'features/common/widgets/app_scaffold.dart';
 import 'features/common/widgets/legal_disclaimer_dialog.dart';
 import 'features/dashboard/presentation/dashboard_screen.dart';
+import 'features/document_scanner/presentation/document_scanner_screen.dart';
 import 'features/history/presentation/history_screen.dart';
 import 'features/image_tools/presentation/image_tools_screen.dart';
 import 'features/image_to_pdf/presentation/image_to_pdf_screen.dart';
@@ -124,7 +125,7 @@ class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
   void _navigateToTab(int index, {int subTab = 0}) {
     setState(() {
       _selectedIndex = index;
-      if (index == 2) {
+      if (index == 3) {
         _imageToolsTabIndex = subTab;
       }
     });
@@ -134,7 +135,7 @@ class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
     if (paths.isEmpty) return;
     setState(() {
       _queuedImportFiles = List<String>.from(paths);
-      _selectedIndex = 1; // Jump to Image to PDF
+      _selectedIndex = 2; // Jump to Image to PDF
     });
   }
 
@@ -151,6 +152,10 @@ class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
         onNavigate: _navigateToTab,
         onQuickImport: _handleQuickImport,
       ),
+      DocumentScannerScreen(
+        onNavigate: _navigateToTab,
+        onSendToPdf: _handleQuickImport,
+      ),
       ImageToPdfScreen(
         initialFiles: _queuedImportFiles,
         onInitialFilesConsumed: _clearQueuedImport,
@@ -161,7 +166,9 @@ class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
           // Sub-tab consumed
         },
       ),
-      const PdfToolsScreen(),
+      PdfToolsScreen(
+        onNavigate: _navigateToTab,
+      ),
       const HistoryScreen(),
       const SettingsScreen(),
     ];
@@ -207,6 +214,9 @@ class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
               return KeyEventResult.handled;
             } else if (event.logicalKey == LogicalKeyboardKey.digit6) {
               _navigateToTab(5);
+              return KeyEventResult.handled;
+            } else if (event.logicalKey == LogicalKeyboardKey.digit7) {
+              _navigateToTab(6);
               return KeyEventResult.handled;
             }
           }

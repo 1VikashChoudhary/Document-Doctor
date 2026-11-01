@@ -32,6 +32,42 @@ class _DocumentScannerDialogState extends State<DocumentScannerDialog> {
   DocumentScanFilter _selectedFilter = DocumentScanFilter.magicColor;
   bool _exportAsPdf = true;
   bool _isProcessing = false;
+  bool _isAutoDetecting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _autoDetectEdges();
+  }
+
+  Future<void> _autoDetectEdges() async {
+    setState(() => _isAutoDetecting = true);
+    try {
+      final detected = await DocumentScannerService.autoDetectEdges(widget.imagePath);
+      if (mounted) {
+        setState(() {
+          _topLeft = detected.topLeft;
+          _topRight = detected.topRight;
+          _bottomRight = detected.bottomRight;
+          _bottomLeft = detected.bottomLeft;
+          _isAutoDetecting = false;
+        });
+        HapticService.selection();
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isAutoDetecting = false);
+    }
+  }
+
+  void _fullBounds() {
+    setState(() {
+      _topLeft = const Offset(0.0, 0.0);
+      _topRight = const Offset(1.0, 0.0);
+      _bottomRight = const Offset(1.0, 1.0);
+      _bottomLeft = const Offset(0.0, 1.0);
+    });
+    HapticService.selection();
+  }
 
   void _resetCorners() {
     setState(() {
@@ -291,6 +327,22 @@ class _DocumentScannerDialogState extends State<DocumentScannerDialog> {
                         }).toList(),
                       ),
                     ),
+                  ),
+                  IconButton(
+                    onPressed: _isAutoDetecting ? null : _autoDetectEdges,
+                    icon: _isAutoDetecting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.auto_awesome_rounded, size: 18),
+                    tooltip: 'Smart Auto-Detect Edges',
+                  ),
+                  IconButton(
+                    onPressed: _fullBounds,
+                    icon: const Icon(Icons.fullscreen_rounded, size: 18),
+                    tooltip: 'Full Page',
                   ),
                   IconButton(
                     onPressed: _resetCorners,

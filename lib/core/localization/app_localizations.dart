@@ -31,6 +31,8 @@ class AppLocalizations {
       'convert': 'Convert',
       'resize': 'Resize',
       'compress': 'Compress',
+      'documentScanner': 'Document Scanner',
+      'scanner': 'Scanner',
       'pdfTools': 'PDF Tools',
       'imageToPdf': 'Image to PDF',
       'imageTools': 'Image Tools',
@@ -114,6 +116,8 @@ class AppLocalizations {
       'convert': 'कन्वर्ट',
       'resize': 'रीसाइज़',
       'compress': 'कंप्रेस',
+      'documentScanner': 'दस्तावेज़ स्कैनर',
+      'scanner': 'स्कैनर',
       'pdfTools': 'पीडीएफ टूल्स',
       'imageToPdf': 'इमेज से पीडीएफ',
       'imageTools': 'इमेज टूल्स',
@@ -197,6 +201,8 @@ class AppLocalizations {
       'convert': 'Convertir',
       'resize': 'Redimensionar',
       'compress': 'Comprimir',
+      'documentScanner': 'Escáner de Documentos',
+      'scanner': 'Escáner',
       'pdfTools': 'Herramientas PDF',
       'imageToPdf': 'Imagen a PDF',
       'imageTools': 'Herramientas de imagen',
@@ -280,6 +286,8 @@ class AppLocalizations {
       'convert': 'Convertir',
       'resize': 'Redimensionner',
       'compress': 'Compresser',
+      'documentScanner': 'Scanner de Documents',
+      'scanner': 'Scanner',
       'pdfTools': 'Outils PDF',
       'imageToPdf': 'Image en PDF',
       'imageTools': 'Outils d\'image',
@@ -363,6 +371,8 @@ class AppLocalizations {
       'convert': 'Konvertieren',
       'resize': 'Größe ändern',
       'compress': 'Komprimieren',
+      'documentScanner': 'Dokumenten-Scanner',
+      'scanner': 'Scanner',
       'pdfTools': 'PDF-Tools',
       'imageToPdf': 'Bild zu PDF',
       'imageTools': 'Bildwerkzeuge',
@@ -446,6 +456,8 @@ class AppLocalizations {
       'convert': '変換',
       'resize': 'リサイズ',
       'compress': '圧縮',
+      'documentScanner': 'ドキュメントスキャナー',
+      'scanner': 'スキャナー',
       'pdfTools': 'PDFツール',
       'imageToPdf': '画像をPDFに',
       'imageTools': '画像ツール',
@@ -537,6 +549,8 @@ class AppLocalizations {
   String get convert => translate('convert');
   String get resize => translate('resize');
   String get compress => translate('compress');
+  String get documentScanner => translate('documentScanner');
+  String get scanner => translate('scanner');
   String get imageToPdf => translate('imageToPdf');
   String get imageTools => translate('imageTools');
   String get imageConverter => translate('imageConverter');

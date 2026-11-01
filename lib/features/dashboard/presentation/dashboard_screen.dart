@@ -236,8 +236,8 @@ class DashboardScreen extends ConsumerWidget {
               onFilesDropped: (paths) {
                 if (paths.isNotEmpty) {
                   onQuickImport(paths);
-                  onNavigate(1);
-                } // Navigate to Image to PDF
+                  onNavigate(2); // Navigate to Image to PDF
+                }
               },
             ),
 
@@ -257,7 +257,7 @@ class DashboardScreen extends ConsumerWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 final crossAxisCount = constraints.maxWidth > 1150
-                    ? 5
+                    ? 6
                     : constraints.maxWidth > 850
                     ? 3
                     : constraints.maxWidth > 550
@@ -273,26 +273,34 @@ class DashboardScreen extends ConsumerWidget {
                   childAspectRatio: crossAxisCount == 1 ? 2.05 : 1.30,
                   children: [
                     _FeatureQuickCard(
+                      title: 'Doc Scanner',
+                      subtitle:
+                          'Auto-edge detection, perspective deskew & paper whitening',
+                      icon: Icons.document_scanner_rounded,
+                      color: const Color(0xFF10B981),
+                      onTap: () => onNavigate(1),
+                    ),
+                    _FeatureQuickCard(
                       title: 'Image to PDF',
                       subtitle:
                           'Target size optimizer, layouts, margins & metadata',
                       icon: Icons.picture_as_pdf_outlined,
                       color: AppColors.primaryBlue,
-                      onTap: () => onNavigate(1),
+                      onTap: () => onNavigate(2),
                     ),
                     _FeatureQuickCard(
                       title: 'Image Converter',
                       subtitle: 'Batch convert PNG, JPG, WEBP, BMP, TIFF, GIF',
                       icon: Icons.transform_outlined,
                       color: AppColors.accentCyan,
-                      onTap: () => onNavigate(2, subTab: 0),
+                      onTap: () => onNavigate(3, subTab: 0),
                     ),
                     _FeatureQuickCard(
                       title: 'Image Resizer',
                       subtitle: 'Exact W×H, %, presets, Lanczos interpolation',
                       icon: Icons.aspect_ratio_outlined,
                       color: AppColors.accentPurple,
-                      onTap: () => onNavigate(2, subTab: 1),
+                      onTap: () => onNavigate(3, subTab: 1),
                     ),
                     _FeatureQuickCard(
                       title: 'Image Compressor',
@@ -300,7 +308,7 @@ class DashboardScreen extends ConsumerWidget {
                           'Strict target KB/MB reduction & quality tuning',
                       icon: Icons.compress_outlined,
                       color: AppColors.successGreen,
-                      onTap: () => onNavigate(2, subTab: 2),
+                      onTap: () => onNavigate(3, subTab: 2),
                     ),
                     _FeatureQuickCard(
                       title: 'Passport Studio',
@@ -308,35 +316,7 @@ class DashboardScreen extends ConsumerWidget {
                           'Biometric 300/600 DPI, 4R/A4 print grids & presets',
                       icon: Icons.badge_outlined,
                       color: AppColors.warningOrange,
-                      onTap: () => onNavigate(2, subTab: 3),
-                    ),
-                    _FeatureQuickCard(
-                      title: 'Document Scanner',
-                      subtitle:
-                          '4-corner perspective crop, deskew & clean document filters',
-                      icon: Icons.crop_free_rounded,
-                      color: const Color(0xFF10B981),
-                      onTap: () async {
-                        final images = await FileService.pickImages();
-                        if (images.isNotEmpty && context.mounted) {
-                          final outDir = await FileService.getEffectiveOutputDirectory(
-                            ref.read(settingsProvider).defaultOutputDirectory,
-                          );
-                          if (!context.mounted) return;
-                          final result = await showDialog<DocumentScannerResult>(
-                            context: context,
-                            barrierDismissible: false,
-                            builder: (ctx) => DocumentScannerDialog(
-                              imagePath: images.first,
-                              defaultOutputDirectory: outDir,
-                            ),
-                          );
-                          if (result != null && result.isSuccess) {
-                            onQuickImport([result.outputPath]);
-                            onNavigate(1);
-                          }
-                        }
-                      },
+                      onTap: () => onNavigate(3, subTab: 3),
                     ),
                   ],
                 );
@@ -396,7 +376,7 @@ class DashboardScreen extends ConsumerWidget {
                 ),
                 if (history.isNotEmpty)
                   TextButton.icon(
-                    onPressed: () => onNavigate(4), // History tab
+                    onPressed: () => onNavigate(5), // History tab
                     icon: const Icon(Icons.arrow_forward, size: 16),
                     label: const Text('View All'),
                   ),
