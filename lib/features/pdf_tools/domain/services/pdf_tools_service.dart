@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Offset, Rect, Size;
+import 'package:flutter/material.dart' show Color, Offset, Rect, Size;
 import 'package:flutter_ocr_native/flutter_ocr_native.dart';
 import 'package:image/image.dart' as img;
 import 'package:printing/printing.dart';
@@ -73,6 +73,30 @@ class PdfToImageResult {
     this.totalPagesRendered = 0,
     this.outputDirectory = '',
     required this.duration,
+  });
+}
+
+class BatesNumberingParams {
+  final String inputPath;
+  final String outputPath;
+  final String prefix;
+  final int startNumber;
+  final int digitCount;
+  final String suffix;
+  final String position; // 'top_left', 'top_center', 'top_right', 'bottom_left', 'bottom_center', 'bottom_right'
+  final double fontSize;
+  final Color fontColor;
+
+  const BatesNumberingParams({
+    required this.inputPath,
+    required this.outputPath,
+    this.prefix = 'EXHIBIT-',
+    this.startNumber = 1,
+    this.digitCount = 6,
+    this.suffix = '',
+    this.position = 'bottom_right',
+    this.fontSize = 10.0,
+    this.fontColor = const Color(0xFF1E293B),
   });
 }
 
@@ -340,17 +364,32 @@ class PdfToolsService {
     }, {'inputPath': inputPath, 'outputPath': outputPath});
   }
 
-  /// Adds a diagonal text watermark across every page
+  /// Adds a diagonal or horizontal text watermark across every page with customizable styling
   static Future<String> addWatermark({
     required String inputPath,
     required String watermarkText,
     required String outputPath,
+    double rotationDegrees = -40.0,
+    double fontSize = 42.0,
+    double opacity = 0.22,
+    Color color = const Color(0xFF94A3B8),
   }) async {
     return await compute(
       (Map<String, dynamic> data) {
         final inPath = data['inputPath'] as String;
         final outPath = data['outputPath'] as String;
         final text = data['text'] as String;
+        final rot = (data['rot'] as num).toDouble();
+        final fSize = (data['fontSize'] as num).toDouble();
+        final op = (data['opacity'] as num).toDouble();
+        final colorVal = data['colorVal'] as int;
+
+        final c = Color(colorVal);
+        final pdfColor = sf.PdfColor(
+          (c.r * 255.0).round().clamp(0, 255),
+          (c.g * 255.0).round().clamp(0, 255),
+          (c.b * 255.0).round().clamp(0, 255),
+        );
 
         final bytes = File(inPath).readAsBytesSync();
         final doc = sf.PdfDocument(inputBytes: bytes);
@@ -359,17 +398,26 @@ class PdfToolsService {
           final page = doc.pages[i];
           final g = page.graphics;
           g.save();
-          g.setTransparency(0.22);
-          g.translateTransform(page.size.width / 4, page.size.height / 2);
-          g.rotateTransform(-40);
+          g.setTransparency(op);
+          g.translateTransform(page.size.width / 2, page.size.height / 2);
+          g.rotateTransform(rot);
+          final font = sf.PdfStandardFont(
+            sf.PdfFontFamily.helvetica,
+            fSize,
+            style: sf.PdfFontStyle.bold,
+          );
+          final measured = font.measureString(text);
           g.drawString(
             text,
-            sf.PdfStandardFont(
-              sf.PdfFontFamily.helvetica,
-              42,
-              style: sf.PdfFontStyle.bold,
+            font,
+            brush: sf.PdfSolidBrush(pdfColor),
+            bounds: Rect.fromLTWH(
+              -measured.width / 2,
+              -measured.height / 2,
+              measured.width,
+              measured.height,
             ),
-            brush: sf.PdfSolidBrush(sf.PdfColor(150, 150, 150)),
+            format: sf.PdfStringFormat(alignment: sf.PdfTextAlignment.center),
           );
           g.restore();
         }
@@ -380,7 +428,125 @@ class PdfToolsService {
         File(outPath).writeAsBytesSync(outBytes, flush: true);
         return outPath;
       },
-      {'inputPath': inputPath, 'outputPath': outputPath, 'text': watermarkText},
+      {
+        'inputPath': inputPath,
+        'outputPath': outputPath,
+        'text': watermarkText,
+        'rot': rotationDegrees,
+        'fontSize': fontSize,
+        'opacity': opacity,
+        'colorVal': color.toARGB32(),
+      },
+    );
+  }
+
+  /// Sequentially applies legal Bates numbering across PDF pages
+  static Future<String> applyBatesNumbering(BatesNumberingParams params) async {
+    return await compute(
+      (Map<String, dynamic> data) {
+        final inPath = data['inputPath'] as String;
+        final outPath = data['outputPath'] as String;
+        final prefix = data['prefix'] as String;
+        final startNumber = data['startNumber'] as int;
+        final digitCount = data['digitCount'] as int;
+        final suffix = data['suffix'] as String;
+        final position = data['position'] as String;
+        final fontSize = (data['fontSize'] as num).toDouble();
+        final colorVal = data['colorVal'] as int;
+
+        final c = Color(colorVal);
+        final pdfColor = sf.PdfColor(
+          (c.r * 255.0).round().clamp(0, 255),
+          (c.g * 255.0).round().clamp(0, 255),
+          (c.b * 255.0).round().clamp(0, 255),
+        );
+
+        final bytes = File(inPath).readAsBytesSync();
+        final doc = sf.PdfDocument(inputBytes: bytes);
+        final font = sf.PdfStandardFont(
+          sf.PdfFontFamily.helvetica,
+          fontSize,
+          style: sf.PdfFontStyle.bold,
+        );
+
+        const margin = 24.0;
+
+        for (int i = 0; i < doc.pages.count; i++) {
+          final page = doc.pages[i];
+          final numVal = startNumber + i;
+          final numStr = numVal.toString().padLeft(digitCount, '0');
+          final batesText = '$prefix$numStr$suffix';
+
+          final measured = font.measureString(batesText);
+          double x = margin;
+          double y = margin;
+          sf.PdfTextAlignment align = sf.PdfTextAlignment.left;
+
+          switch (position) {
+            case 'top_left':
+              x = margin;
+              y = margin;
+              align = sf.PdfTextAlignment.left;
+              break;
+            case 'top_center':
+              x = (page.size.width - measured.width) / 2;
+              y = margin;
+              align = sf.PdfTextAlignment.center;
+              break;
+            case 'top_right':
+              x = page.size.width - measured.width - margin;
+              y = margin;
+              align = sf.PdfTextAlignment.right;
+              break;
+            case 'bottom_left':
+              x = margin;
+              y = page.size.height - measured.height - margin;
+              align = sf.PdfTextAlignment.left;
+              break;
+            case 'bottom_center':
+              x = (page.size.width - measured.width) / 2;
+              y = page.size.height - measured.height - margin;
+              align = sf.PdfTextAlignment.center;
+              break;
+            case 'bottom_right':
+            default:
+              x = page.size.width - measured.width - margin;
+              y = page.size.height - measured.height - margin;
+              align = sf.PdfTextAlignment.right;
+              break;
+          }
+
+          page.graphics.drawString(
+            batesText,
+            font,
+            brush: sf.PdfSolidBrush(pdfColor),
+            bounds: Rect.fromLTWH(
+              x,
+              y,
+              measured.width + 4,
+              measured.height + 4,
+            ),
+            format: sf.PdfStringFormat(alignment: align),
+          );
+        }
+
+        final outBytes = doc.saveSync();
+        doc.dispose();
+
+        File(outPath).writeAsBytesSync(outBytes, flush: true);
+        return outPath;
+      },
+      {
+        'inputPath': params.inputPath,
+        'outputPath': params.outputPath,
+        'prefix': params.prefix,
+        'startNumber': params.startNumber,
+        'digitCount': params.digitCount,
+        'suffix': params.suffix,
+        'position': params.position,
+        'fontSize': params.fontSize,
+        'colorVal': params.fontColor.toARGB32(),
+      },
     );
   }
 

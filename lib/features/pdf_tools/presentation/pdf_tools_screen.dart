@@ -15,6 +15,8 @@ import '../domain/models/pdf_tool_item.dart';
 import '../domain/services/pdf_tools_service.dart';
 import '../../common/widgets/digital_signature_dialog.dart';
 import 'widgets/pdf_visual_organizer_dialog.dart';
+import '../../document_scanner/domain/services/document_scanner_service.dart';
+import '../../document_scanner/presentation/document_scanner_dialog.dart';
 
 class PdfToolsScreen extends ConsumerStatefulWidget {
   const PdfToolsScreen({super.key});
@@ -81,6 +83,12 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         break;
       case PdfToolType.viewMetadata:
         await _runViewMetadata();
+        break;
+      case PdfToolType.batesNumbering:
+        await _runBatesNumbering();
+        break;
+      case PdfToolType.documentScanner:
+        await _runDocumentScanner();
         break;
     }
   }
@@ -833,24 +841,111 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     if (!mounted || files.isEmpty) return;
 
     final textCtrl = TextEditingController(text: 'CONFIDENTIAL');
+    double rotation = -45.0;
+    double fontSize = 42.0;
+    double opacity = 0.22;
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Text Watermark'),
-        content: TextField(
-          controller: textCtrl,
-          decoration: const InputDecoration(labelText: 'Watermark Text'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Apply'),
-          ),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) {
+          return AlertDialog(
+            title: Row(
+              children: const [
+                Icon(Icons.branding_watermark_outlined, color: AppColors.primaryBlue, size: 20),
+                SizedBox(width: 8),
+                Text('Customize Watermark'),
+              ],
+            ),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: textCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Watermark Text',
+                        hintText: 'e.g. CONFIDENTIAL, DRAFT, COPY',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      onChanged: (_) => setDlgState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      children: ['CONFIDENTIAL', 'DRAFT', 'COPY', 'SAMPLE'].map((preset) {
+                        return ActionChip(
+                          label: Text(preset, style: const TextStyle(fontSize: 11)),
+                          onPressed: () {
+                            textCtrl.text = preset;
+                            setDlgState(() {});
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Rotation Angle', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text('${rotation.toInt()}°', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    Slider(
+                      value: rotation,
+                      min: -90.0,
+                      max: 90.0,
+                      divisions: 18,
+                      onChanged: (val) => setDlgState(() => rotation = val),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Font Size', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text('${fontSize.toInt()} pt', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    Slider(
+                      value: fontSize,
+                      min: 20.0,
+                      max: 72.0,
+                      divisions: 26,
+                      onChanged: (val) => setDlgState(() => fontSize = val),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Opacity', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text('${(opacity * 100).toInt()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    Slider(
+                      value: opacity,
+                      min: 0.08,
+                      max: 0.60,
+                      divisions: 26,
+                      onChanged: (val) => setDlgState(() => opacity = val),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Apply Watermark'),
+              ),
+            ],
+          );
+        },
       ),
     );
 
@@ -870,6 +965,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         inputPath: files.first,
         watermarkText: textCtrl.text.trim(),
         outputPath: outPath,
+        rotationDegrees: rotation,
+        fontSize: fontSize,
+        opacity: opacity,
       );
       final duration = DateTime.now().difference(startTime);
 
@@ -885,6 +983,217 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         FileService.deleteFileIfCached(f).ignore();
       }
       FileService.cleanTempProcessingDirectory().ignore();
+    }
+  }
+
+  Future<void> _runBatesNumbering() async {
+    final files = await FileService.pickPdfFiles(allowMultiple: false);
+    if (!mounted || files.isEmpty) return;
+
+    final prefixCtrl = TextEditingController(text: 'EXHIBIT-');
+    final startNumCtrl = TextEditingController(text: '1');
+    final suffixCtrl = TextEditingController(text: '');
+    int digitCount = 6;
+    String position = 'bottom_right';
+    const fontSize = 10.0;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) {
+          final startNum = int.tryParse(startNumCtrl.text.trim()) ?? 1;
+          final previewStr = '${prefixCtrl.text.trim()}${startNum.toString().padLeft(digitCount, '0')}${suffixCtrl.text.trim()}';
+
+          return AlertDialog(
+            title: Row(
+              children: const [
+                Icon(Icons.gavel_rounded, color: AppColors.primaryBlue, size: 20),
+                SizedBox(width: 8),
+                Text('Legal Bates Numbering'),
+              ],
+            ),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryBlue.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Sample Bates Number:', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          const SizedBox(height: 2),
+                          Text(
+                            previewStr,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.1),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: prefixCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Prefix',
+                              hintText: 'e.g. EXHIBIT-, CASE-',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (_) => setDlgState(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: startNumCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Start #',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (_) => setDlgState(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: suffixCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Suffix (Opt)',
+                              hintText: 'e.g. -CONF',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (_) => setDlgState(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Zero-Padding Digits:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    SegmentedButton<int>(
+                      segments: const [
+                        ButtonSegment(value: 4, label: Text('4 (0001)')),
+                        ButtonSegment(value: 6, label: Text('6 (000001)')),
+                        ButtonSegment(value: 8, label: Text('8 (00000001)')),
+                      ],
+                      selected: {digitCount},
+                      onSelectionChanged: (set) => setDlgState(() => digitCount = set.first),
+                      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Position:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String>(
+                      initialValue: position,
+                      decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+                      items: const [
+                        DropdownMenuItem(value: 'bottom_right', child: Text('Bottom Right (Standard Legal)')),
+                        DropdownMenuItem(value: 'top_right', child: Text('Top Right')),
+                        DropdownMenuItem(value: 'bottom_center', child: Text('Bottom Center')),
+                        DropdownMenuItem(value: 'top_left', child: Text('Top Left')),
+                        DropdownMenuItem(value: 'bottom_left', child: Text('Bottom Left')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setDlgState(() => position = val);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Apply Bates Numbers'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
+    final outPath = FileUtils.getSafeUniquePath(outDir, 'Bates_Stamped_Document', 'pdf');
+
+    setState(() => _isProcessing = true);
+    try {
+      final startTime = DateTime.now();
+      await PdfToolsService.applyBatesNumbering(
+        BatesNumberingParams(
+          inputPath: files.first,
+          outputPath: outPath,
+          prefix: prefixCtrl.text.trim(),
+          startNumber: int.tryParse(startNumCtrl.text.trim()) ?? 1,
+          digitCount: digitCount,
+          suffix: suffixCtrl.text.trim(),
+          position: position,
+          fontSize: fontSize,
+        ),
+      );
+      final duration = DateTime.now().difference(startTime);
+
+      await _recordHistory('Bates Numbering', files, outPath, duration);
+      if (mounted) {
+        _showSuccessDialog('Bates Numbering Applied Successfully', outPath);
+      }
+    } catch (e) {
+      _showError('Bates numbering failed: $e');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
+      FileService.cleanTempProcessingDirectory().ignore();
+    }
+  }
+
+  Future<void> _runDocumentScanner() async {
+    final images = await FileService.pickImages();
+    if (!mounted || images.isEmpty) return;
+
+    final outDir = await FileService.getEffectiveOutputDirectory(
+      ref.read(settingsProvider).defaultOutputDirectory,
+    );
+    if (!mounted) return;
+
+    final result = await showDialog<DocumentScannerResult>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => DocumentScannerDialog(
+        imagePath: images.first,
+        defaultOutputDirectory: outDir,
+      ),
+    );
+
+    if (result != null && result.isSuccess && mounted) {
+      await _recordHistory('Document Scanner', images, result.outputPath, result.duration);
+      if (mounted) {
+        _showSuccessDialog('Document Scanned & Enhanced Successfully', result.outputPath);
+      }
     }
   }
 

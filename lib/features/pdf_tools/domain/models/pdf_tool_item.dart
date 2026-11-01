@@ -138,6 +138,24 @@ enum PdfToolType {
     category: PdfToolCategory.security,
     accentColor: Color(0xFF64748B),
     keywords: ['metadata', 'info', 'author', 'title', 'properties', 'inspect'],
+  ),
+  batesNumbering(
+    'Bates Numbering',
+    'Sequential legal & audit page numbering with custom prefixes',
+    Icons.gavel_rounded,
+    category: PdfToolCategory.organize,
+    accentColor: Color(0xFF0284C7),
+    badge: 'Legal',
+    keywords: ['bates', 'legal', 'exhibit', 'law', 'audit', 'numbering', 'sequence', 'bundle'],
+  ),
+  documentScanner(
+    'Document Scanner',
+    '4-corner perspective rectification & clean document filters',
+    Icons.crop_free_rounded,
+    category: PdfToolCategory.edit,
+    accentColor: Color(0xFF10B981),
+    badge: 'HD Scan',
+    keywords: ['scan', 'scanner', 'perspective', 'crop', 'dewarp', 'filter', 'magic color', 'camera'],
   );
 
   final String title;
