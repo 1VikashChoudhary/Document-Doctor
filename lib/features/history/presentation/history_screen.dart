@@ -313,6 +313,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         ),
                         if (fileExists) ...[
                           IconButton(
+                            icon: const Icon(Icons.folder_open_outlined, size: 18),
+                            tooltip: 'Open in Folder',
+                            onPressed: () =>
+                                FileService.openContainingFolder(item.outputFile),
+                          ),
+                          IconButton(
                             icon: const Icon(Icons.share_outlined, size: 18),
                             tooltip: 'Share File',
                             onPressed: () =>

@@ -47,7 +47,7 @@ void main() {
     expect(restored.defaultOutputDirectory, '/custom/path');
     expect(restored.defaultCompressionQuality, 90);
     expect(restored.autoOpenAfterProcessing, false);
-    expect(restored.hasAcceptedDisclaimer, true);
+    expect(restored.hasAcceptedDisclaimer, true);
     expect(restored.hasAcceptedDisclaimer, true);
 
     const settingsLight = AppSettings(themeMode: ThemeMode.light);
@@ -88,4 +88,19 @@ void main() {
       expect(loadedLight.themeMode, ThemeMode.light);
     },
   );
+
+  test('AppSettings preserves OLED Pure Black and Accent Color palette', () {
+    const settings = AppSettings(
+      isOledBlack: true,
+      accentColorValue: 0xFF10B981, // Emerald Green
+    );
+
+    final json = settings.toJson();
+    expect(json['isOledBlack'], true);
+    expect(json['accentColorValue'], 0xFF10B981);
+
+    final restored = AppSettings.fromJson(json);
+    expect(restored.isOledBlack, true);
+    expect(restored.accentColorValue, 0xFF10B981);
+  });
 }

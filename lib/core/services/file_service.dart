@@ -490,6 +490,12 @@ class FileService {
     }
   }
 
+  /// Opens folder containing the file
+  static Future<void> openContainingFolder(String filePath) async {
+    final parentDir = File(filePath).parent.path;
+    await openDirectory(parentDir);
+  }
+
   /// Shares file using native share sheet
   static Future<void> shareFile(String filePath, {String? text}) async {
     if (File(filePath).existsSync()) {

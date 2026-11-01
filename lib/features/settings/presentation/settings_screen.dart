@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/file_service.dart';
+import '../../../core/services/haptic_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../common/widgets/app_card.dart';
@@ -91,6 +92,104 @@ class SettingsScreen extends ConsumerWidget {
                           .read(settingsProvider.notifier)
                           .setThemeMode(set.first);
                     },
+                  ),
+
+                  const SizedBox(height: 16),
+                  const Divider(height: 1),
+                  const SizedBox(height: 12),
+
+                  // OLED Pure Black Switch
+                  Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        'True OLED Pure Black (#000000)',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        'Disables background pixels for infinite contrast and AMOLED battery savings',
+                        style: TextStyle(fontSize: 11.5),
+                      ),
+                      value: settings.isOledBlack,
+                      onChanged: (val) {
+                        ref.read(settingsProvider.notifier).toggleOledBlack(val);
+                        HapticService.selection();
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Theme Accent Palette',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Customize the primary brand color across tools, buttons, and highlights',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      (0xFF2563EB, 'Royal Indigo', const Color(0xFF2563EB)),
+                      (0xFF10B981, 'Emerald Green', const Color(0xFF10B981)),
+                      (0xFF06B6D4, 'Cyan Sky', const Color(0xFF06B6D4)),
+                      (0xFF8B5CF6, 'Royal Violet', const Color(0xFF8B5CF6)),
+                      (0xFFF59E0B, 'Sunset Amber', const Color(0xFFF59E0B)),
+                    ].map((palette) {
+                      final isSelected = settings.accentColorValue == palette.$1;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () {
+                          ref.read(settingsProvider.notifier).setAccentColor(palette.$1);
+                          HapticService.selection();
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: palette.$3.withValues(alpha: isSelected ? 0.16 : 0.06),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isSelected ? palette.$3 : palette.$3.withValues(alpha: 0.25),
+                              width: isSelected ? 1.8 : 1.0,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: palette.$3,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: isSelected
+                                    ? const Icon(Icons.check, size: 10, color: Colors.white)
+                                    : null,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                palette.$2,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   ),
                 ],
               ),

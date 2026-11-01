@@ -15,6 +15,8 @@ class AppSettings {
   final int successfulConversionsCount;
   final String languageCode;
   final String defaultPassportPaperSize;
+  final bool isOledBlack;
+  final int accentColorValue;
 
   const AppSettings({
     this.themeMode = ThemeMode.system,
@@ -25,6 +27,8 @@ class AppSettings {
     this.successfulConversionsCount = 0,
     this.languageCode = 'system',
     this.defaultPassportPaperSize = 'photo_4r',
+    this.isOledBlack = false,
+    this.accentColorValue = 0xFF2563EB,
   });
 
   AppSettings copyWith({
@@ -36,6 +40,8 @@ class AppSettings {
     int? successfulConversionsCount,
     String? languageCode,
     String? defaultPassportPaperSize,
+    bool? isOledBlack,
+    int? accentColorValue,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -52,6 +58,8 @@ class AppSettings {
       languageCode: languageCode ?? this.languageCode,
       defaultPassportPaperSize:
           defaultPassportPaperSize ?? this.defaultPassportPaperSize,
+      isOledBlack: isOledBlack ?? this.isOledBlack,
+      accentColorValue: accentColorValue ?? this.accentColorValue,
     );
   }
 
@@ -64,6 +72,8 @@ class AppSettings {
     'successfulConversionsCount': successfulConversionsCount,
     'languageCode': languageCode,
     'defaultPassportPaperSize': defaultPassportPaperSize,
+    'isOledBlack': isOledBlack,
+    'accentColorValue': accentColorValue,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -85,6 +95,8 @@ class AppSettings {
       languageCode: json['languageCode'] as String? ?? 'system',
       defaultPassportPaperSize:
           json['defaultPassportPaperSize'] as String? ?? 'photo_4r',
+      isOledBlack: json['isOledBlack'] as bool? ?? false,
+      accentColorValue: json['accentColorValue'] as int? ?? 0xFF2563EB,
     );
   }
 }
@@ -193,6 +205,16 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void setDefaultPassportPaperSize(String id) {
     state = state.copyWith(defaultPassportPaperSize: id);
+    SettingsRepository.saveSettings(state);
+  }
+
+  void toggleOledBlack(bool enabled) {
+    state = state.copyWith(isOledBlack: enabled);
+    SettingsRepository.saveSettings(state);
+  }
+
+  void setAccentColor(int colorValue) {
+    state = state.copyWith(accentColorValue: colorValue);
     SettingsRepository.saveSettings(state);
   }
 

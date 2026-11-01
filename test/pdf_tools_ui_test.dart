@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_to_pdf/features/pdf_tools/domain/models/pdf_tool_item.dart';
 import 'package:image_to_pdf/features/pdf_tools/presentation/pdf_tools_screen.dart';
 import 'package:image_to_pdf/features/settings/data/settings_controller.dart';
 
@@ -47,7 +48,10 @@ void main() {
 
       expect(find.text('PDF Tools Suite'), findsOneWidget);
       expect(find.text('Offline'), findsOneWidget);
-      expect(find.text('Search 15 PDF utilities (e.g. merge, compress, protect, sign)...'), findsOneWidget);
+      expect(
+        find.text('Search ${PdfToolType.values.length} PDF utilities (e.g. merge, compress, protect, sign)...'),
+        findsOneWidget,
+      );
 
       // Verify tools across categories render
       expect(find.text('Merge PDFs'), findsOneWidget);

@@ -1,5 +1,6 @@
 import 'core/services/file_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/constants/app_constants.dart';
@@ -53,8 +54,13 @@ class ImageToPdfApp extends ConsumerWidget {
     return MaterialApp(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: AppTheme.getLightTheme(
+        accentColor: Color(settings.accentColorValue),
+      ),
+      darkTheme: AppTheme.getDarkTheme(
+        accentColor: Color(settings.accentColorValue),
+        isOled: settings.isOledBlack,
+      ),
       themeMode: settings.themeMode,
       locale: settings.languageCode == 'system'
           ? null
@@ -160,7 +166,7 @@ class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
       const SettingsScreen(),
     ];
 
-    return AppScaffold(
+    final scaffold = AppScaffold(
       selectedIndex: _selectedIndex,
       onDestinationSelected: (idx) {
         setState(() {
@@ -168,6 +174,46 @@ class _MainNavigationHostState extends ConsumerState<MainNavigationHost>
         });
       },
       children: children,
+    );
+
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent) {
+          final isControlOrMeta = HardwareKeyboard.instance.isControlPressed ||
+              HardwareKeyboard.instance.isMetaPressed;
+          if (isControlOrMeta) {
+            if (event.logicalKey == LogicalKeyboardKey.keyO) {
+              FileService.pickImages().then((files) {
+                if (files.isNotEmpty && mounted) {
+                  _handleQuickImport(files);
+                }
+              });
+              return KeyEventResult.handled;
+            } else if (event.logicalKey == LogicalKeyboardKey.digit1) {
+              _navigateToTab(0);
+              return KeyEventResult.handled;
+            } else if (event.logicalKey == LogicalKeyboardKey.digit2) {
+              _navigateToTab(1);
+              return KeyEventResult.handled;
+            } else if (event.logicalKey == LogicalKeyboardKey.digit3) {
+              _navigateToTab(2);
+              return KeyEventResult.handled;
+            } else if (event.logicalKey == LogicalKeyboardKey.digit4) {
+              _navigateToTab(3);
+              return KeyEventResult.handled;
+            } else if (event.logicalKey == LogicalKeyboardKey.digit5) {
+              _navigateToTab(4);
+              return KeyEventResult.handled;
+            } else if (event.logicalKey == LogicalKeyboardKey.digit6) {
+              _navigateToTab(5);
+              return KeyEventResult.handled;
+            }
+          }
+        }
+        return KeyEventResult.ignored;
+      },
+      child: scaffold,
     );
   }
 }
