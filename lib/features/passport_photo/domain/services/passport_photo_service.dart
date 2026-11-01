@@ -149,18 +149,53 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
   final imgW = sourceImage.width;
   final imgH = sourceImage.height;
 
-  final cropX = (config.cropRect.left * imgW).round().clamp(0, imgW - 1);
-  final cropY = (config.cropRect.top * imgH).round().clamp(0, imgH - 1);
-  final cropW = (config.cropRect.width * imgW).round().clamp(1, imgW - cropX);
-  final cropH = (config.cropRect.height * imgH).round().clamp(1, imgH - cropY);
+  final rawCropX = (config.cropRect.left * imgW).round();
+  final rawCropY = (config.cropRect.top * imgH).round();
+  final rawCropW = (config.cropRect.width * imgW).round().clamp(1, imgW * 4);
+  final rawCropH = (config.cropRect.height * imgH).round().clamp(1, imgH * 4);
 
-  var croppedPhoto = img.copyCrop(
-    sourceImage,
-    x: cropX,
-    y: cropY,
-    width: cropW,
-    height: cropH,
-  );
+  img.Image croppedPhoto;
+  if (rawCropX >= 0 &&
+      rawCropY >= 0 &&
+      (rawCropX + rawCropW) <= imgW &&
+      (rawCropY + rawCropH) <= imgH) {
+    croppedPhoto = img.copyCrop(
+      sourceImage,
+      x: rawCropX,
+      y: rawCropY,
+      width: rawCropW,
+      height: rawCropH,
+    );
+  } else {
+    // Fill canvas with studio background color if crop bounds extend outside image
+    final toneColor = config.backgroundTone.color;
+    final bgR = toneColor != null ? (toneColor.r * 255.0).round().clamp(0, 255) : 255;
+    final bgG = toneColor != null ? (toneColor.g * 255.0).round().clamp(0, 255) : 255;
+    final bgB = toneColor != null ? (toneColor.b * 255.0).round().clamp(0, 255) : 255;
+
+    croppedPhoto = img.Image(width: rawCropW, height: rawCropH);
+    img.fill(croppedPhoto, color: img.ColorRgb8(bgR, bgG, bgB));
+
+    final srcX = rawCropX.clamp(0, imgW);
+    final srcY = rawCropY.clamp(0, imgH);
+    final srcMaxX = (rawCropX + rawCropW).clamp(0, imgW);
+    final srcMaxY = (rawCropY + rawCropH).clamp(0, imgH);
+    final validW = srcMaxX - srcX;
+    final validH = srcMaxY - srcY;
+
+    if (validW > 0 && validH > 0) {
+      final validPart = img.copyCrop(
+        sourceImage,
+        x: srcX,
+        y: srcY,
+        width: validW,
+        height: validH,
+      );
+      final dstX = srcX - rawCropX;
+      final dstY = srcY - rawCropY;
+      img.compositeImage(croppedPhoto, validPart, dstX: dstX, dstY: dstY);
+    }
+  }
 
   // 5. High-Fidelity 300 / 600 DPI Resampling
   final targetW = config.effectiveWidthPx;

@@ -45,7 +45,11 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
   int _rotationAngle = 0; // 0, 90, 180, 270
   double _tiltDegrees = 0.0; // -15 to +15
   double _zoomScale = 1.0; // 1.0 to 3.0
-  Offset _panOffset = Offset.zero; // Normalized pan offset
+  Offset _panOffset = Offset.zero; // Pixel pan offset
+  double _viewportW = 350.0;
+  double _viewportH = 450.0;
+  double _scaleStartZoom = 1.0;
+  Offset _lastFocalPoint = Offset.zero;
 
   int? _targetKb; // optional target KB for digital online portals
 
@@ -112,33 +116,38 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
     HapticService.selection();
   }
 
-  /// Computes normalized crop rectangle for the background service based on pan and zoom.
+  /// Computes mathematically exact normalized crop rectangle matching the viewport 1:1.
   Rect _calculateCropRect() {
-    final aspect = _selectedPreset.id == 'custom'
-        ? ((double.tryParse(_customWidthController.text) ?? 35.0) /
-            (double.tryParse(_customHeightController.text) ?? 45.0))
-        : _selectedPreset.aspectRatio;
+    if (_loadedImage == null) return const Rect.fromLTWH(0, 0, 1, 1);
 
-    // Viewport relative calculations
-    double w = 1.0 / _zoomScale;
-    double h = w / aspect;
+    final isRotated90 = (_rotationAngle % 180 != 0);
+    final imgOrigW = _loadedImage!.width > 0 ? _loadedImage!.width.toDouble() : 1000.0;
+    final imgOrigH = _loadedImage!.height > 0 ? _loadedImage!.height.toDouble() : 1000.0;
+    final imgW = isRotated90 ? imgOrigH : imgOrigW;
+    final imgH = isRotated90 ? imgOrigW : imgOrigH;
 
-    if (h > 1.0) {
-      h = 1.0 / _zoomScale;
-      w = h * aspect;
-    }
+    final s0 = math.max(_viewportW / imgW, _viewportH / imgH);
+    final currentScale = s0 * _zoomScale;
+    final dispW = imgW * currentScale;
+    final dispH = imgH * currentScale;
 
-    w = w.clamp(0.1, 1.0);
-    h = h.clamp(0.1, 1.0);
+    final centerX = _viewportW / 2 + _panOffset.dx;
+    final centerY = _viewportH / 2 + _panOffset.dy;
+    final imgLeft = centerX - dispW / 2;
+    final imgTop = centerY - dispH / 2;
 
-    // Apply pan offset
-    final maxLeft = 1.0 - w;
-    final maxTop = 1.0 - h;
+    // Viewport box in display space is (0, 0, _viewportW, _viewportH).
+    // Relative to image top-left (imgLeft, imgTop):
+    final cropXDisplay = -imgLeft;
+    final cropYDisplay = -imgTop;
 
-    final left = (maxLeft / 2 + _panOffset.dx).clamp(0.0, maxLeft);
-    final top = (maxTop / 2 + _panOffset.dy).clamp(0.0, maxTop);
+    // In normalized coordinates of the rotated image:
+    final normLeft = cropXDisplay / dispW;
+    final normTop = cropYDisplay / dispH;
+    final normWidth = _viewportW / dispW;
+    final normHeight = _viewportH / dispH;
 
-    return Rect.fromLTWH(left, top, w, h);
+    return Rect.fromLTWH(normLeft, normTop, normWidth, normHeight);
   }
 
   Future<void> _generatePassportPhotos() async {
@@ -781,81 +790,124 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
   Widget _buildInteractiveCropViewport(double targetAspect) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        const maxViewportHeight = 420.0;
+        const maxViewportHeight = 440.0;
         final maxViewportWidth = constraints.maxWidth;
 
-        double viewportW = maxViewportWidth;
-        double viewportH = viewportW / targetAspect;
+        double vW = maxViewportWidth;
+        double vH = vW / targetAspect;
 
-        if (viewportH > maxViewportHeight) {
-          viewportH = maxViewportHeight;
-          viewportW = viewportH * targetAspect;
+        if (vH > maxViewportHeight) {
+          vH = maxViewportHeight;
+          vW = vH * targetAspect;
         }
 
+        _viewportW = vW;
+        _viewportH = vH;
+
+        final isRotated90 = (_rotationAngle % 180 != 0);
+        final imgOrigW =
+            _loadedImage!.width > 0 ? _loadedImage!.width.toDouble() : 1000.0;
+        final imgOrigH =
+            _loadedImage!.height > 0 ? _loadedImage!.height.toDouble() : 1000.0;
+        final imgW = isRotated90 ? imgOrigH : imgOrigW;
+        final imgH = isRotated90 ? imgOrigW : imgOrigH;
+
+        final s0 = math.max(vW / imgW, vH / imgH);
+        final currentScale = s0 * _zoomScale;
+        final dispW = imgW * currentScale;
+        final dispH = imgH * currentScale;
+
+        final centerX = vW / 2 + _panOffset.dx;
+        final centerY = vH / 2 + _panOffset.dy;
+        final imgLeft = centerX - dispW / 2;
+        final imgTop = centerY - dispH / 2;
+
+        final studioBgColor = _selectedTone.color ?? Colors.white;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+
         return Container(
-          width: viewportW,
-          height: viewportH,
+          width: vW,
+          height: vH,
           decoration: BoxDecoration(
-            color: Colors.black,
+            color: studioBgColor,
             borderRadius: BorderRadius.circular(12),
-            boxShadow: const [
-              BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4)),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10.5),
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // Draggable/Pinchable Image
-                GestureDetector(
-                  onPanUpdate: (details) {
-                    setState(() {
-                      final dx = details.delta.dx / (viewportW * _zoomScale);
-                      final dy = details.delta.dy / (viewportH * _zoomScale);
-                      _panOffset = Offset(
-                        (_panOffset.dx - dx).clamp(-0.5, 0.5),
-                        (_panOffset.dy - dy).clamp(-0.5, 0.5),
-                      );
-                    });
-                  },
+                // Solid Studio Background Backdrop
+                Container(color: studioBgColor),
+
+                // Interactive Image Positioned with Direct 1:1 Pixel Mapping
+                Positioned(
+                  left: imgLeft,
+                  top: imgTop,
+                  width: dispW,
+                  height: dispH,
                   child: Transform.rotate(
                     angle: (_rotationAngle + _tiltDegrees) * math.pi / 180,
-                    child: Transform.scale(
-                      scale: _zoomScale,
-                      child: Transform.translate(
-                        offset: Offset(
-                          -_panOffset.dx * viewportW,
-                          -_panOffset.dy * viewportH,
-                        ),
-                        child: Image.file(
-                          File(_loadedImage!.path),
-                          fit: BoxFit.cover,
-                        ),
+                    child: SizedBox(
+                      width: isRotated90 ? dispH : dispW,
+                      height: isRotated90 ? dispW : dispH,
+                      child: Image.file(
+                        File(_loadedImage!.path),
+                        fit: BoxFit.fill,
                       ),
                     ),
                   ),
                 ),
 
-                // Biometric Overlay Guidelines
+                // Pan & Pinch Gesture Detector covering the entire viewport
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onScaleStart: (details) {
+                    _scaleStartZoom = _zoomScale;
+                    _lastFocalPoint = details.localFocalPoint;
+                  },
+                  onScaleUpdate: (details) {
+                    setState(() {
+                      final delta = details.localFocalPoint - _lastFocalPoint;
+                      _lastFocalPoint = details.localFocalPoint;
+                      _panOffset += delta;
+
+                      if (details.scale != 1.0) {
+                        _zoomScale =
+                            (_scaleStartZoom * details.scale).clamp(0.8, 3.5);
+                      }
+                    });
+                  },
+                ),
+
+                // Biometric Guidelines Overlay (head oval, eye line, chin line)
                 if (_showBiometricGuide)
                   IgnorePointer(
                     child: CustomPaint(
-                      painter: IcaoBiometricOverlayPainter(
-                        isDark: Theme.of(context).brightness == Brightness.dark,
-                      ),
+                      painter: IcaoBiometricOverlayPainter(isDark: isDark),
                     ),
                   ),
 
-                // Subtle frame border
+                // Subtle studio viewfinder corner crop brackets
                 IgnorePointer(
                   child: Container(
                     decoration: BoxDecoration(
                       border: Border.all(
-                        color: AppColors.primaryBlue.withValues(alpha: 0.6),
-                        width: 1.5,
+                        color: AppColors.primaryBlue.withValues(alpha: 0.35),
+                        width: 1,
                       ),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10.5),
                     ),
                   ),
                 ),
@@ -915,6 +967,7 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                           child: Container(
                             margin: const EdgeInsets.all(2),
                             decoration: BoxDecoration(
+                              color: _selectedTone.color ?? Colors.white,
                               border: _drawCutLines
                                   ? Border.all(color: Colors.grey.shade300, width: 0.5)
                                   : null,
@@ -922,12 +975,9 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
                             child: ClipRect(
                               child: Transform.rotate(
                                 angle: (_rotationAngle + _tiltDegrees) * math.pi / 180,
-                                child: Transform.scale(
-                                  scale: _zoomScale,
-                                  child: Image.file(
-                                    File(_loadedImage!.path),
-                                    fit: BoxFit.cover,
-                                  ),
+                                child: Image.file(
+                                  File(_loadedImage!.path),
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                             ),
