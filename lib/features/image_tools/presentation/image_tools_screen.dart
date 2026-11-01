@@ -5,11 +5,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../image_compressor/presentation/image_compressor_screen.dart';
 import '../../image_converter/presentation/image_converter_screen.dart';
 import '../../image_resizer/presentation/image_resizer_screen.dart';
+import '../../passport_photo/presentation/passport_photo_screen.dart';
 
 /// Unified Hub for Image Manipulation Tools:
 /// - Image Converter (Batch format conversion)
 /// - Image Resizer (Dimension and resolution adjustment)
 /// - Image Compressor (Target file size optimization)
+/// - Passport & ID Photo Studio (Biometric framing, 300/600 DPI, print grids)
 class ImageToolsScreen extends StatefulWidget {
   final int initialTabIndex;
   final VoidCallback? onInitialTabConsumed;
@@ -30,7 +32,7 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedTab = widget.initialTabIndex.clamp(0, 2);
+    _selectedTab = widget.initialTabIndex.clamp(0, 3);
     widget.onInitialTabConsumed?.call();
   }
 
@@ -39,7 +41,7 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialTabIndex != oldWidget.initialTabIndex) {
       setState(() {
-        _selectedTab = widget.initialTabIndex.clamp(0, 2);
+        _selectedTab = widget.initialTabIndex.clamp(0, 3);
       });
       widget.onInitialTabConsumed?.call();
     }
@@ -51,7 +53,7 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context);
     final size = MediaQuery.of(context).size;
-    final isCompact = size.width < 640;
+    final isCompact = size.width < 760;
 
     return Scaffold(
       appBar: PreferredSize(
@@ -67,12 +69,12 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
             ),
           ),
           padding: EdgeInsets.symmetric(
-            horizontal: isCompact ? 12 : 24,
+            horizontal: isCompact ? 8 : 20,
             vertical: 8,
           ),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
+              constraints: const BoxConstraints(maxWidth: 820),
               child: SegmentedButton<int>(
                 segments: [
                   ButtonSegment<int>(
@@ -82,7 +84,7 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
                       isCompact ? l10n.convert : l10n.imageConverter,
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 13,
+                        fontSize: 12.5,
                       ),
                     ),
                   ),
@@ -93,7 +95,7 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
                       isCompact ? l10n.resize : l10n.imageResizer,
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 13,
+                        fontSize: 12.5,
                       ),
                     ),
                   ),
@@ -104,7 +106,18 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
                       isCompact ? l10n.compress : l10n.imageCompressor,
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 13,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                  ButtonSegment<int>(
+                    value: 3,
+                    icon: const Icon(Icons.badge_outlined, size: 18),
+                    label: Text(
+                      isCompact ? l10n.passport : l10n.passportPhoto,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
                       ),
                     ),
                   ),
@@ -134,6 +147,7 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
           ImageConverterScreen(),
           ImageResizerScreen(),
           ImageCompressorScreen(),
+          PassportPhotoScreen(),
         ],
       ),
     );

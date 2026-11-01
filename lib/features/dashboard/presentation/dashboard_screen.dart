@@ -254,9 +254,11 @@ class DashboardScreen extends ConsumerWidget {
 
             LayoutBuilder(
               builder: (context, constraints) {
-                final crossAxisCount = constraints.maxWidth > 950
-                    ? 4
-                    : constraints.maxWidth > 600
+                final crossAxisCount = constraints.maxWidth > 1150
+                    ? 5
+                    : constraints.maxWidth > 850
+                    ? 3
+                    : constraints.maxWidth > 550
                     ? 2
                     : 1;
 
@@ -266,7 +268,7 @@ class DashboardScreen extends ConsumerWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: crossAxisCount == 1 ? 2.05 : 1.45,
+                  childAspectRatio: crossAxisCount == 1 ? 2.05 : 1.30,
                   children: [
                     _FeatureQuickCard(
                       title: 'Image to PDF',
@@ -297,6 +299,14 @@ class DashboardScreen extends ConsumerWidget {
                       icon: Icons.compress_outlined,
                       color: AppColors.successGreen,
                       onTap: () => onNavigate(2, subTab: 2),
+                    ),
+                    _FeatureQuickCard(
+                      title: 'Passport Studio',
+                      subtitle:
+                          'Biometric 300/600 DPI, 4R/A4 print grids & presets',
+                      icon: Icons.badge_outlined,
+                      color: AppColors.warningOrange,
+                      onTap: () => onNavigate(2, subTab: 3),
                     ),
                   ],
                 );

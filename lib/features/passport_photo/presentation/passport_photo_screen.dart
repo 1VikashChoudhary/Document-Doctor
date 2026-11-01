@@ -1,0 +1,1389 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:open_filex/open_filex.dart';
+
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/models/app_image_file.dart';
+import '../../../core/services/file_service.dart';
+import '../../../core/services/haptic_service.dart';
+import '../../../core/services/review_service.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/file_utils.dart';
+import '../../../core/utils/image_utils.dart';
+import '../../batch_engine/data/batch_engine_controller.dart';
+import '../../batch_engine/domain/models/batch_task.dart';
+import '../../common/widgets/app_card.dart';
+import '../../common/widgets/drop_target_zone.dart';
+import '../../common/widgets/metric_badge.dart';
+import '../../history/data/history_repository.dart';
+import '../../history/domain/models/history_entry.dart';
+import '../../settings/data/settings_controller.dart';
+import '../domain/models/passport_preset.dart';
+import '../domain/services/passport_photo_service.dart';
+
+class PassportPhotoScreen extends ConsumerStatefulWidget {
+  const PassportPhotoScreen({super.key});
+
+  @override
+  ConsumerState<PassportPhotoScreen> createState() => _PassportPhotoScreenState();
+}
+
+class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
+  AppImageFile? _loadedImage;
+  bool _isLoading = false;
+  bool _isProcessing = false;
+  bool _showBiometricGuide = true;
+  bool _showSheetPreview = false;
+
+  PassportPreset _selectedPreset = PassportPreset.defaultPresets.first;
+  PaperSizePreset _selectedPaperSize = PaperSizePreset.defaultPaperSizes[1]; // 4x6" 4R
+  StudioBackgroundTone _selectedTone = StudioBackgroundTone.defaultTones.first;
+  int _selectedDpi = 300;
+  bool _drawCutLines = true;
+  int _rotationAngle = 0; // 0, 90, 180, 270
+  double _tiltDegrees = 0.0; // -15 to +15
+  double _zoomScale = 1.0; // 1.0 to 3.0
+  Offset _panOffset = Offset.zero; // Normalized pan offset
+
+  int? _targetKb; // optional target KB for digital online portals
+
+  final TextEditingController _customWidthController =
+      TextEditingController(text: '35.0');
+  final TextEditingController _customHeightController =
+      TextEditingController(text: '45.0');
+
+  @override
+  void dispose() {
+    _customWidthController.dispose();
+    _customHeightController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final path = await FileService.pickSingleImage();
+    if (path != null) {
+      await _loadImage(path);
+    }
+  }
+
+  Future<void> _takeCameraPhoto() async {
+    final path = await FileService.captureImageFromCamera();
+    if (path != null) {
+      await _loadImage(path);
+    }
+  }
+
+  Future<void> _loadImage(String path) async {
+    setState(() => _isLoading = true);
+    try {
+      final img = await ImageUtils.inspectAndLoadImage(path);
+      if (mounted) {
+        setState(() {
+          _loadedImage = img;
+          _zoomScale = 1.0;
+          _panOffset = Offset.zero;
+          _rotationAngle = 0;
+          _tiltDegrees = 0.0;
+          _isLoading = false;
+        });
+        HapticService.selection();
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _resetFraming() {
+    setState(() {
+      _zoomScale = 1.0;
+      _panOffset = Offset.zero;
+      _rotationAngle = 0;
+      _tiltDegrees = 0.0;
+    });
+    HapticService.selection();
+  }
+
+  void _rotateClockwise() {
+    setState(() {
+      _rotationAngle = (_rotationAngle + 90) % 360;
+    });
+    HapticService.selection();
+  }
+
+  /// Computes normalized crop rectangle for the background service based on pan and zoom.
+  Rect _calculateCropRect() {
+    final aspect = _selectedPreset.id == 'custom'
+        ? ((double.tryParse(_customWidthController.text) ?? 35.0) /
+            (double.tryParse(_customHeightController.text) ?? 45.0))
+        : _selectedPreset.aspectRatio;
+
+    // Viewport relative calculations
+    double w = 1.0 / _zoomScale;
+    double h = w / aspect;
+
+    if (h > 1.0) {
+      h = 1.0 / _zoomScale;
+      w = h * aspect;
+    }
+
+    w = w.clamp(0.1, 1.0);
+    h = h.clamp(0.1, 1.0);
+
+    // Apply pan offset
+    final maxLeft = 1.0 - w;
+    final maxTop = 1.0 - h;
+
+    final left = (maxLeft / 2 + _panOffset.dx).clamp(0.0, maxLeft);
+    final top = (maxTop / 2 + _panOffset.dy).clamp(0.0, maxTop);
+
+    return Rect.fromLTWH(left, top, w, h);
+  }
+
+  Future<void> _generatePassportPhotos() async {
+    if (_loadedImage == null) return;
+
+    final settings = ref.read(settingsProvider);
+    final outDir = await FileService.getEffectiveOutputDirectory(
+      settings.defaultOutputDirectory,
+    );
+
+    final customW = double.tryParse(_customWidthController.text) ?? 35.0;
+    final customH = double.tryParse(_customHeightController.text) ?? 45.0;
+
+    final config = PassportConfig(
+      preset: _selectedPreset,
+      customWidthMm: customW,
+      customHeightMm: customH,
+      dpi: _selectedDpi,
+      paperSize: _selectedPaperSize,
+      backgroundTone: _selectedTone,
+      drawCutLines: _drawCutLines,
+      rotationAngle: _rotationAngle,
+      tiltDegrees: _tiltDegrees,
+      exportTargetKb: _targetKb,
+      cropRect: _calculateCropRect(),
+    );
+
+    final baseName = FileUtils.getFileNameWithoutExtension(_loadedImage!.name);
+    final taskId = 'passport_${DateTime.now().millisecondsSinceEpoch}';
+
+    setState(() => _isProcessing = true);
+
+    ref.read(batchEngineProvider.notifier).addTask(
+          BatchTask(
+            id: taskId,
+            title: 'Passport Photo: ${_selectedPreset.name}',
+            inputFilePath: _loadedImage!.path,
+            inputSizeBytes: _loadedImage!.sizeBytes,
+            outputFormat: 'PASSPORT',
+            createdAt: DateTime.now(),
+          ),
+        );
+
+    final result = await PassportPhotoService.processPassportPhoto(
+      PassportPhotoParams(
+        inputPath: _loadedImage!.path,
+        outputDirectory: outDir,
+        outputBaseName: '${baseName}_passport',
+        config: config,
+      ),
+    );
+
+    if (mounted) {
+      setState(() => _isProcessing = false);
+    }
+
+    if (result.isSuccess) {
+      final primaryPath = result.printSheetPdfPath ??
+          result.printSheetImagePath ??
+          result.singlePhotoPath!;
+      final primaryBytes = result.printSheetPdfBytes > 0
+          ? result.printSheetPdfBytes
+          : (result.printSheetImageBytes > 0
+              ? result.printSheetImageBytes
+              : result.singlePhotoBytes);
+
+      ref.read(batchEngineProvider.notifier).completeTask(
+            taskId: taskId,
+            outputFilePath: primaryPath,
+            outputSizeBytes: primaryBytes,
+          );
+
+      await ref.read(historyListProvider.notifier).addEntry(
+            HistoryEntry(
+              id: taskId,
+              operationType: 'Passport Photo: ${_selectedPreset.name}',
+              inputFiles: [_loadedImage!.path],
+              outputFile: primaryPath,
+              inputTotalBytes: _loadedImage!.sizeBytes,
+              outputBytes: primaryBytes,
+              timestamp: DateTime.now(),
+              duration: result.duration,
+              isSuccess: true,
+            ),
+          );
+
+      HapticService.success();
+      ref
+          .read(settingsProvider.notifier)
+          .incrementConversionCount()
+          .then(ReviewService.checkAndPromptReview)
+          .ignore();
+
+      if (mounted) {
+        _showSuccessDialog(result, outDir);
+      }
+    } else {
+      ref.read(batchEngineProvider.notifier).failTask(
+            taskId: taskId,
+            errorMessage: result.errorMessage ?? 'Failed to generate photos',
+          );
+      HapticService.medium();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.errorMessage ?? 'Failed to generate photos'),
+            backgroundColor: AppColors.errorRed,
+          ),
+        );
+      }
+    }
+  }
+
+  void _showSuccessDialog(PassportPhotoResult result, String outputDir) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.successGreen.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_circle_rounded,
+                  color: AppColors.successGreen,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Photos Generated Successfully!',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '100% offline studio rendering completed at ${result.dpi} DPI with Lanczos-3 resampling.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    MetricBadge(
+                      label: '${result.photoCount} photos',
+                      icon: Icons.filter_rounded,
+                      color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                      textColor: AppColors.primaryBlue,
+                    ),
+                    MetricBadge(
+                      label: '${result.photoWidthPx} × ${result.photoHeightPx} px',
+                      icon: Icons.aspect_ratio_rounded,
+                      color: AppColors.accentCyan.withValues(alpha: 0.12),
+                      textColor: AppColors.accentCyan,
+                    ),
+                    MetricBadge(
+                      label: '${result.dpi} DPI',
+                      icon: Icons.high_quality_rounded,
+                      color: AppColors.accentPurple.withValues(alpha: 0.12),
+                      textColor: AppColors.accentPurple,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      if (result.singlePhotoPath != null)
+                        _buildFileRow(
+                          icon: Icons.person_rounded,
+                          title: 'Single Digital Photo',
+                          subtitle:
+                              '${FileUtils.formatBytes(result.singlePhotoBytes)} • Ready for official portal upload',
+                          onTap: () => OpenFilex.open(result.singlePhotoPath!),
+                        ),
+                      if (result.printSheetPdfPath != null) ...[
+                        const Divider(height: 16),
+                        _buildFileRow(
+                          icon: Icons.picture_as_pdf_rounded,
+                          title: '1:1 Print-Ready PDF Sheet',
+                          subtitle:
+                              '${FileUtils.formatBytes(result.printSheetPdfBytes)} • Perfect physical scale on photo paper',
+                          onTap: () => OpenFilex.open(result.printSheetPdfPath!),
+                        ),
+                      ],
+                      if (result.printSheetImagePath != null) ...[
+                        const Divider(height: 16),
+                        _buildFileRow(
+                          icon: Icons.image_rounded,
+                          title: 'High-Res Print Grid Sheet (JPG)',
+                          subtitle:
+                              '${FileUtils.formatBytes(result.printSheetImageBytes)} • 300 DPI ready for photo lab print',
+                          onTap: () => OpenFilex.open(result.printSheetImagePath!),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () {
+                FileService.openDirectory(outputDir);
+              },
+              icon: const Icon(Icons.folder_open_rounded, size: 18),
+              label: const Text('Open Folder'),
+            ),
+            if (result.printSheetPdfPath != null || result.singlePhotoPath != null)
+              TextButton.icon(
+                onPressed: () {
+                  final sharePath = result.printSheetPdfPath ?? result.singlePhotoPath!;
+                  FileService.shareFile(sharePath);
+                },
+                icon: const Icon(Icons.share_rounded, size: 18),
+                label: const Text('Share'),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildFileRow({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 20, color: AppColors.primaryBlue),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.primaryBlue),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final size = MediaQuery.of(context).size;
+    final isWide = size.width >= 900;
+
+    return Scaffold(
+      backgroundColor: isDark ? AppColors.darkBg : AppColors.lightBg,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1300),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(theme),
+                  if (_isLoading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: LinearProgressIndicator(),
+                    ),
+                  const SizedBox(height: 18),
+                  if (_loadedImage == null)
+                    _buildEmptyUploadState()
+                  else if (isWide)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 5, child: _buildPreviewAndViewportCard(theme)),
+                        const SizedBox(width: 20),
+                        Expanded(flex: 4, child: _buildControlsPanel(theme)),
+                      ],
+                    )
+                  else
+                    Column(
+                      children: [
+                        _buildPreviewAndViewportCard(theme),
+                        const SizedBox(height: 20),
+                        _buildControlsPanel(theme),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(ThemeData theme) {
+    final l10n = AppLocalizations.of(context);
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: AppColors.primaryBlue.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(
+            Icons.badge_outlined,
+            color: AppColors.primaryBlue,
+            size: 26,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.passportPhotoStudio,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '100% Offline • ICAO Biometric Framing • 300/600 DPI Studio Quality • 4R & A4 Print Grids',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_loadedImage != null)
+          OutlinedButton.icon(
+            onPressed: () => setState(() => _loadedImage = null),
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: const Text('New Image'),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyUploadState() {
+    return Column(
+      children: [
+        DropTargetZone(
+          title: 'Drag & Drop Portrait or Selfie Here',
+          subtitle: 'Supports JPG, PNG, WEBP, BMP, HEIC • Completely Offline',
+          onFilesDropped: (paths) {
+            if (paths.isNotEmpty && FileUtils.isImageFile(paths.first)) {
+              _loadImage(paths.first);
+            }
+          },
+        ),
+        const SizedBox(height: 20),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            FilledButton.icon(
+              onPressed: _pickImage,
+              icon: const Icon(Icons.folder_open_rounded, size: 18),
+              label: const Text('Browse Photo'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              ),
+            ),
+            const SizedBox(width: 16),
+            OutlinedButton.icon(
+              onPressed: _takeCameraPhoto,
+              icon: const Icon(Icons.camera_alt_outlined, size: 18),
+              label: const Text('Take Photo'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 28),
+        _buildFeaturesOverview(),
+      ],
+    );
+  }
+
+  Widget _buildFeaturesOverview() {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Built-in Studio Standards',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: const [
+              _StudioFeatureChip(
+                icon: Icons.shield_outlined,
+                title: '100% Offline & Private',
+                desc: 'Zero cloud upload. Processed strictly in device RAM.',
+              ),
+              _StudioFeatureChip(
+                icon: Icons.face_retouching_natural_rounded,
+                title: 'ICAO Biometric Guides',
+                desc: 'Standardized 70-80% face coverage & eye-level overlay.',
+              ),
+              _StudioFeatureChip(
+                icon: Icons.high_quality_rounded,
+                title: 'True 300 & 600 DPI',
+                desc: 'Lab-grade print sharpness with Lanczos-3 interpolation.',
+              ),
+              _StudioFeatureChip(
+                icon: Icons.grid_view_rounded,
+                title: '4R, 5R & A4 Print Sheets',
+                desc: 'Direct 1:1 scale printable PDF & JPG with cutting marks.',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPreviewAndViewportCard(ThemeData theme) {
+    final aspect = _selectedPreset.id == 'custom'
+        ? ((double.tryParse(_customWidthController.text) ?? 35.0) /
+            (double.tryParse(_customHeightController.text) ?? 45.0))
+        : _selectedPreset.aspectRatio;
+
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _showSheetPreview ? 'Print Sheet Layout Preview' : 'Interactive Biometric Framing',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    icon: Icon(Icons.crop_rounded, size: 16),
+                    label: Text('Crop View'),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: Icon(Icons.grid_on_rounded, size: 16),
+                    label: Text('Sheet Grid'),
+                  ),
+                ],
+                selected: {_showSheetPreview},
+                onSelectionChanged: (val) {
+                  setState(() => _showSheetPreview = val.first);
+                  HapticService.selection();
+                },
+                showSelectedIcon: false,
+                style: const ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Main Viewport
+          Center(
+            child: _showSheetPreview
+                ? _buildSheetGridPreview()
+                : _buildInteractiveCropViewport(aspect),
+          ),
+
+          const SizedBox(height: 14),
+
+          // Framing adjustments toolbar
+          if (!_showSheetPreview) ...[
+            Row(
+              children: [
+                const Icon(Icons.zoom_in_rounded, size: 20),
+                const SizedBox(width: 8),
+                const Text('Zoom', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                Expanded(
+                  child: Slider(
+                    value: _zoomScale,
+                    min: 1.0,
+                    max: 3.0,
+                    divisions: 40,
+                    label: '${_zoomScale.toStringAsFixed(1)}x',
+                    onChanged: (val) {
+                      setState(() => _zoomScale = val);
+                    },
+                  ),
+                ),
+                Text(
+                  '${_zoomScale.toStringAsFixed(1)}x',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                const Icon(Icons.rotate_right_rounded, size: 20),
+                const SizedBox(width: 8),
+                const Text('Tilt', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                Expanded(
+                  child: Slider(
+                    value: _tiltDegrees,
+                    min: -15.0,
+                    max: 15.0,
+                    divisions: 60,
+                    label: '${_tiltDegrees.toStringAsFixed(1)}°',
+                    onChanged: (val) {
+                      setState(() => _tiltDegrees = val);
+                    },
+                  ),
+                ),
+                Text(
+                  '${_tiltDegrees.toStringAsFixed(1)}°',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _tiltDegrees = 0.0),
+                  icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                  tooltip: 'Reset Tilt',
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    FilterChip(
+                      selected: _showBiometricGuide,
+                      onSelected: (val) => setState(() => _showBiometricGuide = val),
+                      avatar: Icon(
+                        _showBiometricGuide
+                            ? Icons.visibility_rounded
+                            : Icons.visibility_off_rounded,
+                        size: 16,
+                      ),
+                      label: const Text('ICAO Guides', style: TextStyle(fontSize: 12)),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: _rotateClockwise,
+                      icon: const Icon(Icons.rotate_90_degrees_cw_rounded, size: 16),
+                      label: const Text('Rotate 90°', style: TextStyle(fontSize: 12)),
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                  ],
+                ),
+                TextButton.icon(
+                  onPressed: _resetFraming,
+                  icon: const Icon(Icons.center_focus_strong_rounded, size: 16),
+                  label: const Text('Reset Framing', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInteractiveCropViewport(double targetAspect) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const maxViewportHeight = 420.0;
+        final maxViewportWidth = constraints.maxWidth;
+
+        double viewportW = maxViewportWidth;
+        double viewportH = viewportW / targetAspect;
+
+        if (viewportH > maxViewportHeight) {
+          viewportH = maxViewportHeight;
+          viewportW = viewportH * targetAspect;
+        }
+
+        return Container(
+          width: viewportW,
+          height: viewportH,
+          decoration: BoxDecoration(
+            color: Colors.black,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: const [
+              BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4)),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Draggable/Pinchable Image
+                GestureDetector(
+                  onPanUpdate: (details) {
+                    setState(() {
+                      final dx = details.delta.dx / (viewportW * _zoomScale);
+                      final dy = details.delta.dy / (viewportH * _zoomScale);
+                      _panOffset = Offset(
+                        (_panOffset.dx - dx).clamp(-0.5, 0.5),
+                        (_panOffset.dy - dy).clamp(-0.5, 0.5),
+                      );
+                    });
+                  },
+                  child: Transform.rotate(
+                    angle: (_rotationAngle + _tiltDegrees) * math.pi / 180,
+                    child: Transform.scale(
+                      scale: _zoomScale,
+                      child: Transform.translate(
+                        offset: Offset(
+                          -_panOffset.dx * viewportW,
+                          -_panOffset.dy * viewportH,
+                        ),
+                        child: Image.file(
+                          File(_loadedImage!.path),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Biometric Overlay Guidelines
+                if (_showBiometricGuide)
+                  IgnorePointer(
+                    child: CustomPaint(
+                      painter: IcaoBiometricOverlayPainter(
+                        isDark: Theme.of(context).brightness == Brightness.dark,
+                      ),
+                    ),
+                  ),
+
+                // Subtle frame border
+                IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: AppColors.primaryBlue.withValues(alpha: 0.6),
+                        width: 1.5,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSheetGridPreview() {
+    final customW = double.tryParse(_customWidthController.text) ?? 35.0;
+    final customH = double.tryParse(_customHeightController.text) ?? 45.0;
+    final photoW = _selectedPreset.id == 'custom' ? customW : _selectedPreset.widthMm;
+    final photoH = _selectedPreset.id == 'custom' ? customH : _selectedPreset.heightMm;
+
+    final grid = _selectedPaperSize.calculateGrid(
+      photoWidthMm: photoW,
+      photoHeightMm: photoH,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const maxH = 400.0;
+        final paperAspect = grid.paperWidthMm / grid.paperHeightMm;
+        double w = constraints.maxWidth.clamp(200.0, 480.0);
+        double h = w / paperAspect;
+
+        if (h > maxH) {
+          h = maxH;
+          w = h * paperAspect;
+        }
+
+        return Container(
+          width: w,
+          height: h,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade400, width: 1),
+            boxShadow: const [
+              BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3)),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (int r = 0; r < grid.rows; r++)
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (int c = 0; c < grid.cols; c++)
+                        Expanded(
+                          child: Container(
+                            margin: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              border: _drawCutLines
+                                  ? Border.all(color: Colors.grey.shade300, width: 0.5)
+                                  : null,
+                            ),
+                            child: ClipRect(
+                              child: Transform.rotate(
+                                angle: (_rotationAngle + _tiltDegrees) * math.pi / 180,
+                                child: Transform.scale(
+                                  scale: _zoomScale,
+                                  child: Image.file(
+                                    File(_loadedImage!.path),
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildControlsPanel(ThemeData theme) {
+    return AppCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Specifications & Settings',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 16),
+
+          // 1. Country & ID Preset Selector
+          const Text(
+            'Passport / ID Standard',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<PassportPreset>(
+            initialValue: _selectedPreset,
+            isExpanded: true,
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            items: [
+              ...PassportPreset.defaultPresets.map(
+                (p) => DropdownMenuItem(
+                  value: p,
+                  child: Text(
+                    '${p.name} (${p.dimensionLabel})',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              const DropdownMenuItem(
+                value: PassportPreset.customPreset,
+                child: Text(
+                  'Custom Dimensions (mm)',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+            onChanged: (val) {
+              if (val != null) {
+                setState(() => _selectedPreset = val);
+                HapticService.selection();
+              }
+            },
+          ),
+
+          // Custom Width & Height fields
+          if (_selectedPreset.id == 'custom') ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _customWidthController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Width (mm)',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _customHeightController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Height (mm)',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+              ],
+            ),
+          ],
+
+          const SizedBox(height: 18),
+
+          // 2. Paper Size & Print Grid
+          const Text(
+            'Paper Size / Output Layout',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<PaperSizePreset>(
+            initialValue: _selectedPaperSize,
+            isExpanded: true,
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            items: PaperSizePreset.defaultPaperSizes.map((paper) {
+              final customW = double.tryParse(_customWidthController.text) ?? 35.0;
+              final customH = double.tryParse(_customHeightController.text) ?? 45.0;
+              final pW = _selectedPreset.id == 'custom' ? customW : _selectedPreset.widthMm;
+              final pH = _selectedPreset.id == 'custom' ? customH : _selectedPreset.heightMm;
+              final grid = paper.calculateGrid(photoWidthMm: pW, photoHeightMm: pH);
+
+              final countLabel = paper.isSinglePhoto
+                  ? '1 photo (Digital upload)'
+                  : '${grid.totalPhotos} photos grid';
+
+              return DropdownMenuItem(
+                value: paper,
+                child: Text(
+                  '${paper.name} • $countLabel',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              );
+            }).toList(),
+            onChanged: (val) {
+              if (val != null) {
+                setState(() => _selectedPaperSize = val);
+                HapticService.selection();
+              }
+            },
+          ),
+
+          const SizedBox(height: 18),
+
+          // 3. Resolution & Print Quality (300 vs 600 DPI)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Resolution / DPI Quality',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              Text(
+                _selectedDpi == 300 ? 'Standard Lab (300 DPI)' : 'Ultra HD Studio (600 DPI)',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryBlue,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<int>(
+            segments: [
+              ButtonSegment(
+                value: 300,
+                label: Text(
+                  '300 DPI (${_selectedPreset.getWidthPx(300)}×${_selectedPreset.getHeightPx(300)} px)',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+              ButtonSegment(
+                value: 600,
+                label: Text(
+                  '600 DPI (${_selectedPreset.getWidthPx(600)}×${_selectedPreset.getHeightPx(600)} px)',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+            selected: {_selectedDpi},
+            onSelectionChanged: (val) {
+              setState(() => _selectedDpi = val.first);
+              HapticService.selection();
+            },
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          ),
+
+          const SizedBox(height: 18),
+
+          // 4. Studio Background Tone
+          const Text(
+            'Studio Background Color',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: StudioBackgroundTone.defaultTones.map((tone) {
+              final isSelected = _selectedTone.id == tone.id;
+              return ChoiceChip(
+                selected: isSelected,
+                avatar: tone.isOriginal
+                    ? const Icon(Icons.palette_outlined, size: 16)
+                    : Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: tone.color,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.grey.shade400, width: 0.5),
+                        ),
+                      ),
+                label: Text(tone.name, style: const TextStyle(fontSize: 12)),
+                onSelected: (_) {
+                  setState(() => _selectedTone = tone);
+                  HapticService.selection();
+                },
+              );
+            }).toList(),
+          ),
+
+          const SizedBox(height: 14),
+
+          // 5. Cut lines switch
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text(
+              'Add Scissors / Cut Lines',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            subtitle: const Text(
+              'Subtle guidelines between photos for clean cutting',
+              style: TextStyle(fontSize: 11.5),
+            ),
+            value: _drawCutLines,
+            onChanged: (val) => setState(() => _drawCutLines = val),
+          ),
+
+          // 6. Online Portal Target Size limit (Optional)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Digital Upload Max File Size',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              Text(
+                _targetKb == null ? 'Original High Quality' : 'Max $_targetKb KB',
+                style: const TextStyle(fontSize: 11.5, color: AppColors.primaryBlue),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            children: [
+              ChoiceChip(
+                selected: _targetKb == null,
+                label: const Text('No Limit', style: TextStyle(fontSize: 11.5)),
+                onSelected: (_) => setState(() => _targetKb = null),
+              ),
+              ChoiceChip(
+                selected: _targetKb == 50,
+                label: const Text('Max 50 KB', style: TextStyle(fontSize: 11.5)),
+                onSelected: (_) => setState(() => _targetKb = 50),
+              ),
+              ChoiceChip(
+                selected: _targetKb == 100,
+                label: const Text('Max 100 KB', style: TextStyle(fontSize: 11.5)),
+                onSelected: (_) => setState(() => _targetKb = 100),
+              ),
+              ChoiceChip(
+                selected: _targetKb == 200,
+                label: const Text('Max 200 KB', style: TextStyle(fontSize: 11.5)),
+                onSelected: (_) => setState(() => _targetKb = 200),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 24),
+
+          // Generate Action Button
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: FilledButton.icon(
+              onPressed: _isProcessing ? null : _generatePassportPhotos,
+              icon: _isProcessing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.print_rounded, size: 20),
+              label: Text(
+                _isProcessing
+                    ? 'Processing Studio Photos...'
+                    : (_selectedPaperSize.isSinglePhoto
+                        ? 'Generate Digital Photo'
+                        : 'Generate Print Grid Sheet (${_selectedPaperSize.name.split(' ').first})'),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Feature chip for empty state.
+class _StudioFeatureChip extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String desc;
+
+  const _StudioFeatureChip({
+    required this.icon,
+    required this.title,
+    required this.desc,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 250,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: AppColors.primaryBlue),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  desc,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Official ICAO Biometric Face Overlay Guidelines Painter
+class IcaoBiometricOverlayPainter extends CustomPainter {
+  final bool isDark;
+
+  IcaoBiometricOverlayPainter({required this.isDark});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final guideColor = isDark
+        ? Colors.cyanAccent.withValues(alpha: 0.6)
+        : AppColors.primaryBlue.withValues(alpha: 0.65);
+
+    final paintLine = Paint()
+      ..color = guideColor
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+
+    final paintDashed = Paint()
+      ..color = guideColor.withValues(alpha: 0.4)
+      ..strokeWidth = 0.8
+      ..style = PaintingStyle.stroke;
+
+    // 1. Biometric Oval Head Guide (70% - 80% coverage)
+    final ovalRect = Rect.fromCenter(
+      center: Offset(size.width / 2, size.height * 0.45),
+      width: size.width * 0.58,
+      height: size.height * 0.68,
+    );
+    canvas.drawOval(ovalRect, paintLine);
+
+    // 2. Crown / Top of head level
+    final crownY = size.height * 0.12;
+    _drawHorizontalLine(canvas, crownY, size.width, paintDashed);
+
+    // 3. Eye Level Guideline (ICAO standard ~50-60% from bottom)
+    final eyeY = size.height * 0.42;
+    _drawHorizontalLine(canvas, eyeY, size.width, paintLine);
+
+    // Eye crosses
+    final leftEyeX = size.width * 0.40;
+    final rightEyeX = size.width * 0.60;
+    canvas.drawLine(Offset(leftEyeX - 6, eyeY), Offset(leftEyeX + 6, eyeY), paintLine);
+    canvas.drawLine(Offset(leftEyeX, eyeY - 6), Offset(leftEyeX, eyeY + 6), paintLine);
+    canvas.drawLine(Offset(rightEyeX - 6, eyeY), Offset(rightEyeX + 6, eyeY), paintLine);
+    canvas.drawLine(Offset(rightEyeX, eyeY - 6), Offset(rightEyeX, eyeY + 6), paintLine);
+
+    // 4. Chin Level Guideline
+    final chinY = size.height * 0.79;
+    _drawHorizontalLine(canvas, chinY, size.width, paintDashed);
+
+    // 5. Vertical Center Guideline
+    canvas.drawLine(
+      Offset(size.width / 2, 0),
+      Offset(size.width / 2, size.height),
+      paintDashed,
+    );
+
+    // 6. Corner crop brackets
+    const bracketLen = 16.0;
+    final bPaint = Paint()
+      ..color = guideColor
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke;
+
+    // Top-left
+    canvas.drawLine(const Offset(4, 4), const Offset(4 + bracketLen, 4), bPaint);
+    canvas.drawLine(const Offset(4, 4), const Offset(4, 4 + bracketLen), bPaint);
+    // Top-right
+    canvas.drawLine(Offset(size.width - 4, 4), Offset(size.width - 4 - bracketLen, 4), bPaint);
+    canvas.drawLine(Offset(size.width - 4, 4), Offset(size.width - 4, 4 + bracketLen), bPaint);
+    // Bottom-left
+    canvas.drawLine(Offset(4, size.height - 4), Offset(4 + bracketLen, size.height - 4), bPaint);
+    canvas.drawLine(Offset(4, size.height - 4), Offset(4, size.height - 4 - bracketLen), bPaint);
+    // Bottom-right
+    canvas.drawLine(Offset(size.width - 4, size.height - 4), Offset(size.width - 4 - bracketLen, size.height - 4), bPaint);
+    canvas.drawLine(Offset(size.width - 4, size.height - 4), Offset(size.width - 4, size.height - 4 - bracketLen), bPaint);
+  }
+
+  void _drawHorizontalLine(Canvas canvas, double y, double width, Paint paint) {
+    const dashW = 4.0;
+    const spaceW = 3.0;
+    double x = 0.0;
+    while (x < width) {
+      canvas.drawLine(Offset(x, y), Offset(math.min(x + dashW, width), y), paint);
+      x += dashW + spaceW;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant IcaoBiometricOverlayPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
+}

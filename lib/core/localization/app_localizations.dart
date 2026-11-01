@@ -37,6 +37,9 @@ class AppLocalizations {
       'imageConverter': 'Image Converter',
       'imageResizer': 'Image Resizer',
       'imageCompressor': 'Image Compressor',
+      'passportPhoto': 'Passport Photo',
+      'passportPhotoStudio': 'Passport & ID Photo Studio',
+      'passport': 'Passport',
       'history': 'History',
       'settings': 'Settings',
       'about': 'About',
@@ -107,6 +110,9 @@ class AppLocalizations {
       'imageConverter': 'इमेज कनवर्टर',
       'imageResizer': 'इमेज रिसाइज़र',
       'imageCompressor': 'इमेज कंप्रेसर',
+      'passportPhoto': 'पासपोर्ट फोटो',
+      'passportPhotoStudio': 'पासपोर्ट एवं आईडी फोटो स्टूडियो',
+      'passport': 'पासपोर्ट',
       'history': 'इतिहास',
       'settings': 'सेटिंग्स',
       'about': 'ऐप परिचय',
@@ -177,6 +183,9 @@ class AppLocalizations {
       'imageConverter': 'Convertidor de imágenes',
       'imageResizer': 'Redimensionador de imágenes',
       'imageCompressor': 'Compresor de imágenes',
+      'passportPhoto': 'Foto de pasaporte',
+      'passportPhotoStudio': 'Estudio de fotos para pasaporte e identificación',
+      'passport': 'Pasaporte',
       'history': 'Historial',
       'settings': 'Ajustes',
       'about': 'Acerca de',
@@ -247,6 +256,9 @@ class AppLocalizations {
       'imageConverter': 'Convertisseur d\'images',
       'imageResizer': 'Redimensionneur d\'images',
       'imageCompressor': 'Compresseur d\'images',
+      'passportPhoto': 'Photo de passeport',
+      'passportPhotoStudio': 'Studio photo passeport & identité',
+      'passport': 'Passeport',
       'history': 'Historique',
       'settings': 'Paramètres',
       'about': 'À propos',
@@ -317,6 +329,9 @@ class AppLocalizations {
       'imageConverter': 'Bildkonverter',
       'imageResizer': 'Bildgröße ändern',
       'imageCompressor': 'Bildkompressor',
+      'passportPhoto': 'Passfoto',
+      'passportPhotoStudio': 'Pass- & Ausweisfoto-Studio',
+      'passport': 'Passfoto',
       'history': 'Verlauf',
       'settings': 'Einstellungen',
       'about': 'Über',
@@ -387,6 +402,9 @@ class AppLocalizations {
       'imageConverter': '画像変換',
       'imageResizer': '画像リサイズ',
       'imageCompressor': '画像圧縮',
+      'passportPhoto': '証明写真',
+      'passportPhotoStudio': 'パスポート・身分証写真スタジオ',
+      'passport': 'パスポート',
       'history': '履歴',
       'settings': '設定',
       'about': '情報',
@@ -464,6 +482,9 @@ class AppLocalizations {
   String get imageConverter => translate('imageConverter');
   String get imageResizer => translate('imageResizer');
   String get imageCompressor => translate('imageCompressor');
+  String get passportPhoto => translate('passportPhoto');
+  String get passportPhotoStudio => translate('passportPhotoStudio');
+  String get passport => translate('passport');
   String get pdfTools => translate('pdfTools');
   String get history => translate('history');
   String get settings => translate('settings');
