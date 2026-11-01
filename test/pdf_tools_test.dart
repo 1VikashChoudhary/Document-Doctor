@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_to_pdf/features/pdf_tools/domain/models/pdf_tool_item.dart';
 import 'package:image_to_pdf/features/pdf_tools/domain/services/pdf_tools_service.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 
@@ -117,6 +118,40 @@ void main() {
         position: 'bottom_right',
       );
       expect(File(sigPath).existsSync(), true);
+
+      // 10. PDF to Image Params & Result validation
+      const params = PdfToImageParams(
+        inputPath: '/mock/path/doc.pdf',
+        outputDirectory: '/mock/output',
+        format: 'jpg',
+        dpi: 300,
+        quality: 92,
+        selectedPages1Based: [1, 2],
+        baseName: 'document_page',
+      );
+      expect(params.dpi, 300);
+      expect(params.format, 'jpg');
+      expect(params.quality, 92);
+      expect(params.selectedPages1Based, [1, 2]);
+
+      final missingResult = await PdfToolsService.renderPdfToImages(
+        const PdfToImageParams(
+          inputPath: '/non/existent/path.pdf',
+          outputDirectory: '/mock/output',
+        ),
+      );
+      expect(missingResult.isSuccess, false);
+      expect(missingResult.errorMessage, contains('PDF file not found'));
     },
   );
+
+  test('PdfToolType.pdfToImage has correct metadata and keywords', () {
+    final tool = PdfToolType.pdfToImage;
+    expect(tool.title, 'PDF to Image');
+    expect(tool.badge, 'Popular');
+    expect(tool.keywords, contains('jpg'));
+    expect(tool.keywords, contains('png'));
+    expect(tool.keywords, contains('webp'));
+    expect(tool.category, PdfToolCategory.organize);
+  });
 }

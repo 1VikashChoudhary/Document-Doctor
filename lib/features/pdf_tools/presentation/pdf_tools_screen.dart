@@ -7,6 +7,7 @@ import '../../../core/services/review_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../common/widgets/app_card.dart';
+import '../../common/widgets/metric_badge.dart';
 import '../../history/data/history_repository.dart';
 import '../../history/domain/models/history_entry.dart';
 import '../../settings/data/settings_controller.dart';
@@ -41,6 +42,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         break;
       case PdfToolType.split:
         await _runSplitPdf();
+        break;
+      case PdfToolType.pdfToImage:
+        await _runPdfToImage();
         break;
       case PdfToolType.compress:
         await _runCompressPdf();
@@ -149,6 +153,376 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       }
       FileService.cleanTempProcessingDirectory().ignore();
     }
+  }
+
+  Future<void> _runPdfToImage() async {
+    final files = await FileService.pickPdfFiles(allowMultiple: false);
+    if (!mounted || files.isEmpty) return;
+
+    final inputPdf = files.first;
+    final meta = await PdfToolsService.readMetadata(inputPdf);
+    if (!mounted) return;
+
+    if (meta.pageCount <= 0) {
+      _showError('This PDF document has no readable pages.');
+      return;
+    }
+
+    int selectedDpi = 300;
+    String selectedFormat = 'jpg';
+    int jpegQuality = 92;
+    bool convertAll = true;
+    final pageRangeCtrl = TextEditingController(text: '1-${meta.pageCount}');
+    final baseName = FileUtils.getFileNameWithoutExtension(inputPdf);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          return AlertDialog(
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.photo_library_outlined,
+                    color: Color(0xFF0284C7),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Convert PDF to Images',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.darkSurface : AppColors.lightSurfaceSecondary,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.picture_as_pdf_rounded, size: 20, color: Colors.redAccent),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${FileUtils.getFileName(inputPdf)} (${meta.pageCount} ${meta.pageCount == 1 ? 'page' : 'pages'})',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Resolution / Quality',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<int>(
+                      segments: const [
+                        ButtonSegment(value: 150, label: Text('150 DPI\nWeb', textAlign: TextAlign.center)),
+                        ButtonSegment(value: 300, label: Text('300 DPI\nPrint', textAlign: TextAlign.center)),
+                        ButtonSegment(value: 600, label: Text('600 DPI\nUltra HD', textAlign: TextAlign.center)),
+                      ],
+                      selected: {selectedDpi},
+                      onSelectionChanged: (set) => setDState(() => selectedDpi = set.first),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Output Image Format',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'jpg', label: Text('JPG (Photo)')),
+                        ButtonSegment(value: 'png', label: Text('PNG (Lossless)')),
+                        ButtonSegment(value: 'webp', label: Text('WEBP')),
+                      ],
+                      selected: {selectedFormat},
+                      onSelectionChanged: (set) => setDState(() => selectedFormat = set.first),
+                    ),
+                    if (selectedFormat == 'jpg' || selectedFormat == 'webp') ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Compression Quality:', style: TextStyle(fontSize: 12)),
+                          Text('$jpegQuality%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      Slider(
+                        value: jpegQuality.toDouble(),
+                        min: 50,
+                        max: 100,
+                        divisions: 10,
+                        label: '$jpegQuality%',
+                        onChanged: (val) => setDState(() => jpegQuality = val.round()),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Pages to Extract',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<bool>(
+                      segments: [
+                        ButtonSegment(
+                          value: true,
+                          label: Text('All Pages (1-${meta.pageCount})'),
+                          icon: const Icon(Icons.select_all_rounded, size: 16),
+                        ),
+                        const ButtonSegment(
+                          value: false,
+                          label: Text('Custom Range'),
+                          icon: Icon(Icons.tune_rounded, size: 16),
+                        ),
+                      ],
+                      selected: {convertAll},
+                      onSelectionChanged: (set) =>
+                          setDState(() => convertAll = set.first),
+                    ),
+                    if (!convertAll) ...[
+                      const SizedBox(height: 4),
+                      TextField(
+                        controller: pageRangeCtrl,
+                        decoration: InputDecoration(
+                          hintText: 'e.g. 1, 3-5, 8',
+                          labelText: 'Page numbers or ranges',
+                          helperText: 'Extracts only specified pages (max: ${meta.pageCount})',
+                          prefixIcon: const Icon(Icons.format_list_numbered_rounded),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0284C7),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: const Text('Convert to Images'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    List<int>? targetPages;
+    if (!convertAll) {
+      targetPages = _parsePageRanges(pageRangeCtrl.text, meta.pageCount);
+      if (targetPages.isEmpty) {
+        _showError('No valid pages entered in page range.');
+        return;
+      }
+    }
+
+    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
+
+    setState(() => _isProcessing = true);
+    try {
+      final startTime = DateTime.now();
+      final result = await PdfToolsService.renderPdfToImages(
+        PdfToImageParams(
+          inputPath: inputPdf,
+          outputDirectory: outDir,
+          format: selectedFormat,
+          dpi: selectedDpi,
+          quality: jpegQuality,
+          selectedPages1Based: targetPages,
+          baseName: baseName,
+        ),
+      );
+      final duration = DateTime.now().difference(startTime);
+
+      if (!result.isSuccess) {
+        throw Exception(result.errorMessage ?? 'Failed to render PDF pages');
+      }
+
+      await _recordHistory('PDF to Image', files, result.outputPaths.first, duration);
+      if (mounted) {
+        _showPdfToImageSuccessDialog(result, selectedDpi, selectedFormat);
+      }
+    } catch (e) {
+      _showError('Conversion failed: $e');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+      for (final f in files) {
+        FileService.deleteFileIfCached(f).ignore();
+      }
+      FileService.cleanTempProcessingDirectory().ignore();
+    }
+  }
+
+  List<int> _parsePageRanges(String text, int maxPages) {
+    final Set<int> result = {};
+    final parts = text.split(',');
+    for (final rawPart in parts) {
+      final part = rawPart.trim();
+      if (part.isEmpty) continue;
+      if (part.contains('-')) {
+        final rangeParts = part.split('-');
+        if (rangeParts.length == 2) {
+          final start = int.tryParse(rangeParts[0].trim());
+          final end = int.tryParse(rangeParts[1].trim());
+          if (start != null && end != null && start <= end) {
+            for (int i = start; i <= end; i++) {
+              if (i >= 1 && i <= maxPages) {
+                result.add(i);
+              }
+            }
+          }
+        }
+      } else {
+        final single = int.tryParse(part);
+        if (single != null && single >= 1 && single <= maxPages) {
+          result.add(single);
+        }
+      }
+    }
+    final sorted = result.toList()..sort();
+    return sorted;
+  }
+
+  void _showPdfToImageSuccessDialog(
+    PdfToImageResult result,
+    int dpi,
+    String format,
+  ) {
+    HapticService.success();
+    ref
+        .read(settingsProvider.notifier)
+        .incrementConversionCount()
+        .then(ReviewService.checkAndPromptReview)
+        .ignore();
+
+    final firstImage =
+        result.outputPaths.isNotEmpty ? result.outputPaths.first : null;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(
+              Icons.check_circle_rounded,
+              color: AppColors.successGreen,
+              size: 26,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '${result.totalPagesRendered} ${result.totalPagesRendered == 1 ? 'Image' : 'Images'} Extracted!',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  MetricBadge(
+                    label: '${result.totalPagesRendered} images',
+                    icon: Icons.photo_library_outlined,
+                    color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                    textColor: AppColors.primaryBlue,
+                  ),
+                  MetricBadge(
+                    label: '$dpi DPI',
+                    icon: Icons.high_quality_rounded,
+                    color: AppColors.accentCyan.withValues(alpha: 0.12),
+                    textColor: AppColors.accentCyan,
+                  ),
+                  MetricBadge(
+                    label: format.toUpperCase(),
+                    icon: Icons.image_outlined,
+                    color: AppColors.accentPurple.withValues(alpha: 0.12),
+                    textColor: AppColors.accentPurple,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Saved in output directory:\n${result.outputDirectory}',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              FileService.openDirectory(result.outputDirectory);
+            },
+            icon: const Icon(Icons.folder_open_rounded, size: 16),
+            label: const Text('Open Folder'),
+          ),
+          if (firstImage != null)
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0284C7),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                FileService.openFile(firstImage);
+              },
+              icon: const Icon(Icons.image_rounded, size: 16),
+              label: const Text('View Image'),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _runCompressPdf() async {
@@ -1107,8 +1481,8 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         style: TextStyle(fontSize: isMobile ? 12.5 : 14),
         decoration: InputDecoration(
           hintText: isMobile
-              ? 'Search 13 PDF utilities...'
-              : 'Search 13 PDF utilities (e.g. merge, compress, protect, sign)...',
+              ? 'Search ${PdfToolType.values.length} PDF utilities...'
+              : 'Search ${PdfToolType.values.length} PDF utilities (e.g. merge, compress, protect, sign)...',
           hintStyle: TextStyle(
             fontSize: isMobile ? 12 : 13.5,
             color: theme.colorScheme.onSurface.withValues(alpha: 0.45),

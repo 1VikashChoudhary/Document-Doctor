@@ -170,7 +170,7 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                     'Drag pages to reorder, tap rotate or delete',
                     style: TextStyle(
                       fontSize: 12,
-                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                       fontWeight: FontWeight.normal,
                     ),
                   ),
@@ -232,9 +232,8 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                         child: ReorderableListView.builder(
                           scrollDirection: Axis.vertical,
                           itemCount: _pages.length,
-                          onReorder: (oldIdx, newIdx) {
+                          onReorderItem: (oldIdx, newIdx) {
                             setState(() {
-                              if (newIdx > oldIdx) newIdx--;
                               final item = _pages.removeAt(oldIdx);
                               _pages.insert(newIdx, item);
                             });
@@ -247,7 +246,7 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                                 side: BorderSide(
-                                  color: theme.colorScheme.outlineVariant.withOpacity(0.5),
+                                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
                                 ),
                               ),
                               child: Padding(
@@ -291,7 +290,7 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                                             '${page.rotationAngle != 0 ? " • Rotated ${page.rotationAngle}°" : ""}',
                                             style: TextStyle(
                                               fontSize: 12,
-                                              color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                                             ),
                                           ),
                                         ],

@@ -1,9 +1,49 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Offset, Rect;
+import 'package:image/image.dart' as img;
+import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import '../../../../core/utils/file_utils.dart';
 import '../models/pdf_tool_item.dart';
+
+class PdfToImageParams {
+  final String inputPath;
+  final String outputDirectory;
+  final String format; // 'jpg', 'png', 'webp'
+  final int dpi; // 150, 300, 600
+  final int quality; // 1-100
+  final List<int>? selectedPages1Based; // null for all
+  final String baseName;
+
+  const PdfToImageParams({
+    required this.inputPath,
+    required this.outputDirectory,
+    this.format = 'jpg',
+    this.dpi = 300,
+    this.quality = 90,
+    this.selectedPages1Based,
+    this.baseName = 'page',
+  });
+}
+
+class PdfToImageResult {
+  final bool isSuccess;
+  final String? errorMessage;
+  final List<String> outputPaths;
+  final int totalPagesRendered;
+  final String outputDirectory;
+  final Duration duration;
+
+  const PdfToImageResult({
+    required this.isSuccess,
+    this.errorMessage,
+    this.outputPaths = const [],
+    this.totalPagesRendered = 0,
+    this.outputDirectory = '',
+    required this.duration,
+  });
+}
 
 class PdfToolsService {
   /// Reads PDF metadata
@@ -488,5 +528,108 @@ class PdfToolsService {
       'rotations': pageRotationsDegrees,
       'outputPath': outputPath,
     });
+  }
+
+  /// Converts PDF pages into high-resolution JPG, PNG, or WEBP images
+  static Future<PdfToImageResult> renderPdfToImages(
+    PdfToImageParams params, {
+    void Function(int current, int total)? onProgress,
+  }) async {
+    final startTime = DateTime.now();
+    try {
+      final file = File(params.inputPath);
+      if (!await file.exists()) {
+        return PdfToImageResult(
+          isSuccess: false,
+          errorMessage: 'PDF file not found: ${params.inputPath}',
+          duration: DateTime.now().difference(startTime),
+        );
+      }
+
+      final bytes = await file.readAsBytes();
+      final outDir = Directory(params.outputDirectory);
+      if (!await outDir.exists()) {
+        await outDir.create(recursive: true);
+      }
+
+      // Convert 1-based page numbers to 0-based page indices if provided
+      List<int>? pageIndices;
+      if (params.selectedPages1Based != null &&
+          params.selectedPages1Based!.isNotEmpty) {
+        pageIndices = params.selectedPages1Based!
+            .map((p) => p - 1)
+            .where((p) => p >= 0)
+            .toList();
+      }
+
+      final List<String> outputPaths = [];
+      int renderedCount = 0;
+      final totalToRender = pageIndices?.length;
+
+      await for (final rasterPage in Printing.raster(
+        bytes,
+        pages: pageIndices,
+        dpi: params.dpi.toDouble(),
+      )) {
+        final pageNum = pageIndices != null && renderedCount < pageIndices.length
+            ? pageIndices[renderedCount] + 1
+            : renderedCount + 1;
+
+        final pagePngBytes = await rasterPage.toPng();
+        final ext = params.format.toLowerCase();
+        final outFilePath = FileUtils.getSafeUniquePath(
+          params.outputDirectory,
+          '${params.baseName}_page_${pageNum.toString().padLeft(3, '0')}',
+          ext == 'jpeg' ? 'jpg' : ext,
+        );
+
+        if (ext == 'png') {
+          await File(outFilePath).writeAsBytes(pagePngBytes, flush: true);
+        } else {
+          final decoded = img.decodePng(pagePngBytes);
+          if (decoded != null) {
+            Uint8List encodedBytes;
+            if (ext == 'webp') {
+              final encoder = img.WebPEncoder(quality: params.quality);
+              encodedBytes = Uint8List.fromList(encoder.encode(decoded));
+            } else {
+              // Default to JPG
+              encodedBytes = Uint8List.fromList(
+                img.encodeJpg(decoded, quality: params.quality),
+              );
+            }
+            await File(outFilePath).writeAsBytes(encodedBytes, flush: true);
+          } else {
+            await File(outFilePath).writeAsBytes(pagePngBytes, flush: true);
+          }
+        }
+
+        outputPaths.add(outFilePath);
+        renderedCount++;
+        onProgress?.call(renderedCount, totalToRender ?? renderedCount);
+      }
+
+      if (outputPaths.isEmpty) {
+        return PdfToImageResult(
+          isSuccess: false,
+          errorMessage: 'No pages were rendered from the document.',
+          duration: DateTime.now().difference(startTime),
+        );
+      }
+
+      return PdfToImageResult(
+        isSuccess: true,
+        outputPaths: outputPaths,
+        totalPagesRendered: renderedCount,
+        outputDirectory: params.outputDirectory,
+        duration: DateTime.now().difference(startTime),
+      );
+    } catch (e) {
+      return PdfToImageResult(
+        isSuccess: false,
+        errorMessage: 'Failed to convert PDF to images: $e',
+        duration: DateTime.now().difference(startTime),
+      );
+    }
   }
 }

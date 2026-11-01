@@ -29,6 +29,15 @@ enum PdfToolType {
     accentColor: Color(0xFF8B5CF6),
     keywords: ['split', 'divide', 'separate', 'break', 'cut'],
   ),
+  pdfToImage(
+    'PDF to Image',
+    'Convert PDF pages into high-resolution JPG, PNG, or WEBP images',
+    Icons.photo_library_outlined,
+    category: PdfToolCategory.organize,
+    accentColor: Color(0xFF0284C7),
+    badge: 'Popular',
+    keywords: ['pdf to image', 'extract images', 'jpg', 'png', 'webp', 'render', 'pages', 'convert'],
+  ),
   compress(
     'Compress PDF',
     'Reduce PDF document file size with content stream optimization',
