@@ -24,6 +24,15 @@ class PdfToolsScreen extends ConsumerStatefulWidget {
 
 class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
   bool _isProcessing = false;
+  final TextEditingController _searchController = TextEditingController();
+  PdfToolCategory _selectedCategory = PdfToolCategory.all;
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleToolSelected(PdfToolType type) async {
     switch (type) {
@@ -950,135 +959,576 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     }
   }
 
+  List<PdfToolType> _filterTools(List<PdfToolType> tools) {
+    if (_searchQuery.trim().isEmpty) return tools;
+    final query = _searchQuery.toLowerCase().trim();
+    return tools.where((tool) {
+      final inTitle = tool.title.toLowerCase().contains(query);
+      final inDesc = tool.description.toLowerCase().contains(query);
+      final inKeywords = tool.keywords.any((k) => k.contains(query));
+      return inTitle || inDesc || inKeywords;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'PDF Tools Suite',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Comprehensive offline PDF utilities for merging, splitting, compressing, watermarking & protecting',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: theme.colorScheme.onSurface.withOpacity(0.6),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final bool isMobile = width < 600;
+          final int cols = width >= 1050
+              ? 4
+              : width >= 720
+                  ? 3
+                  : 2;
+          final double aspectRatio = isMobile ? 1.10 : 1.35;
+          final double horizontalPadding = isMobile ? 16 : 28;
+          final double verticalPadding = isMobile ? 16 : 24;
 
-            if (_isProcessing) ...[
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Column(
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalPadding,
+              vertical: verticalPadding,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1200),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeader(theme, isMobile),
+                    SizedBox(height: isMobile ? 14 : 18),
+                    _buildSearchBar(theme, isMobile),
+                    SizedBox(height: isMobile ? 12 : 16),
+                    _buildCategoryPills(theme, isMobile),
+                    SizedBox(height: isMobile ? 16 : 20),
+                    if (_isProcessing) ...[
+                      _buildProcessingBanner(theme),
+                      const SizedBox(height: 16),
+                    ],
+                    _buildContent(theme, isMobile, cols, aspectRatio),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildHeader(ThemeData theme, bool isMobile) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            Text(
+              'PDF Tools Suite',
+              style: TextStyle(
+                fontSize: isMobile ? 20 : 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+              decoration: BoxDecoration(
+                color: AppColors.successGreen.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: AppColors.successGreen.withValues(alpha: 0.25),
+                  width: 0.8,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: const BoxDecoration(
+                      color: AppColors.successGreen,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'Offline',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.successGreen,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Comprehensive offline PDF utilities for merging, splitting, compressing, watermarking & protecting',
+          style: TextStyle(
+            fontSize: isMobile ? 11.5 : 13,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+            height: 1.3,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchBar(ThemeData theme, bool isMobile) {
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      height: isMobile ? 42 : 46,
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          width: 1,
+        ),
+      ),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (val) {
+          setState(() {
+            _searchQuery = val;
+          });
+        },
+        style: TextStyle(fontSize: isMobile ? 12.5 : 14),
+        decoration: InputDecoration(
+          hintText: isMobile
+              ? 'Search 13 PDF utilities...'
+              : 'Search 13 PDF utilities (e.g. merge, compress, protect, sign)...',
+          hintStyle: TextStyle(
+            fontSize: isMobile ? 12 : 13.5,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: isMobile ? 18 : 20,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+          ),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 16),
+                  splashRadius: 16,
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.symmetric(
+            vertical: isMobile ? 10 : 12,
+            horizontal: 8,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryPills(ThemeData theme, bool isMobile) {
+    final isDark = theme.brightness == Brightness.dark;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: PdfToolCategory.values.map((cat) {
+          final isSelected = _selectedCategory == cat;
+          final count = cat == PdfToolCategory.all
+              ? PdfToolType.values.length
+              : PdfToolType.values.where((t) => t.category == cat).length;
+
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () {
+                  setState(() {
+                    _selectedCategory = cat;
+                  });
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isMobile ? 12 : 16,
+                    vertical: isMobile ? 7 : 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? AppColors.primaryBlue
+                        : (isDark ? AppColors.darkSurface : AppColors.lightSurface),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isSelected
+                          ? AppColors.primaryBlue
+                          : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                      width: 1,
+                    ),
+                    boxShadow: isSelected
+                        ? [
+                            BoxShadow(
+                              color: AppColors.primaryBlue.withValues(alpha: 0.25),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 12),
-                      Text('Executing PDF tool operation...'),
+                      Icon(
+                        cat.icon,
+                        size: isMobile ? 14 : 16,
+                        color: isSelected
+                            ? Colors.white
+                            : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        cat.label,
+                        style: TextStyle(
+                          fontSize: isMobile ? 11.5 : 13,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected
+                              ? Colors.white
+                              : theme.colorScheme.onSurface.withValues(alpha: 0.85),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? Colors.white.withValues(alpha: 0.25)
+                              : theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$count',
+                          style: TextStyle(
+                            fontSize: isMobile ? 9.5 : 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: isSelected
+                                ? Colors.white
+                                : theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-            ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
 
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cols = constraints.maxWidth > 950
-                    ? 3
-                    : constraints.maxWidth > 650
-                    ? 2
-                    : 1;
+  Widget _buildContent(ThemeData theme, bool isMobile, int cols, double aspectRatio) {
+    if (_searchQuery.trim().isNotEmpty) {
+      final filtered = _filterTools(PdfToolType.values);
+      if (filtered.isEmpty) {
+        return _buildEmptySearchState(theme);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Search Results (${filtered.length})',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+          ),
+          _buildGrid(filtered, theme, isMobile, cols, aspectRatio),
+        ],
+      );
+    }
 
-                return GridView.count(
-                  crossAxisCount: cols,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: cols == 1 ? 1.9 : 1.65,
-                  children: PdfToolType.values.map((tool) {
-                    return AppCard(
-                      onTap: _isProcessing
-                          ? null
-                          : () => _handleToolSelected(tool),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryBlue.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  tool.icon,
-                                  color: AppColors.primaryBlue,
-                                  size: 22,
-                                ),
-                              ),
-                              Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 16,
-                                color: theme.colorScheme.onSurface.withOpacity(
-                                  0.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                tool.title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                tool.description,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurface
-                                      .withOpacity(0.6),
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ],
+    if (_selectedCategory != PdfToolCategory.all) {
+      final tools = PdfToolType.values.where((t) => t.category == _selectedCategory).toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader(_selectedCategory, tools.length, theme),
+          _buildGrid(tools, theme, isMobile, cols, aspectRatio),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final cat in [
+          PdfToolCategory.organize,
+          PdfToolCategory.edit,
+          PdfToolCategory.security,
+        ]) ...[
+          _buildSectionHeader(
+            cat,
+            PdfToolType.values.where((t) => t.category == cat).length,
+            theme,
+          ),
+          _buildGrid(
+            PdfToolType.values.where((t) => t.category == cat).toList(),
+            theme,
+            isMobile,
+            cols,
+            aspectRatio,
+          ),
+          SizedBox(height: isMobile ? 18 : 26),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSectionHeader(PdfToolCategory category, int count, ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 12),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(category.icon, size: 16, color: theme.colorScheme.primary),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              category.label,
+              style: const TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGrid(List<PdfToolType> tools, ThemeData theme, bool isMobile, int cols, double aspectRatio) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: cols,
+        crossAxisSpacing: isMobile ? 10 : 16,
+        mainAxisSpacing: isMobile ? 10 : 16,
+        childAspectRatio: aspectRatio,
+      ),
+      itemCount: tools.length,
+      itemBuilder: (context, index) {
+        return _buildToolCard(tools[index], theme, isMobile);
+      },
+    );
+  }
+
+  Widget _buildToolCard(PdfToolType tool, ThemeData theme, bool isMobile) {
+    final isDark = theme.brightness == Brightness.dark;
+    return AppCard(
+      onTap: _isProcessing ? null : () => _handleToolSelected(tool),
+      padding: EdgeInsets.all(isMobile ? 10 : 16),
+      borderRadius: isMobile ? 14 : 16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: isMobile ? 32 : 42,
+                height: isMobile ? 32 : 42,
+                decoration: BoxDecoration(
+                  color: tool.accentColor.withValues(alpha: isDark ? 0.20 : 0.12),
+                  borderRadius: BorderRadius.circular(isMobile ? 9 : 12),
+                ),
+                child: Icon(
+                  tool.icon,
+                  color: tool.accentColor,
+                  size: isMobile ? 17 : 22,
+                ),
+              ),
+              if (tool.badge != null)
+                Flexible(
+                  child: Container(
+                    margin: const EdgeInsets.only(left: 4),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isMobile ? 5 : 8,
+                      vertical: isMobile ? 2 : 3.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tool.accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: tool.accentColor.withValues(alpha: 0.3),
+                        width: 0.8,
                       ),
-                    );
-                  }).toList(),
-                );
+                    ),
+                    child: Text(
+                      tool.badge!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: isMobile ? 8.5 : 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: tool.accentColor,
+                        letterSpacing: 0.1,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Icon(
+                  Icons.arrow_forward_rounded,
+                  size: isMobile ? 14 : 16,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tool.title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: isMobile ? 12 : 14.5,
+                  letterSpacing: -0.2,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                tool.description,
+                style: TextStyle(
+                  fontSize: isMobile ? 9.5 : 11.5,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                  height: 1.2,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptySearchState(ThemeData theme) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.search_off_rounded,
+              size: 48,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'No PDF tools found matching "$_searchQuery"',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Try searching for "merge", "password", "sign", or "compress"',
+              style: TextStyle(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () {
+                _searchController.clear();
+                setState(() => _searchQuery = '');
               },
+              icon: const Icon(Icons.clear_rounded, size: 16),
+              label: const Text('Clear Search'),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildProcessingBanner(ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.primaryBlue.withValues(alpha: isDark ? 0.2 : 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.primaryBlue.withValues(alpha: 0.3),
+        ),
+      ),
+      child: const Row(
+        children: [
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2.2),
+          ),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Executing PDF tool operation offline...',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primaryBlue,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
