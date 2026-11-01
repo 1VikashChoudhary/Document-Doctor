@@ -374,6 +374,7 @@ class FileService {
           (normPath.contains('/cache/') ||
               normPath.contains(r'\cache\') ||
               normPath.contains('file_picker') ||
+              normPath.contains('image_picker') ||
               normPath.contains('imagetopdf_temp'))) {
         isCacheFile = true;
       }

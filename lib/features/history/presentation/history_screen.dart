@@ -212,6 +212,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       if (direction == DismissDirection.startToEnd) {
                         if (fileExists) {
                           FileService.shareFile(item.outputFile);
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('File not found or has been moved.'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
                         }
                         return false;
                       } else {

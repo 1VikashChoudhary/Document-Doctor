@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/models/app_image_file.dart';
 import '../../../core/services/file_service.dart';
+import '../../../core/services/haptic_service.dart';
+import '../../../core/services/review_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../../core/utils/image_utils.dart';
@@ -51,15 +53,21 @@ class _ImageResizerScreenState extends ConsumerState<ImageResizerScreen> {
 
   Future<void> _importFiles(List<String> paths) async {
     setState(() => _isLoading = true);
-    for (final path in paths) {
-      if (FileUtils.isImageFile(path)) {
-        final img = await ImageUtils.inspectAndLoadImage(path);
-        setState(() => _images.add(img));
+    try {
+      for (final path in paths) {
+        if (FileUtils.isImageFile(path)) {
+          final img = await ImageUtils.inspectAndLoadImage(path);
+          if (mounted) setState(() => _images.add(img));
+        }
       }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        HapticService.selection();
+      }
+      final activePaths = _images.map((e) => e.path).toSet();
+      FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
     }
-    setState(() => _isLoading = false);
-    final activePaths = _images.map((e) => e.path).toSet();
-    FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
   }
 
   Future<void> _startBatchResize() async {
@@ -148,6 +156,14 @@ class _ImageResizerScreenState extends ConsumerState<ImageResizerScreen> {
     FileService.cleanTempProcessingDirectory().ignore();
 
     if (mounted) {
+      if (successCount > 0) {
+        HapticService.success();
+        ref
+            .read(settingsProvider.notifier)
+            .incrementConversionCount()
+            .then(ReviewService.checkAndPromptReview)
+            .ignore();
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

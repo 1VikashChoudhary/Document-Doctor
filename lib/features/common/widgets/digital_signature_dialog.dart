@@ -71,13 +71,22 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
 
       // Render strokes with transparent background
       for (final stroke in _strokes) {
-        if (stroke.points.length < 2) continue;
+        if (stroke.points.isEmpty) continue;
         final paint = Paint()
           ..color = stroke.color
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
           ..strokeWidth = stroke.strokeWidth * 1.5
           ..style = PaintingStyle.stroke;
+
+        if (stroke.points.length == 1) {
+          canvas.drawCircle(
+            stroke.points[0],
+            (stroke.strokeWidth * 1.5) / 2,
+            paint..style = PaintingStyle.fill,
+          );
+          continue;
+        }
 
         final path = Path()..moveTo(stroke.points[0].dx, stroke.points[0].dy);
         for (int i = 1; i < stroke.points.length; i++) {
@@ -331,13 +340,22 @@ class _SignaturePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     for (final stroke in strokes) {
-      if (stroke.points.length < 2) continue;
+      if (stroke.points.isEmpty) continue;
       final paint = Paint()
         ..color = stroke.color
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..strokeWidth = stroke.strokeWidth
         ..style = PaintingStyle.stroke;
+
+      if (stroke.points.length == 1) {
+        canvas.drawCircle(
+          stroke.points[0],
+          stroke.strokeWidth / 2,
+          paint..style = PaintingStyle.fill,
+        );
+        continue;
+      }
 
       final path = Path()..moveTo(stroke.points[0].dx, stroke.points[0].dy);
       for (int i = 1; i < stroke.points.length; i++) {

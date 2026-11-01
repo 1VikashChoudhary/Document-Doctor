@@ -242,7 +242,7 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                           itemBuilder: (ctx, index) {
                             final page = _pages[index];
                             return Card(
-                              key: ValueKey('page_${page.originalPageNumber}_$index'),
+                              key: ObjectKey(page),
                               margin: const EdgeInsets.symmetric(vertical: 6),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),

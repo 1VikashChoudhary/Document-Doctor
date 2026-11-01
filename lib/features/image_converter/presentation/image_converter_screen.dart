@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/app_image_file.dart';
 import '../../../core/services/file_service.dart';
+import '../../../core/services/haptic_service.dart';
+import '../../../core/services/review_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../../core/utils/image_utils.dart';
@@ -44,15 +46,21 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
 
   Future<void> _importFiles(List<String> paths) async {
     setState(() => _isLoadingImages = true);
-    for (final path in paths) {
-      if (FileUtils.isImageFile(path)) {
-        final img = await ImageUtils.inspectAndLoadImage(path);
-        setState(() => _images.add(img));
+    try {
+      for (final path in paths) {
+        if (FileUtils.isImageFile(path)) {
+          final img = await ImageUtils.inspectAndLoadImage(path);
+          if (mounted) setState(() => _images.add(img));
+        }
       }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingImages = false);
+        HapticService.selection();
+      }
+      final activePaths = _images.map((e) => e.path).toSet();
+      FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
     }
-    setState(() => _isLoadingImages = false);
-    final activePaths = _images.map((e) => e.path).toSet();
-    FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
   }
 
   Future<void> _startBatchConversion() async {
@@ -150,6 +158,14 @@ class _ImageConverterScreenState extends ConsumerState<ImageConverterScreen> {
     FileService.cleanTempProcessingDirectory().ignore();
 
     if (mounted) {
+      if (successCount > 0) {
+        HapticService.success();
+        ref
+            .read(settingsProvider.notifier)
+            .incrementConversionCount()
+            .then(ReviewService.checkAndPromptReview)
+            .ignore();
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

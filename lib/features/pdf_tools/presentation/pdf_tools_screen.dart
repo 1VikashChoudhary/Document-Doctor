@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/file_service.dart';
+import '../../../core/services/haptic_service.dart';
+import '../../../core/services/review_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../common/widgets/app_card.dart';
@@ -892,6 +894,13 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
   }
 
   void _showSuccessDialog(String title, String outputPath) {
+    HapticService.success();
+    ref
+        .read(settingsProvider.notifier)
+        .incrementConversionCount()
+        .then(ReviewService.checkAndPromptReview)
+        .ignore();
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(

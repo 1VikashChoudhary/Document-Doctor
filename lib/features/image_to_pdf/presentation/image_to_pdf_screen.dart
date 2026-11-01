@@ -103,27 +103,29 @@ class _ImageToPdfScreenState extends ConsumerState<ImageToPdfScreen> {
         ),
       );
 
-    for (int i = 0; i < sortedPaths.length; i++) {
-      final path = sortedPaths[i];
-      final imgFile = await ImageUtils.inspectAndLoadImage(path);
+    try {
+      for (int i = 0; i < sortedPaths.length; i++) {
+        final path = sortedPaths[i];
+        final imgFile = await ImageUtils.inspectAndLoadImage(path);
+        if (mounted) {
+          setState(() {
+            _images.add(imgFile);
+            _importCount = i + 1;
+          });
+        }
+      }
+    } finally {
       if (mounted) {
         setState(() {
-          _images.add(imgFile);
-          _importCount = i + 1;
+          _isLoadingImages = false;
+          _importCount = 0;
+          _importTotal = 0;
         });
+        HapticService.selection();
       }
+      final activePaths = _images.map((e) => e.path).toSet();
+      FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
     }
-
-    if (mounted) {
-      setState(() {
-        _isLoadingImages = false;
-        _importCount = 0;
-        _importTotal = 0;
-      });
-      HapticService.selection();
-    }
-    final activePaths = _images.map((e) => e.path).toSet();
-    FileService.pruneOrphanedCache(activePaths: activePaths).ignore();
   }
 
   void _rotateImage(int index, int delta) {
