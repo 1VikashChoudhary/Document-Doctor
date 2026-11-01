@@ -30,7 +30,8 @@ dependencies:
   intl: ^0.20.2
   uuid: ^4.6.0
   syncfusion_flutter_pdf: ^35.1.42
-  flutter_ocr_native: ^0.3.8
+  flutter_ocr_native:
+    path: plugins/flutter_ocr_native
 
 dev_dependencies:
   flutter_test:

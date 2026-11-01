@@ -249,8 +249,27 @@ class FileService {
     final dirs = <Directory>[];
     try {
       final tempDir = await getTemporaryDirectory();
-      if (tempDir.existsSync()) {
-        dirs.add(tempDir);
+      final normTemp = p.normalize(tempDir.path).toLowerCase();
+      final isSandboxedOrTest = Platform.isAndroid ||
+          Platform.isIOS ||
+          normTemp.contains('test') ||
+          normTemp.contains('com.vikashapps');
+
+      if (isSandboxedOrTest) {
+        if (tempDir.existsSync()) {
+          dirs.add(tempDir);
+        }
+      } else {
+        // Desktop platforms (Windows, macOS, Linux): scope strictly to application folders
+        // to prevent touching system-wide or other applications' temporary files.
+        final appTemp = Directory(p.join(tempDir.path, 'ImageToPdf'));
+        if (appTemp.existsSync()) {
+          dirs.add(appTemp);
+        }
+        final appTempLegacy = Directory(p.join(tempDir.path, 'imagetopdf_temp'));
+        if (appTempLegacy.existsSync()) {
+          dirs.add(appTempLegacy);
+        }
       }
     } catch (_) {}
 
@@ -371,6 +390,7 @@ class FileService {
 
       // Also detect common Android cache path segments within app package sandbox
       if (!isCacheFile &&
+          Platform.isAndroid &&
           (normPath.contains('/cache/') ||
               normPath.contains(r'\cache\') ||
               normPath.contains('file_picker') ||
