@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
@@ -238,6 +239,15 @@ Future<PassportPhotoResult> _runPassportIsolate(PassportPhotoParams params) asyn
       img.fill(bg, color: img.ColorRgb8(r, g, b));
       img.compositeImage(bg, singlePhoto);
       singlePhoto = bg;
+    } else if (config.isolateBackground) {
+      // Smart offline edge-aware background replacement for solid wall/studio backdrops
+      singlePhoto = _isolateAndReplaceBackground(
+        singlePhoto,
+        targetR: r,
+        targetG: g,
+        targetB: b,
+        tolerance: config.backgroundTolerance,
+      );
     }
   }
 
@@ -466,6 +476,163 @@ img.Image _applyColorAdjustments(
       final finalB = b.round().clamp(0, 255);
 
       output.setPixelRgb(x, y, finalR, finalG, finalB);
+    }
+  }
+
+  return output;
+}
+
+/// Smart offline edge-aware background replacement using border-seeded flood fill,
+/// biometric skin tone protection, and boundary anti-aliasing.
+img.Image _isolateAndReplaceBackground(
+  img.Image input, {
+  required int targetR,
+  required int targetG,
+  required int targetB,
+  double tolerance = 28.0,
+}) {
+  final w = input.width;
+  final h = input.height;
+  final output = img.Image.from(input);
+
+  // 1. Sample perimeter border pixels to estimate background reference color
+  int bgRSum = 0;
+  int bgGSum = 0;
+  int bgBSum = 0;
+  int sampleCount = 0;
+
+  // Top corners and top edge (first 10% height)
+  final sampleH = math.max(2, (h * 0.10).toInt());
+  final sampleW = math.max(2, (w * 0.15).toInt());
+
+  for (int y = 0; y < sampleH; y++) {
+    for (int x = 0; x < sampleW; x++) {
+      // Top-left corner
+      final p1 = input.getPixel(x, y);
+      bgRSum += p1.r.toInt();
+      bgGSum += p1.g.toInt();
+      bgBSum += p1.b.toInt();
+
+      // Top-right corner
+      final p2 = input.getPixel(w - 1 - x, y);
+      bgRSum += p2.r.toInt();
+      bgGSum += p2.g.toInt();
+      bgBSum += p2.b.toInt();
+      sampleCount += 2;
+    }
+  }
+
+  // Top center strip
+  final centerStart = (w * 0.4).toInt();
+  final centerEnd = (w * 0.6).toInt();
+  for (int y = 0; y < math.max(1, (h * 0.05).toInt()); y++) {
+    for (int x = centerStart; x < centerEnd; x++) {
+      final p = input.getPixel(x, y);
+      bgRSum += p.r.toInt();
+      bgGSum += p.g.toInt();
+      bgBSum += p.b.toInt();
+      sampleCount++;
+    }
+  }
+
+  if (sampleCount == 0) return output;
+
+  final bgRefR = (bgRSum / sampleCount).round();
+  final bgRefG = (bgGSum / sampleCount).round();
+  final bgRefB = (bgBSum / sampleCount).round();
+
+  // Helper: Biometric skin tone detection in YCbCr color space
+  bool isSkin(int r, int g, int b) {
+    final cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+    final cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    return cb >= 77 && cb <= 130 && cr >= 133 && cr <= 175;
+  }
+
+  // Helper: Euclidean color distance
+  double colorDist(int r, int g, int b, int refR, int refG, int refB) {
+    final dr = r - refR;
+    final dg = g - refG;
+    final db = b - refB;
+    return math.sqrt(dr * dr + dg * dg + db * db);
+  }
+
+  // 2. Region-growing mask: 0 = unvisited, 1 = background, 2 = foreground
+  final mask = Uint8List(w * h);
+  final queue = Int32List(w * h);
+  int head = 0;
+  int tail = 0;
+
+  void tryPush(int x, int y) {
+    if (x < 0 || x >= w || y < 0 || y >= h) return;
+    final idx = y * w + x;
+    if (mask[idx] != 0) return;
+
+    final p = input.getPixel(x, y);
+    final pr = p.r.toInt();
+    final pg = p.g.toInt();
+    final pb = p.b.toInt();
+
+    if (isSkin(pr, pg, pb)) {
+      mask[idx] = 2; // Strict foreground skin protection
+      return;
+    }
+
+    final d = colorDist(pr, pg, pb, bgRefR, bgRefG, bgRefB);
+    if (d <= tolerance) {
+      mask[idx] = 1; // Confirmed background
+      queue[tail++] = idx;
+    } else {
+      mask[idx] = 2; // Foreground (hair, clothes, non-matching)
+    }
+  }
+
+  // Initialize perimeter seeds: entire top row, and top 40% of left and right columns
+  for (int x = 0; x < w; x++) {
+    tryPush(x, 0);
+  }
+  final sideMaxY = (h * 0.40).toInt();
+  for (int y = 1; y < sideMaxY; y++) {
+    tryPush(0, y);
+    tryPush(w - 1, y);
+  }
+
+  // Process BFS queue
+  while (head < tail) {
+    final idx = queue[head++];
+    final cx = idx % w;
+    final cy = idx ~/ w;
+
+    if (cx > 0) tryPush(cx - 1, cy);
+    if (cx < w - 1) tryPush(cx + 1, cy);
+    if (cy > 0) tryPush(cx, cy - 1);
+    if (cy < h - 1) tryPush(cx, cy + 1);
+  }
+
+  // 3. Render output with edge-feathering / anti-aliasing
+  const featherWidth = 10.0;
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < w; x++) {
+      final idx = y * w + x;
+      if (mask[idx] == 1) {
+        // Check if on boundary (adjacent to a foreground pixel)
+        bool isBoundary = false;
+        if (x > 0 && mask[idx - 1] == 2) isBoundary = true;
+        if (!isBoundary && x < w - 1 && mask[idx + 1] == 2) isBoundary = true;
+        if (!isBoundary && y > 0 && mask[idx - w] == 2) isBoundary = true;
+        if (!isBoundary && y < h - 1 && mask[idx + w] == 2) isBoundary = true;
+
+        if (isBoundary) {
+          final p = input.getPixel(x, y);
+          final d = colorDist(p.r.toInt(), p.g.toInt(), p.b.toInt(), bgRefR, bgRefG, bgRefB);
+          final alpha = ((tolerance - d) / featherWidth).clamp(0.0, 1.0);
+          final finalR = (targetR * alpha + p.r * (1.0 - alpha)).round().clamp(0, 255);
+          final finalG = (targetG * alpha + p.g * (1.0 - alpha)).round().clamp(0, 255);
+          final finalB = (targetB * alpha + p.b * (1.0 - alpha)).round().clamp(0, 255);
+          output.setPixelRgb(x, y, finalR, finalG, finalB);
+        } else {
+          output.setPixelRgb(x, y, targetR, targetG, targetB);
+        }
+      }
     }
   }
 

@@ -8,6 +8,9 @@ class PassportPreset {
   final double widthMm;
   final double heightMm;
   final String description;
+  final int? targetWidthPx;
+  final int? targetHeightPx;
+  final int? recommendedKbLimit;
 
   const PassportPreset({
     required this.id,
@@ -16,20 +19,29 @@ class PassportPreset {
     required this.widthMm,
     required this.heightMm,
     required this.description,
+    this.targetWidthPx,
+    this.targetHeightPx,
+    this.recommendedKbLimit,
   });
 
   /// Calculates target pixel width at the given DPI.
-  int getWidthPx(int dpi) => ((widthMm * dpi) / 25.4).round();
+  int getWidthPx(int dpi) =>
+      targetWidthPx ?? ((widthMm * dpi) / 25.4).round();
 
   /// Calculates target pixel height at the given DPI.
-  int getHeightPx(int dpi) => ((heightMm * dpi) / 25.4).round();
+  int getHeightPx(int dpi) =>
+      targetHeightPx ?? ((heightMm * dpi) / 25.4).round();
 
   /// Aspect ratio: width / height.
   double get aspectRatio => widthMm / heightMm;
 
   /// Human-readable dimension string in millimeters and centimeters.
-  String get dimensionLabel =>
-      '${widthMm % 1 == 0 ? widthMm.toInt() : widthMm} × ${heightMm % 1 == 0 ? heightMm.toInt() : heightMm} mm';
+  String get dimensionLabel {
+    if (targetWidthPx != null && targetHeightPx != null) {
+      return '$targetWidthPx × $targetHeightPx px';
+    }
+    return '${widthMm % 1 == 0 ? widthMm.toInt() : widthMm} × ${heightMm % 1 == 0 ? heightMm.toInt() : heightMm} mm';
+  }
 
   /// Preloaded international & national presets.
   static const List<PassportPreset> defaultPresets = [
@@ -42,12 +54,43 @@ class PassportPreset {
       description: 'Official Indian Passport, Visa, OCI & Police Clearance',
     ),
     PassportPreset(
+      id: 'upsc_ssc_photo',
+      name: 'SSC / UPSC Online Photo (200×230 px)',
+      country: 'India',
+      widthMm: 35.0,
+      heightMm: 45.0,
+      targetWidthPx: 200,
+      targetHeightPx: 230,
+      recommendedKbLimit: 50,
+      description: 'Strict 200×230 px biometric photo for UPSC, SSC, IBPS (20-50 KB)',
+    ),
+    PassportPreset(
+      id: 'ssc_upsc_signature',
+      name: 'SSC / UPSC Online Signature (140×60 px)',
+      country: 'India',
+      widthMm: 35.0,
+      heightMm: 15.0,
+      targetWidthPx: 140,
+      targetHeightPx: 60,
+      recommendedKbLimit: 20,
+      description: 'Official 140×60 px signature upload for Indian competitive exams (10-20 KB)',
+    ),
+    PassportPreset(
+      id: 'neet_postcard',
+      name: 'NEET / NTA Postcard Photo (4×6 in)',
+      country: 'India',
+      widthMm: 101.6,
+      heightMm: 152.4,
+      recommendedKbLimit: 200,
+      description: 'NTA NEET mandatory 4×6 inch postcard photo for exam hall & admit card',
+    ),
+    PassportPreset(
       id: 'india_pan_upsc',
-      name: 'India PAN / UPSC / SSC',
+      name: 'India PAN Card (25×35 mm)',
       country: 'India',
       widthMm: 25.0,
       heightMm: 35.0,
-      description: 'Indian Government exam portals, PAN card & SSC/UPSC',
+      description: 'Indian Government PAN card physical specification',
     ),
     PassportPreset(
       id: 'us_visa_passport',
@@ -56,6 +99,17 @@ class PassportPreset {
       widthMm: 50.8,
       heightMm: 50.8,
       description: 'US Passport, DS-160/260 Visa & Green Card DV Lottery',
+    ),
+    PassportPreset(
+      id: 'us_greencard_dv',
+      name: 'US Green Card / DV Lottery (600×600 px)',
+      country: 'United States',
+      widthMm: 50.8,
+      heightMm: 50.8,
+      targetWidthPx: 600,
+      targetHeightPx: 600,
+      recommendedKbLimit: 240,
+      description: 'Department of State Diversity Visa lottery & Green Card portal (≤ 240 KB)',
     ),
     PassportPreset(
       id: 'schengen_visa',
@@ -357,6 +411,8 @@ class PassportConfig {
   final double warmth; // -50.0 to +50.0, default 0.0
   final bool exportSinglePhoto; // Optional export of single cropped photo when grid sheet is selected
   final bool exportPdfSheet; // Optional export of 1:1 scale PDF print document
+  final bool isolateBackground; // Smart flood-fill edge isolation on solid wall backgrounds
+  final double backgroundTolerance; // Color Euclidean tolerance (15.0 - 50.0, default 28.0)
 
   const PassportConfig({
     required this.preset,
@@ -377,6 +433,8 @@ class PassportConfig {
     this.warmth = 0.0,
     this.exportSinglePhoto = false,
     this.exportPdfSheet = false,
+    this.isolateBackground = true,
+    this.backgroundTolerance = 28.0,
   });
 
   bool get hasColorAdjustments =>
@@ -388,8 +446,16 @@ class PassportConfig {
   double get effectiveHeightMm =>
       preset.id == 'custom' ? customHeightMm : preset.heightMm;
 
-  int get effectiveWidthPx => ((effectiveWidthMm * dpi) / 25.4).round();
-  int get effectiveHeightPx => ((effectiveHeightMm * dpi) / 25.4).round();
+  int get effectiveWidthPx =>
+      preset.id == 'custom'
+          ? ((customWidthMm * dpi) / 25.4).round()
+          : preset.getWidthPx(dpi);
+
+  int get effectiveHeightPx =>
+      preset.id == 'custom'
+          ? ((customHeightMm * dpi) / 25.4).round()
+          : preset.getHeightPx(dpi);
+
   double get effectiveAspectRatio => effectiveWidthMm / effectiveHeightMm;
 
   PassportConfig copyWith({
@@ -411,6 +477,8 @@ class PassportConfig {
     double? warmth,
     bool? exportSinglePhoto,
     bool? exportPdfSheet,
+    bool? isolateBackground,
+    double? backgroundTolerance,
   }) {
     return PassportConfig(
       preset: preset ?? this.preset,
@@ -431,6 +499,8 @@ class PassportConfig {
       warmth: warmth ?? this.warmth,
       exportSinglePhoto: exportSinglePhoto ?? this.exportSinglePhoto,
       exportPdfSheet: exportPdfSheet ?? this.exportPdfSheet,
+      isolateBackground: isolateBackground ?? this.isolateBackground,
+      backgroundTolerance: backgroundTolerance ?? this.backgroundTolerance,
     );
   }
 }

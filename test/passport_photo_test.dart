@@ -193,6 +193,51 @@ void main() {
       expect(result.sheetHeightPx, 3508);
       expect(result.dpi, 300);
     });
+
+    test('Indian Exam & International presets have exact portal pixel & KB targets', () {
+      final sscPhoto = PassportPreset.defaultPresets.firstWhere((p) => p.id == 'upsc_ssc_photo');
+      expect(sscPhoto.getWidthPx(300), 200);
+      expect(sscPhoto.getHeightPx(300), 230);
+      expect(sscPhoto.recommendedKbLimit, 50);
+      expect(sscPhoto.dimensionLabel, '200 × 230 px');
+
+      final sscSig = PassportPreset.defaultPresets.firstWhere((p) => p.id == 'ssc_upsc_signature');
+      expect(sscSig.getWidthPx(300), 140);
+      expect(sscSig.getHeightPx(300), 60);
+      expect(sscSig.recommendedKbLimit, 20);
+      expect(sscSig.dimensionLabel, '140 × 60 px');
+
+      final dvGreencard = PassportPreset.defaultPresets.firstWhere((p) => p.id == 'us_greencard_dv');
+      expect(dvGreencard.getWidthPx(300), 600);
+      expect(dvGreencard.getHeightPx(300), 600);
+      expect(dvGreencard.recommendedKbLimit, 240);
+
+      final neetPostcard = PassportPreset.defaultPresets.firstWhere((p) => p.id == 'neet_postcard');
+      expect(neetPostcard.widthMm, 101.6);
+      expect(neetPostcard.heightMm, 152.4);
+      expect(neetPostcard.recommendedKbLimit, 200);
+    });
+
+    test('PassportConfig supports smart background tone isolation and tolerance', () {
+      final defaultPreset = PassportPreset.defaultPresets.first;
+      final defaultPaper = PaperSizePreset.defaultPaperSizes[1];
+      final tone = StudioBackgroundTone.defaultTones[3]; // Light Blue
+
+      final config = PassportConfig(
+        preset: defaultPreset,
+        paperSize: defaultPaper,
+        backgroundTone: tone,
+        isolateBackground: true,
+        backgroundTolerance: 32.0,
+      );
+
+      expect(config.isolateBackground, isTrue);
+      expect(config.backgroundTolerance, 32.0);
+
+      final updated = config.copyWith(backgroundTolerance: 24.0, isolateBackground: false);
+      expect(updated.isolateBackground, isFalse);
+      expect(updated.backgroundTolerance, 24.0);
+    });
   });
 
   group('AppSettings Passport Paper Size Preference Tests', () {

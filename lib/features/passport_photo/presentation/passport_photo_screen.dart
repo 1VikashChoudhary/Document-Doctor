@@ -64,6 +64,8 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
   int? _targetKb; // optional target KB for digital online portals
   bool _exportSinglePhoto = false; // Optional single photo when grid sheet is selected
   bool _exportPdfSheet = false; // Optional PDF sheet when grid sheet is selected
+  bool _isolateBackground = true; // Smart flood-fill edge isolation on solid wall backgrounds
+  double _backgroundTolerance = 28.0; // Color Euclidean tolerance (15.0 - 50.0)
 
   final TextEditingController _customWidthController =
       TextEditingController(text: '35.0');
@@ -289,6 +291,8 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
       warmth: _warmth,
       exportSinglePhoto: _exportSinglePhoto,
       exportPdfSheet: _exportPdfSheet,
+      isolateBackground: _isolateBackground,
+      backgroundTolerance: _backgroundTolerance,
     );
 
     final baseName = FileUtils.getFileNameWithoutExtension(_loadedImage!.name);
@@ -1458,7 +1462,12 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
             ],
             onChanged: (val) {
               if (val != null) {
-                setState(() => _selectedPreset = val);
+                setState(() {
+                  _selectedPreset = val;
+                  if (val.recommendedKbLimit != null) {
+                    _targetKb = val.recommendedKbLimit;
+                  }
+                });
                 HapticService.selection();
               }
             },
@@ -1713,6 +1722,63 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
               );
             }).toList(),
           ),
+
+          if (!_selectedTone.isOriginal) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      'Replace Wall / Studio Backdrop',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'Smart edge-aware isolation with biometric skin protection',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    value: _isolateBackground,
+                    onChanged: (val) => setState(() => _isolateBackground = val),
+                  ),
+                  if (_isolateBackground) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Text(
+                          'Edge Sensitivity',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '${_backgroundTolerance.toInt()}',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: _backgroundTolerance,
+                      min: 15.0,
+                      max: 50.0,
+                      divisions: 35,
+                      label: '${_backgroundTolerance.toInt()}',
+                      onChanged: (val) => setState(() => _backgroundTolerance = val),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
 
           const SizedBox(height: 14),
 
