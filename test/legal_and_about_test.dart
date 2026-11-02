@@ -103,7 +103,7 @@ void main() {
       await tester.tap(find.text('Open About'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Image to PDF Pro'), findsWidgets);
+      expect(find.text('Document Doctor'), findsWidgets);
       expect(find.text('Zero Cloud Uploads'), findsOneWidget);
       expect(find.text('Hardware Accelerated'), findsOneWidget);
       expect(find.text('Vikash Choudhary'), findsOneWidget);

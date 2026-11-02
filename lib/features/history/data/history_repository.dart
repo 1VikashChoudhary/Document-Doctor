@@ -18,14 +18,23 @@ class HistoryRepository {
 
   Future<File> _getHistoryFile() async {
     final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'imagetopdf_history.json'));
+    final file = File(p.join(dir.path, 'documentdoctor_history.json'));
     return file;
+  }
+
+  Future<File> _getLegacyHistoryFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File(p.join(dir.path, 'imagetopdf_history.json'));
   }
 
   Future<List<HistoryEntry>> loadHistory() async {
     if (_initialized) return _cached;
     try {
-      final file = await _getHistoryFile();
+      var file = await _getHistoryFile();
+      if (!file.existsSync()) {
+        final legacy = await _getLegacyHistoryFile();
+        if (legacy.existsSync()) file = legacy;
+      }
       if (file.existsSync()) {
         final content = await file.readAsString();
         final List<dynamic> list = jsonDecode(content);
@@ -72,7 +81,7 @@ class HistoryRepository {
     await loadHistory();
     final sb = StringBuffer();
     sb.writeln('===========================================');
-    sb.writeln('IMAGE TO PDF PRO - PROCESSING REPORT');
+    sb.writeln('DOCUMENT DOCTOR - PROCESSING REPORT');
     sb.writeln('Generated: ${DateTime.now().toLocal()}');
     sb.writeln('Total Operations Logged: ${_cached.length}');
     sb.writeln('===========================================\n');

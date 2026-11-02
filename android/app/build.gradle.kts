@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.vikashapps.imagetopdf"
+    namespace = "com.vikashapps.documentdoctor"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.vikashapps.imagetopdf"
+        applicationId = "com.vikashapps.documentdoctor"
         minSdk = 24
         targetSdk = 37
         versionCode = flutter.versionCode
@@ -37,4 +37,35 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Preserve `app-*.apk` / `app-*.aab` for Flutter CLI discovery while also writing branded `DocumentDoctor-*` artifacts.
+gradle.projectsEvaluated {
+    val buildDirFile = layout.buildDirectory.get().asFile
+    tasks.matching { it.name.startsWith("assemble") }.configureEach {
+        doLast {
+            val flutterApkDir = File(buildDirFile, "outputs/flutter-apk")
+            if (flutterApkDir.exists()) {
+                flutterApkDir.listFiles()
+                    ?.filter { it.isFile && it.name.startsWith("app-") && it.name.endsWith(".apk") }
+                    ?.forEach { apk ->
+                        val brandedName = "DocumentDoctor-" + apk.name.removePrefix("app-")
+                        apk.copyTo(File(flutterApkDir, brandedName), overwrite = true)
+                    }
+            }
+        }
+    }
+    tasks.matching { it.name.startsWith("bundle") }.configureEach {
+        doLast {
+            val bundleRoot = File(buildDirFile, "outputs/bundle")
+            if (bundleRoot.exists()) {
+                bundleRoot.walkTopDown()
+                    .filter { it.isFile && it.name.startsWith("app-") && it.name.endsWith(".aab") }
+                    .forEach { aab ->
+                        val brandedName = "DocumentDoctor-" + aab.name.removePrefix("app-")
+                        aab.copyTo(File(aab.parentFile, brandedName), overwrite = true)
+                    }
+            }
+        }
+    }
 }

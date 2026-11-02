@@ -40,13 +40,15 @@ void main() async {
       overrides: [
         settingsProvider.overrideWith(() => SettingsNotifier(initialSettings)),
       ],
-      child: const ImageToPdfApp(),
+      child: const DocumentDoctorApp(),
     ),
   );
 }
 
-class ImageToPdfApp extends ConsumerWidget {
-  const ImageToPdfApp({super.key});
+typedef ImageToPdfApp = DocumentDoctorApp;
+
+class DocumentDoctorApp extends ConsumerWidget {
+  const DocumentDoctorApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

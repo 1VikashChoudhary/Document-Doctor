@@ -45,9 +45,9 @@ class AboutAppDialog extends StatelessWidget {
 
   static void copySystemDiagnostics(BuildContext context) {
     final diagnostics = '''
-Image to PDF Pro - System Diagnostics
--------------------------------------
-Application: ${AppConstants.appName} Pro
+Document Doctor - System Diagnostics
+------------------------------------
+Application: ${AppConstants.appName}
 Version: ${AppConstants.appVersion} (Production Build)
 Operating System: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}
 Hardware Processors: ${Platform.numberOfProcessors}
@@ -131,12 +131,13 @@ Repository: ${AppConstants.appGithubUrl}
                           child: Container(
                             width: 66,
                             height: 66,
+                            padding: const EdgeInsets.all(3),
                             color: Colors.white,
                             child: Image.asset(
                               'asset/icon.png',
                               fit: BoxFit.contain,
                               errorBuilder: (ctx, err, stack) => const Icon(
-                                Icons.picture_as_pdf_rounded,
+                                Icons.document_scanner_rounded,
                                 size: 38,
                                 color: AppColors.primaryBlue,
                               ),
@@ -154,7 +155,7 @@ Repository: ${AppConstants.appGithubUrl}
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    '${AppConstants.appName} Pro',
+                    AppConstants.appName,
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
@@ -236,7 +237,7 @@ Repository: ${AppConstants.appGithubUrl}
 
                     // App Description
                     Text(
-                      'Image to PDF Pro is a secure, privacy-first image processing, smart document scanning, and PDF composition suite. Every tool operates entirely within local device sandboxes and multi-threaded background isolates—ensuring your personal documents, high-resolution scans, and photographs never leave your hardware.',
+                      'Document Doctor is a secure, privacy-first AI document scanner, PDF repair & composition toolkit, and batch image studio. Every tool operates entirely within local device sandboxes and multi-threaded background isolates—ensuring your personal documents, high-resolution scans, and photographs never leave your hardware.',
                       style: TextStyle(
                         fontSize: 13,
                         height: 1.5,

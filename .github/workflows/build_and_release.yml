@@ -65,8 +65,8 @@ jobs:
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: ImageToPdf-Android-Release
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: DocumentDoctor-Android-Release
+          path: build/app/outputs/flutter-apk/DocumentDoctor-release.apk
 
   build_windows:
     name: Build Windows Release Binary
@@ -91,13 +91,13 @@ jobs:
       - name: Archive Windows Release
         shell: pwsh
         run: |
-          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath build\ImageToPdf-Windows-x64.zip
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath build\DocumentDoctor-Windows-x64.zip
 
       - name: Upload Windows Bundle
         uses: actions/upload-artifact@v4
         with:
-          name: ImageToPdf-Windows-x64
-          path: build\ImageToPdf-Windows-x64.zip
+          name: DocumentDoctor-Windows-x64
+          path: build\DocumentDoctor-Windows-x64.zip
 
   create_release:
     name: Publish GitHub Release
@@ -108,13 +108,13 @@ jobs:
       - name: Download Android Artifact
         uses: actions/download-artifact@v4
         with:
-          name: ImageToPdf-Android-Release
+          name: DocumentDoctor-Android-Release
           path: release-artifacts
 
       - name: Download Windows Artifact
         uses: actions/download-artifact@v4
         with:
-          name: ImageToPdf-Windows-x64
+          name: DocumentDoctor-Windows-x64
           path: release-artifacts
 
       - name: Create Release

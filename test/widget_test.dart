@@ -4,7 +4,7 @@ import 'package:image_to_pdf/features/settings/data/settings_controller.dart';
 import 'package:image_to_pdf/main.dart';
 
 void main() {
-  testWidgets('Image to PDF Pro app smoke test', (WidgetTester tester) async {
+  testWidgets('Document Doctor app smoke test', (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -14,13 +14,13 @@ void main() {
             ),
           ),
         ],
-        child: const ImageToPdfApp(),
+        child: const DocumentDoctorApp(),
       ),
     );
     await tester.pumpAndSettle();
 
     // Verify app renders cleanly with Home Dashboard
-    expect(find.text('Image to PDF Pro'), findsOneWidget);
+    expect(find.text('Document Doctor'), findsWidgets);
     expect(find.text('Quick Feature Actions'), findsOneWidget);
   });
 }

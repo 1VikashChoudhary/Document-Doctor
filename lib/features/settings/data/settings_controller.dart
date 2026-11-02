@@ -104,6 +104,11 @@ class AppSettings {
 class SettingsRepository {
   static Future<File> _getSettingsFile() async {
     final dir = await getApplicationDocumentsDirectory();
+    return File(p.join(dir.path, 'documentdoctor_settings.json'));
+  }
+
+  static Future<File> _getLegacySettingsFile() async {
+    final dir = await getApplicationDocumentsDirectory();
     return File(p.join(dir.path, 'imagetopdf_settings.json'));
   }
 
@@ -112,6 +117,12 @@ class SettingsRepository {
       final file = await _getSettingsFile();
       if (file.existsSync()) {
         final content = await file.readAsString();
+        final Map<String, dynamic> data = jsonDecode(content);
+        return AppSettings.fromJson(data);
+      }
+      final legacy = await _getLegacySettingsFile();
+      if (legacy.existsSync()) {
+        final content = await legacy.readAsString();
         final Map<String, dynamic> data = jsonDecode(content);
         return AppSettings.fromJson(data);
       }

@@ -1,16 +1,16 @@
 <div align="center">
 
-  <img src="asset/icon.png" alt="Image to PDF Pro Icon" width="120" height="120" style="border-radius: 24px; box-shadow: 0 8px 24px rgba(0,0,0,0.12);" />
+  <img src="asset/icon.png" alt="Document Doctor Icon" width="120" height="120" style="border-radius: 24px; box-shadow: 0 8px 24px rgba(0,0,0,0.12);" />
 
-  # Image to PDF Pro
-  ### Cross-Platform Image to PDF & Batch Image Processing Suite
+  # Document Doctor
+  ### Offline AI Document Scanner, PDF Repair & Batch Image Studio
 
   [![Flutter Version](https://img.shields.io/badge/Flutter-3.44.0-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
   [![Dart Version](https://img.shields.io/badge/Dart-3.12.0-0175C2?logo=dart&logoColor=white)](https://dart.dev)
   [![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS-4CAF50)](https://flutter.dev/multi-platform)
   [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2B%20Riverpod%202.x-FF6F00)](#architecture)
   [![Offline First](https://img.shields.io/badge/Security-100%25%20Offline%20%26%20Private-2E7D32)](#security--privacy)
-  [![Tests](https://img.shields.io/badge/Tests-9%20Passing-brightgreen)](test/)
+  [![Tests](https://img.shields.io/badge/Tests-100%20Passing-brightgreen)](test/)
 
   <p align="center">
     A high-performance, production-ready desktop and mobile suite for converting images to PDF with <b>strict target file-size optimization</b>, batch format conversion, Lanczos/Bicubic resizing, compression, and comprehensive PDF manipulation.
@@ -65,7 +65,7 @@ graph LR
 ---
 
 ### 2. ⚡ Strict Target File-Size PDF Optimizer
-Unlike generic PDF tools that guess compression quality, **Image to PDF Pro guarantees strict adherence to your maximum file size budget**:
+Unlike generic PDF tools that guess compression quality, **Document Doctor guarantees strict adherence to your maximum file size budget**:
 
 * **Mathematical Binary Search Convergence**: Runs in dedicated background Dart isolates (`compute(...)`). It iteratively computes the optimal image downscaling factor ($0.2\times$ to $1.0\times$) and JPEG encoding quality ($15\%$ to $92\%$).
 * **Disk-Verified Measurement**: Flushes and measures the actual serialized PDF byte stream on disk. It **never** reports success based on memory estimations.
@@ -134,7 +134,7 @@ A comprehensive toolkit for managing existing PDF documents:
 
 ## 🏛️ Architecture & Clean Design
 
-Image to PDF Pro follows **Clean Architecture** with a feature-first modular folder layout:
+Document Doctor follows **Clean Architecture** with a feature-first modular folder layout:
 
 ```
 lib/
@@ -189,21 +189,21 @@ flutter pub get
 flutter build windows --release
 ```
 The compiled native executable will be generated at:
-`build/windows/x64/runner/Release/image_to_pdf.exe`
+`build/windows/x64/runner/Release/DocumentDoctor.exe`
 
 ### Android Release APK
 ```bash
 flutter build apk --release
 ```
 Output APK:
-`build/app/outputs/flutter-apk/app-release.apk`
+`build/app/outputs/flutter-apk/DocumentDoctor-release.apk` (and `app-release.apk`)
 
 ### Android App Bundle (AAB for Google Play)
 ```bash
 flutter build appbundle --release
 ```
 Output AAB:
-`build/app/outputs/bundle/release/app-release.aab`
+`build/app/outputs/bundle/release/DocumentDoctor-release.aab` (and `app-release.aab`)
 
 ### Linux Desktop Release
 ```bash

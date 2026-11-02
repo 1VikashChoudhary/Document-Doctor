@@ -122,7 +122,7 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            '${AppConstants.appName} Pro • Terms of Service',
+                            '${AppConstants.appName} • Terms of Service',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: Colors.white.withValues(alpha: 0.68),

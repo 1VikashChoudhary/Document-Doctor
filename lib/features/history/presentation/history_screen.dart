@@ -48,7 +48,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
     await FileService.shareFile(
       reportFile.path,
-      text: 'Image to PDF Pro - Processing Report',
+      text: 'Document Doctor - Processing Report',
     );
   }
 

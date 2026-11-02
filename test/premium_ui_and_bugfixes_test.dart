@@ -5,8 +5,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_to_pdf/core/constants/app_constants.dart';
 import 'package:image_to_pdf/core/localization/app_localizations.dart';
 import 'package:image_to_pdf/core/models/app_image_file.dart';
+import 'package:image_to_pdf/core/services/file_service.dart';
 import 'package:image_to_pdf/core/theme/app_theme.dart';
 import 'package:image_to_pdf/features/common/widgets/digital_signature_dialog.dart';
 import 'package:image_to_pdf/features/common/widgets/image_preview_dialog.dart';
@@ -335,6 +337,29 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
+      },
+    );
+
+    test(
+      'Document Doctor brand constants, localizations, and output folder labels are consistent',
+      () {
+        expect(AppConstants.appName, 'Document Doctor');
+        for (final locale in AppLocalizations.supportedLocales) {
+          final l10n = AppLocalizations(locale);
+          expect(l10n.appName, 'Document Doctor');
+        }
+        expect(
+          FileService.getFriendlyDirectoryLabel(
+            '/storage/emulated/0/Download/DocumentDoctor',
+          ),
+          'Downloads / DocumentDoctor',
+        );
+        expect(
+          FileService.getFriendlyDirectoryLabel(
+            r'C:\Users\demo\Downloads\DocumentDoctor_Output',
+          ),
+          'Downloads / DocumentDoctor',
+        );
       },
     );
   });

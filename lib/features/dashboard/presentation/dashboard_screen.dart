@@ -447,7 +447,7 @@ class DashboardScreen extends ConsumerWidget {
         child: CustomPaint(
           painter: _DashboardHeroBackdropPainter(),
           child: Padding(
-            padding: EdgeInsets.all(isCompact ? 20 : 28),
+            padding: EdgeInsets.all(isCompact ? 16 : 26),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -552,12 +552,13 @@ class DashboardScreen extends ConsumerWidget {
                         child: Container(
                           width: isCompact ? 50 : 60,
                           height: isCompact ? 50 : 60,
+                          padding: const EdgeInsets.all(3),
                           color: Colors.white,
                           child: Image.asset(
                             'asset/icon.png',
                             fit: BoxFit.contain,
                             errorBuilder: (ctx, err, stack) => Icon(
-                              Icons.picture_as_pdf_rounded,
+                              Icons.document_scanner_rounded,
                               size: isCompact ? 28 : 34,
                               color: AppColors.primaryBlue,
                             ),
@@ -571,7 +572,7 @@ class DashboardScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${AppConstants.appName} Pro',
+                            AppConstants.appName,
                             style: TextStyle(
                               fontSize: isCompact ? 21 : 26,
                               fontWeight: FontWeight.w800,
@@ -596,53 +597,10 @@ class DashboardScreen extends ConsumerWidget {
 
                 const SizedBox(height: 18),
 
-                // Quick Studio Launch Pills
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () => onNavigate(1),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 11,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                      ),
-                      icon: const Icon(Icons.document_scanner_rounded, size: 17),
-                      label: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Smart Doc Scanner'),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => onNavigate(4),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.24),
-                        ),
-                        backgroundColor: Colors.white.withValues(alpha: 0.06),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 11,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                      ),
-                      icon: const Icon(Icons.build_circle_outlined, size: 17),
-                      label: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('15+ PDF Tools'),
-                      ),
-                    ),
-                  ],
+                // Quick Studio Launch Bar (Horizontal side-by-side on mobile & desktop)
+                _HeroStudioLaunchBar(
+                  onNavigate: onNavigate,
+                  isCompact: isCompact,
                 ),
               ],
             ),
@@ -1229,4 +1187,233 @@ class _DashboardHeroBackdropPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _HeroStudioLaunchBar extends StatelessWidget {
+  final void Function(int index, {int subTab}) onNavigate;
+  final bool isCompact;
+
+  const _HeroStudioLaunchBar({
+    required this.onNavigate,
+    required this.isCompact,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isMobile = constraints.maxWidth < 560;
+
+        final scannerButton = _HeroStudioActionButton(
+          title: 'Doc Scanner',
+          badgeText: 'AUTO-CAPTURE',
+          icon: Icons.document_scanner_rounded,
+          gradientColors: const [
+            Color(0xFF047857),
+            Color(0xFF059669),
+            Color(0xFF10B981),
+          ],
+          borderColor: const Color(0xFF34D399).withValues(alpha: 0.55),
+          shadowColor: const Color(0xFF10B981).withValues(alpha: 0.38),
+          iconBgColor: Colors.white.withValues(alpha: 0.22),
+          iconBorderColor: Colors.white.withValues(alpha: 0.40),
+          iconColor: Colors.white,
+          badgeBgColor: Colors.black.withValues(alpha: 0.24),
+          badgeTextColor: const Color(0xFFA7F3D0),
+          isCompact: isCompact,
+          onTap: () => onNavigate(1),
+        );
+
+        final pdfToolsButton = _HeroStudioActionButton(
+          title: 'PDF Tools',
+          badgeText: '15+ UTILITIES',
+          icon: Icons.handyman_rounded,
+          gradientColors: [
+            const Color(0xFF1E293B).withValues(alpha: 0.92),
+            const Color(0xFF0F172A).withValues(alpha: 0.98),
+          ],
+          borderColor: const Color(0xFF818CF8).withValues(alpha: 0.45),
+          shadowColor: const Color(0xFF6366F1).withValues(alpha: 0.28),
+          iconBgColor: const Color(0xFF6366F1).withValues(alpha: 0.30),
+          iconBorderColor: const Color(0xFFA5B4FC).withValues(alpha: 0.40),
+          iconColor: const Color(0xFFA5B4FC),
+          badgeBgColor: const Color(0xFF6366F1).withValues(alpha: 0.28),
+          badgeTextColor: const Color(0xFFC7D2FE),
+          isCompact: isCompact,
+          onTap: () => onNavigate(4),
+        );
+
+        if (isMobile) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: scannerButton),
+                const SizedBox(width: 10),
+                Expanded(child: pdfToolsButton),
+              ],
+            ),
+          );
+        }
+
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(width: 220, child: scannerButton),
+            const SizedBox(width: 12),
+            SizedBox(width: 215, child: pdfToolsButton),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _HeroStudioActionButton extends StatelessWidget {
+  final String title;
+  final String badgeText;
+  final IconData icon;
+  final List<Color> gradientColors;
+  final Color borderColor;
+  final Color shadowColor;
+  final Color iconBgColor;
+  final Color iconBorderColor;
+  final Color iconColor;
+  final Color badgeBgColor;
+  final Color badgeTextColor;
+  final bool isCompact;
+  final VoidCallback onTap;
+
+  const _HeroStudioActionButton({
+    required this.title,
+    required this.badgeText,
+    required this.icon,
+    required this.gradientColors,
+    required this.borderColor,
+    required this.shadowColor,
+    required this.iconBgColor,
+    required this.iconBorderColor,
+    required this.iconColor,
+    required this.badgeBgColor,
+    required this.badgeTextColor,
+    required this.isCompact,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: gradientColors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: shadowColor,
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          splashColor: Colors.white.withValues(alpha: 0.20),
+          highlightColor: Colors.white.withValues(alpha: 0.08),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isCompact ? 10 : 13,
+              vertical: isCompact ? 10 : 12,
+            ),
+            child: Row(
+              children: [
+                // Glowing Icon Pod
+                Container(
+                  width: isCompact ? 32 : 36,
+                  height: isCompact ? 32 : 36,
+                  decoration: BoxDecoration(
+                    color: iconBgColor,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: iconBorderColor,
+                      width: 1,
+                    ),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: isCompact ? 17 : 19,
+                    color: iconColor,
+                  ),
+                ),
+                SizedBox(width: isCompact ? 8 : 10),
+
+                // Labels: Title + Micro Badge
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: isCompact ? 12.5 : 14,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeBgColor,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          badgeText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: isCompact ? 8 : 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.45,
+                            color: badgeTextColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(width: 4),
+
+                // Subtle chevron arrow
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: isCompact ? 10 : 12,
+                  color: Colors.white.withValues(alpha: 0.60),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

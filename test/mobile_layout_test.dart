@@ -164,6 +164,62 @@ void main() {
   );
 
   testWidgets(
+    'DashboardScreen hero launch buttons are placed horizontally side-by-side on mobile',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      int navigatedIndex = -1;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: DashboardScreen(
+              onNavigate: (index, {subTab = 0}) {
+                navigatedIndex = index;
+              },
+              onQuickImport: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scannerFinder = find.text('Doc Scanner');
+      final pdfToolsFinder = find.text('PDF Tools');
+
+      expect(scannerFinder, findsWidgets);
+      expect(pdfToolsFinder, findsWidgets);
+
+      // Verify the hero banner buttons are placed horizontally side-by-side
+      final scannerHero = scannerFinder.first;
+      final pdfToolsHero = pdfToolsFinder.first;
+
+      final scannerTopLeft = tester.getTopLeft(scannerHero);
+      final pdfToolsTopLeft = tester.getTopLeft(pdfToolsHero);
+
+      // Same horizontal baseline (y coordinate within 2.0 tolerance)
+      expect(scannerTopLeft.dy, closeTo(pdfToolsTopLeft.dy, 2.0));
+      // Scanner is on the left, PDF Tools is on the right
+      expect(scannerTopLeft.dx, lessThan(pdfToolsTopLeft.dx));
+
+      // Test tapping Doc Scanner
+      await tester.tap(scannerHero);
+      await tester.pumpAndSettle();
+      expect(navigatedIndex, 1);
+
+      // Test tapping PDF Tools
+      await tester.tap(pdfToolsHero);
+      await tester.pumpAndSettle();
+      expect(navigatedIndex, 4);
+    },
+  );
+
+  testWidgets(
     'PdfToolsScreen renders cleanly on mobile screen dimensions (360x800) without overflow',
     (tester) async {
       tester.view.physicalSize = const Size(360, 800);

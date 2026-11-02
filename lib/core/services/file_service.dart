@@ -192,20 +192,20 @@ class FileService {
   }
 
   /// Gets the default application output directory:
-  /// - Desktop (Windows, macOS, Linux): Downloads/ImageToPdf_Output
-  /// - Mobile (Android): Public Download/ImageToPdf (if writable) or app-specific external storage
-  /// - Fallback: Documents/ImageToPdf_Output or Temporary directory
+  /// - Desktop (Windows, macOS, Linux): Downloads/DocumentDoctor_Output
+  /// - Mobile (Android): Public Download/DocumentDoctor (if writable) or app-specific external storage
+  /// - Fallback: Documents/DocumentDoctor_Output or Temporary directory
   static Future<String> getDefaultOutputDirectory() async {
     try {
       Directory? dir;
 
       if (Platform.isAndroid) {
-        // 1. Try public Download folder (/storage/emulated/0/Download/ImageToPdf) first
+        // 1. Try public Download folder (/storage/emulated/0/Download/DocumentDoctor) first
         try {
           const publicDownloadPath = '/storage/emulated/0/Download';
           final publicDownloadDir = Directory(publicDownloadPath);
           if (publicDownloadDir.existsSync()) {
-            final targetDir = Directory(p.join(publicDownloadPath, 'ImageToPdf'));
+            final targetDir = Directory(p.join(publicDownloadPath, 'DocumentDoctor'));
             if (!targetDir.existsSync()) {
               targetDir.createSync(recursive: true);
             }
@@ -231,7 +231,7 @@ class FileService {
         dir = await getApplicationDocumentsDirectory();
       }
 
-      final outDir = Directory(p.join(dir.path, 'ImageToPdf_Output'));
+      final outDir = Directory(p.join(dir.path, 'DocumentDoctor_Output'));
       if (!outDir.existsSync()) {
         outDir.createSync(recursive: true);
       }
@@ -283,13 +283,16 @@ class FileService {
       } else {
         // Desktop platforms (Windows, macOS, Linux): scope strictly to application folders
         // to prevent touching system-wide or other applications' temporary files.
-        final appTemp = Directory(p.join(tempDir.path, 'ImageToPdf'));
-        if (appTemp.existsSync()) {
-          dirs.add(appTemp);
-        }
-        final appTempLegacy = Directory(p.join(tempDir.path, 'imagetopdf_temp'));
-        if (appTempLegacy.existsSync()) {
-          dirs.add(appTempLegacy);
+        for (final subName in [
+          'DocumentDoctor',
+          'documentdoctor_temp',
+          'ImageToPdf',
+          'imagetopdf_temp',
+        ]) {
+          final candidate = Directory(p.join(tempDir.path, subName));
+          if (candidate.existsSync()) {
+            dirs.add(candidate);
+          }
         }
       }
     } catch (_) {}
@@ -416,6 +419,7 @@ class FileService {
               normPath.contains(r'\cache\') ||
               normPath.contains('file_picker') ||
               normPath.contains('image_picker') ||
+              normPath.contains('documentdoctor_temp') ||
               normPath.contains('imagetopdf_temp'))) {
         isCacheFile = true;
       }
@@ -438,7 +442,7 @@ class FileService {
   /// Gets a clean temporary directory for intermediate isolate computations
   static Future<String> getTempProcessingDirectory() async {
     final tempBase = await getTemporaryDirectory();
-    final tempDir = Directory(p.join(tempBase.path, 'imagetopdf_temp'));
+    final tempDir = Directory(p.join(tempBase.path, 'documentdoctor_temp'));
     if (!tempDir.existsSync()) {
       tempDir.createSync(recursive: true);
     }
@@ -449,9 +453,11 @@ class FileService {
   static Future<void> cleanTempProcessingDirectory() async {
     try {
       final tempBase = await getTemporaryDirectory();
-      final tempDir = Directory(p.join(tempBase.path, 'imagetopdf_temp'));
-      if (tempDir.existsSync()) {
-        tempDir.deleteSync(recursive: true);
+      for (final sub in ['documentdoctor_temp', 'imagetopdf_temp']) {
+        final tempDir = Directory(p.join(tempBase.path, sub));
+        if (tempDir.existsSync()) {
+          tempDir.deleteSync(recursive: true);
+        }
       }
     } catch (_) {}
   }
@@ -467,18 +473,20 @@ class FileService {
   static String getFriendlyDirectoryLabel(String dirPath) {
     if (dirPath.trim().isEmpty) return 'Default Output Folder';
     final normalized = dirPath.replaceAll('\\', '/');
+    final isLegacyFolder = normalized.toLowerCase().contains('imagetopdf');
+    final brandFolder = isLegacyFolder ? 'ImageToPdf' : 'DocumentDoctor';
     if (normalized.contains('/Download') ||
         normalized.endsWith('/Download') ||
         normalized.endsWith('/Downloads')) {
-      return 'Downloads / ImageToPdf';
+      return 'Downloads / $brandFolder';
     } else if (normalized.contains('/Android/data/')) {
-      return 'App Storage / ImageToPdf';
+      return 'App Storage / $brandFolder';
     } else if (normalized.contains('/Documents') ||
         normalized.endsWith('/Documents')) {
-      return 'Documents / ImageToPdf';
+      return 'Documents / $brandFolder';
     } else if (normalized.contains('/Pictures') ||
         normalized.endsWith('/Pictures')) {
-      return 'Pictures / ImageToPdf';
+      return 'Pictures / $brandFolder';
     }
     return p.basename(dirPath);
   }
@@ -502,7 +510,7 @@ class FileService {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(filePath)],
-          text: text ?? 'Generated with Image to PDF',
+          text: text ?? 'Generated with Document Doctor',
         ),
       );
     }

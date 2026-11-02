@@ -1,8 +1,8 @@
-# Image to PDF Pro - Architecture & System Design
+# Document Doctor - Architecture & System Design
 
 ## 1. Clean Architecture Overview
 
-Image to PDF Pro is engineered following Clean Architecture principles, ensuring strict separation of concerns, high testability, and cross-platform portability across Android, Windows, macOS, and Linux.
+Document Doctor is engineered following Clean Architecture principles, ensuring strict separation of concerns, high testability, and cross-platform portability across Android, Windows, macOS, and Linux.
 
 ```
 lib/

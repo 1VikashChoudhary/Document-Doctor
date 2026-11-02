@@ -1,6 +1,6 @@
 class AppConstants {
-  static const String appName = 'Image to PDF';
-  static const String appTagline = 'Professional Image & PDF Suite';
+  static const String appName = 'Document Doctor';
+  static const String appTagline = 'AI Document Scanner, PDF & Image Studio';
   static const String appVersion = '1.0.0';
   static const String appAuthor = 'Vikash Choudhary';
   static const String appGithubUrl = 'https://github.com/1VikashChoudhary/Image_to_PDF';

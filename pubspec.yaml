@@ -1,5 +1,5 @@
 name: image_to_pdf
-description: "Professional Image to PDF & Image Processing Application."
+description: "Document Doctor — Offline AI Document Scanner, PDF Toolkit & Image Processing Studio."
 publish_to: 'none'
 
 version: 1.0.0+1

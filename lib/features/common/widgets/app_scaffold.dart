@@ -133,20 +133,22 @@ class _AppScaffoldState extends State<AppScaffold> {
                 padding: const EdgeInsets.only(left: 14, right: 6, top: 10, bottom: 10),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: primary.withValues(alpha: isDark ? 0.16 : 0.08),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.94)
+                        : primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: primary.withValues(alpha: 0.18),
+                      color: primary.withValues(alpha: 0.22),
                     ),
                   ),
-                  padding: const EdgeInsets.all(4),
+                  padding: const EdgeInsets.all(2.5),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(7),
                     child: Image.asset(
                       'asset/icon.png',
                       fit: BoxFit.contain,
                       errorBuilder: (_, _, _) => Icon(
-                        Icons.picture_as_pdf_rounded,
+                        Icons.document_scanner_rounded,
                         size: 18,
                         color: primary,
                       ),
@@ -284,19 +286,21 @@ class _AppScaffoldState extends State<AppScaffold> {
                         child: Container(
                           width: 36,
                           height: 36,
-                          padding: const EdgeInsets.all(4),
+                          padding: const EdgeInsets.all(2.5),
                           decoration: BoxDecoration(
-                            color: primary.withValues(alpha: 0.10),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.94)
+                                : primary.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: primary.withValues(alpha: 0.20),
+                              color: primary.withValues(alpha: 0.22),
                             ),
                           ),
                           child: Image.asset(
                             'asset/icon.png',
                             fit: BoxFit.contain,
                             errorBuilder: (_, _, _) => Icon(
-                              Icons.picture_as_pdf_rounded,
+                              Icons.document_scanner_rounded,
                               color: primary,
                               size: 20,
                             ),
