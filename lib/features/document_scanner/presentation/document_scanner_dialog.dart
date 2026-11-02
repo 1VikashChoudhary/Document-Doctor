@@ -13,11 +13,17 @@ enum _DialogCanvasMode { adjustEdges, enhancedPreview }
 class DocumentScannerDialog extends StatefulWidget {
   final String imagePath;
   final String defaultOutputDirectory;
+  final bool initialExportAsPdf;
+  final bool lockExportFormat;
+  final String? confirmLabel;
 
   const DocumentScannerDialog({
     super.key,
     required this.imagePath,
     required this.defaultOutputDirectory,
+    this.initialExportAsPdf = true,
+    this.lockExportFormat = false,
+    this.confirmLabel,
   });
 
   @override
@@ -53,6 +59,7 @@ class _DocumentScannerDialogState extends State<DocumentScannerDialog> {
   @override
   void initState() {
     super.initState();
+    _exportAsPdf = widget.initialExportAsPdf;
     _autoDetectEdges(initial: true);
   }
 
@@ -382,38 +389,64 @@ class _DocumentScannerDialogState extends State<DocumentScannerDialog> {
               // Bottom Action Row
               Row(
                 children: [
-                  // Export format toggle pill
-                  Container(
-                    height: 40,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkSurfaceSecondary
-                          : AppColors.lightSurfaceSecondary,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color:
-                            isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                  // Export format toggle pill (or locked format indicator)
+                  if (!widget.lockExportFormat)
+                    Container(
+                      height: 40,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.darkSurfaceSecondary
+                            : AppColors.lightSurfaceSecondary,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isDark
+                              ? AppColors.darkBorder
+                              : AppColors.lightBorder,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _FormatOption(
+                            label: 'PDF',
+                            selected: _exportAsPdf,
+                            isDark: isDark,
+                            onTap: () => setState(() => _exportAsPdf = true),
+                          ),
+                          _FormatOption(
+                            label: 'JPG',
+                            selected: !_exportAsPdf,
+                            isDark: isDark,
+                            onTap: () => setState(() => _exportAsPdf = false),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color:
+                              const Color(0xFF10B981).withValues(alpha: 0.30),
+                        ),
+                      ),
+                      child: Text(
+                        _exportAsPdf ? 'PDF DOCUMENT' : 'HIGH-RES PAGE',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          color: Color(0xFF10B981),
+                        ),
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _FormatOption(
-                          label: 'PDF',
-                          selected: _exportAsPdf,
-                          isDark: isDark,
-                          onTap: () => setState(() => _exportAsPdf = true),
-                        ),
-                        _FormatOption(
-                          label: 'JPG',
-                          selected: !_exportAsPdf,
-                          isDark: isDark,
-                          onTap: () => setState(() => _exportAsPdf = false),
-                        ),
-                      ],
-                    ),
-                  ),
                   const Spacer(),
                   if (!isCompact) ...[
                     OutlinedButton(
@@ -443,7 +476,9 @@ class _DocumentScannerDialogState extends State<DocumentScannerDialog> {
                           )
                         : const Icon(Icons.check_rounded, size: 18),
                     label: Text(
-                      _isProcessing ? 'Enhancing...' : 'Apply & Save',
+                      _isProcessing
+                          ? 'Enhancing...'
+                          : (widget.confirmLabel ?? 'Apply & Save'),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),

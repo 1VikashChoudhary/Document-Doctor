@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:open_filex/open_filex.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/file_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -35,483 +37,739 @@ class DashboardScreen extends ConsumerWidget {
       0,
       (sum, e) => sum + e.inputTotalBytes,
     );
+    final savedBytes = totalOriginalBytes > totalConvertedBytes
+        ? totalOriginalBytes - totalConvertedBytes
+        : 0;
 
     return Scaffold(
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Hero Welcome Banner
-            LayoutBuilder(
-              builder: (context, heroConstraints) {
-                final isCompactHero = heroConstraints.maxWidth < 600;
-                return Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(isCompactHero ? 18 : 28),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isDark
-                          ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                          : [const Color(0xFFEFF6FF), Colors.white],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                    ),
-                  ),
-                  child: isCompactHero
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Container(
-                                    width: 48,
-                                    height: 48,
-                                    color: AppColors.primaryBlue.withOpacity(0.08),
-                                    child: Image.asset(
-                                      'asset/icon.png',
-                                      fit: BoxFit.contain,
-                                      errorBuilder: (_, __, ___) => const Icon(
-                                        Icons.picture_as_pdf_rounded,
-                                        size: 28,
-                                        color: AppColors.primaryBlue,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Text(
-                                    '${AppConstants.appName} Pro',
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.5,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryBlue.withOpacity(0.12),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.shield_outlined,
-                                      size: 13,
-                                      color: AppColors.primaryBlue,
-                                    ),
-                                    SizedBox(width: 5),
-                                    Text(
-                                      '100% Local & Offline • Zero Cloud Uploads',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.primaryBlue,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Professional PDF creation, exact target-size compression, format conversion, and multi-file batch processing.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: theme.colorScheme.onSurface.withOpacity(0.65),
-                              ),
-                            ),
-                          ],
-                        )
-                      : Row(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Container(
-                                width: 64,
-                                height: 64,
-                                color: AppColors.primaryBlue.withOpacity(0.08),
-                                child: Image.asset(
-                                  'asset/icon.png',
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const Icon(
-                                    Icons.picture_as_pdf_rounded,
-                                    size: 36,
-                                    color: AppColors.primaryBlue,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 20),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.primaryBlue.withOpacity(0.12),
-                                          borderRadius: BorderRadius.circular(20),
-                                        ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.shield_outlined,
-                                              size: 13,
-                                              color: AppColors.primaryBlue,
-                                            ),
-                                            SizedBox(width: 5),
-                                            Text(
-                                              '100% Local & Offline • Zero Cloud Uploads',
-                                              style: TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.primaryBlue,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    '${AppConstants.appName} Pro',
-                                    style: const TextStyle(
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Professional PDF creation, exact target-size compression, format conversion, and multi-file batch processing.',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: theme.colorScheme.onSurface.withOpacity(
-                                        0.65,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                );
-              },
+      body: LayoutBuilder(
+        builder: (context, outerConstraints) {
+          final isCompactPage = outerConstraints.maxWidth < 600;
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: isCompactPage ? 16 : 26,
+              vertical: isCompactPage ? 18 : 26,
             ),
-
-            const SizedBox(height: 24),
-
-            // Drag and Drop Upload Canvas
-            DropTargetZone(
-              onFilesDropped: (paths) {
-                if (paths.isNotEmpty) {
-                  onQuickImport(paths);
-                  onNavigate(2); // Navigate to Image to PDF
-                }
-              },
-            ),
-
-            const SizedBox(height: 28),
-
-            // Quick Action Cards Grid
-            Text(
-              'Quick Feature Actions',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final crossAxisCount = constraints.maxWidth > 1150
-                    ? 6
-                    : constraints.maxWidth > 850
-                    ? 3
-                    : constraints.maxWidth > 550
-                    ? 2
-                    : 1;
-
-                return GridView.count(
-                  crossAxisCount: crossAxisCount,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: crossAxisCount == 1 ? 2.05 : 1.30,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1320),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _FeatureQuickCard(
-                      title: 'Doc Scanner',
-                      subtitle:
-                          'Auto-edge detection, perspective deskew & paper whitening',
-                      icon: Icons.document_scanner_rounded,
-                      color: const Color(0xFF10B981),
-                      onTap: () => onNavigate(1),
+                    // 1. Flagship Obsidian Studio Hero Banner
+                    _buildObsidianHeroBanner(
+                      context,
+                      isCompact: isCompactPage,
+                      totalJobs: history.length,
+                      savedBytes: savedBytes,
                     ),
-                    _FeatureQuickCard(
-                      title: 'Image to PDF',
-                      subtitle:
-                          'Target size optimizer, layouts, margins & metadata',
-                      icon: Icons.picture_as_pdf_outlined,
-                      color: AppColors.primaryBlue,
-                      onTap: () => onNavigate(2),
-                    ),
-                    _FeatureQuickCard(
-                      title: 'Image Converter',
-                      subtitle: 'Batch convert PNG, JPG, WEBP, BMP, TIFF, GIF',
-                      icon: Icons.transform_outlined,
-                      color: AppColors.accentCyan,
-                      onTap: () => onNavigate(3, subTab: 0),
-                    ),
-                    _FeatureQuickCard(
-                      title: 'Image Resizer',
-                      subtitle: 'Exact W×H, %, presets, Lanczos interpolation',
-                      icon: Icons.aspect_ratio_outlined,
-                      color: AppColors.accentPurple,
-                      onTap: () => onNavigate(3, subTab: 1),
-                    ),
-                    _FeatureQuickCard(
-                      title: 'Image Compressor',
-                      subtitle:
-                          'Strict target KB/MB reduction & quality tuning',
-                      icon: Icons.compress_outlined,
-                      color: AppColors.successGreen,
-                      onTap: () => onNavigate(3, subTab: 2),
-                    ),
-                    _FeatureQuickCard(
-                      title: 'Passport Studio',
-                      subtitle:
-                          'Biometric 300/600 DPI, 4R/A4 print grids & presets',
-                      icon: Icons.badge_outlined,
-                      color: AppColors.warningOrange,
-                      onTap: () => onNavigate(3, subTab: 3),
-                    ),
-                  ],
-                );
-              },
-            ),
 
-            const SizedBox(height: 28),
+                    const SizedBox(height: 22),
 
-            // Statistics & Storage Info Row
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = constraints.maxWidth > 700;
-                return isWide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _buildStorageCard(
-                              context,
-                              settings,
-                              totalConvertedBytes,
-                              totalOriginalBytes,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(child: _buildSupportedFormatsCard(context)),
-                        ],
-                      )
-                    : Column(
-                        children: [
-                          _buildStorageCard(
-                            context,
-                            settings,
-                            totalConvertedBytes,
-                            totalOriginalBytes,
-                          ),
-                          const SizedBox(height: 16),
-                          _buildSupportedFormatsCard(context),
-                        ],
-                      );
-              },
-            ),
-
-            const SizedBox(height: 28),
-
-            // Recent Conversions Section
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Text(
-                    'Recent Conversions',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onSurface,
+                    // 2. Drag & Drop Studio Import Canvas
+                    DropTargetZone(
+                      onFilesDropped: (paths) {
+                        if (paths.isNotEmpty) {
+                          onQuickImport(paths);
+                          onNavigate(2); // Navigate to Image to PDF
+                        }
+                      },
                     ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (history.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: () => onNavigate(5), // History tab
-                    icon: const Icon(Icons.arrow_forward, size: 16),
-                    label: const Text('View All'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
 
-            if (history.isEmpty)
-              AppCard(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 36,
-                  horizontal: 20,
-                ),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.history_toggle_off,
-                        size: 40,
-                        color: theme.colorScheme.onSurface.withOpacity(0.3),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'No conversions yet',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurface.withOpacity(0.7),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Your processed documents and images will appear here.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: theme.colorScheme.onSurface.withOpacity(0.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: history.take(4).length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final item = history[index];
-                  return AppCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    child: Row(
+                    const SizedBox(height: 26),
+
+                    // 3. Quick Feature Actions Bento Grid
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryBlue.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.description_outlined,
-                            color: AppColors.primaryBlue,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                FileUtils.getFileName(item.outputFile),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 14,
+                              Container(
+                                width: 4,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryBlue,
+                                  borderRadius: BorderRadius.circular(4),
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 4),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 4,
-                                children: [
-                                  MetricBadge(label: item.operationType),
-                                  MetricBadge(
-                                    label: FileUtils.formatBytes(
-                                      item.outputBytes,
-                                    ),
+                              const SizedBox(width: 9),
+                              Flexible(
+                                child: Text(
+                                  'Quick Feature Actions',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.3,
+                                    color: theme.colorScheme.onSurface,
                                   ),
-                                  if (item.reductionPercentage > 0)
-                                    MetricBadge(
-                                      label:
-                                          '-${item.reductionPercentage.toStringAsFixed(1)}%',
-                                      color: Colors.green.withOpacity(0.12),
-                                      textColor: Colors.green.shade700,
-                                    ),
-                                ],
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.folder_open_outlined,
-                            size: 18,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
                           ),
-                          tooltip: 'Open Output Directory',
-                          onPressed: () async {
-                            final outDir =
-                                await FileService.getEffectiveOutputDirectory(
-                              settings.defaultOutputDirectory,
-                            );
-                            FileService.openDirectory(outDir);
-                          },
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.share_outlined, size: 18),
-                          tooltip: 'Share File',
-                          onPressed: () =>
-                              FileService.shareFile(item.outputFile),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryBlue.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'PRO SUITE',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              color: AppColors.primaryBlue,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  );
-                },
+                    const SizedBox(height: 14),
+
+                    _buildResponsiveFeatureBento(context),
+
+                    const SizedBox(height: 26),
+
+                    // 4. Workspace Telemetry & Supported Formats Row
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth > 720;
+                        return isWide
+                            ? IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Expanded(
+                                      child: _buildStorageCard(
+                                        context,
+                                        settings,
+                                        totalConvertedBytes,
+                                        savedBytes,
+                                        history.length,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child:
+                                          _buildSupportedFormatsCard(context),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : Column(
+                                children: [
+                                  _buildStorageCard(
+                                    context,
+                                    settings,
+                                    totalConvertedBytes,
+                                    savedBytes,
+                                    history.length,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _buildSupportedFormatsCard(context),
+                                ],
+                              );
+                      },
+                    ),
+
+                    const SizedBox(height: 26),
+
+                    // 5. Recent Conversions Section
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 4,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  color: AppColors.accentCyan,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                              const SizedBox(width: 9),
+                              Flexible(
+                                child: Text(
+                                  'Recent Conversions',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.3,
+                                    color: theme.colorScheme.onSurface,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (history.isNotEmpty)
+                          TextButton.icon(
+                            onPressed: () => onNavigate(5),
+                            icon: const Icon(Icons.arrow_forward_rounded,
+                                size: 16),
+                            label: const Text('View All'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    if (history.isEmpty)
+                      AppCard(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 34,
+                          horizontal: 20,
+                        ),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: (isDark
+                                          ? Colors.white
+                                          : AppColors.primaryBlue)
+                                      .withValues(alpha: 0.08),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.history_toggle_off_rounded,
+                                  size: 32,
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.45),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'No conversions yet',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.8),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Your processed documents, scans, and optimized images will appear here.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.55),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: history.take(4).length,
+                        separatorBuilder: (ctx, idx) =>
+                            const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final item = history[index];
+                          final exists = File(item.outputFile).existsSync();
+                          final opStyle =
+                              _operationVisualStyle(item.operationType);
+
+                          return AppCard(
+                            onTap: exists
+                                ? () => OpenFilex.open(item.outputFile)
+                                : null,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        opStyle.color.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: Icon(
+                                    opStyle.icon,
+                                    color: opStyle.color,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        FileUtils.getFileName(item.outputFile),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13.5,
+                                          letterSpacing: -0.15,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          MetricBadge(
+                                            label: item.operationType,
+                                            color: opStyle.color
+                                                .withValues(alpha: 0.11),
+                                            textColor: opStyle.color,
+                                          ),
+                                          MetricBadge(
+                                            label: FileUtils.formatBytes(
+                                              item.outputBytes,
+                                            ),
+                                          ),
+                                          if (item.reductionPercentage > 0)
+                                            MetricBadge(
+                                              label:
+                                                  '-${item.reductionPercentage.toStringAsFixed(1)}%',
+                                              color: AppColors.successGreen
+                                                  .withValues(alpha: 0.12),
+                                              textColor: AppColors.successGreen,
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (exists)
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(
+                                      Icons.open_in_new_rounded,
+                                      size: 18,
+                                    ),
+                                    tooltip: 'Open File',
+                                    onPressed: () =>
+                                        OpenFilex.open(item.outputFile),
+                                  ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.folder_open_outlined,
+                                    size: 18,
+                                  ),
+                                  tooltip: 'Open Output Directory',
+                                  onPressed: () async {
+                                    final parentDir =
+                                        File(item.outputFile).parent.path;
+                                    if (Directory(parentDir).existsSync()) {
+                                      FileService.openDirectory(parentDir);
+                                    } else {
+                                      final outDir = await FileService
+                                          .getEffectiveOutputDirectory(
+                                        settings.defaultOutputDirectory,
+                                      );
+                                      FileService.openDirectory(outDir);
+                                    }
+                                  },
+                                ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.share_outlined,
+                                    size: 18,
+                                  ),
+                                  tooltip: 'Share File',
+                                  onPressed: () =>
+                                      FileService.shareFile(item.outputFile),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
               ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildObsidianHeroBanner(
+    BuildContext context, {
+    required bool isCompact,
+    required int totalJobs,
+    required int savedBytes,
+  }) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFF0B1120),
+            Color(0xFF131E33),
+            Color(0xFF0F252E),
           ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.10),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.20),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: CustomPaint(
+          painter: _DashboardHeroBackdropPainter(),
+          child: Padding(
+            padding: EdgeInsets.all(isCompact ? 20 : 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top Telemetry & Trust Pills
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.successGreen.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: AppColors.successGreen.withValues(alpha: 0.38),
+                        ),
+                      ),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.shield_outlined,
+                              size: 13,
+                              color: Color(0xFF34D399),
+                            ),
+                            SizedBox(width: 5),
+                            Text(
+                              '100% LOCAL & OFFLINE • ZERO CLOUD',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.45,
+                                color: Color(0xFF6EE7B7),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (totalJobs > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.14),
+                          ),
+                        ),
+                        child: Text(
+                          savedBytes > 0
+                              ? '$totalJobs JOBS • ${FileUtils.formatBytes(savedBytes)} SAVED'
+                              : '$totalJobs JOBS PROCESSED',
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.35,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+
+                const SizedBox(height: 18),
+
+                // Main Brand Row
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [
+                            AppColors.primaryBlue,
+                            AppColors.accentCyan,
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color:
+                                AppColors.primaryBlue.withValues(alpha: 0.35),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: Container(
+                          width: isCompact ? 50 : 60,
+                          height: isCompact ? 50 : 60,
+                          color: Colors.white,
+                          child: Image.asset(
+                            'asset/icon.png',
+                            fit: BoxFit.contain,
+                            errorBuilder: (ctx, err, stack) => Icon(
+                              Icons.picture_as_pdf_rounded,
+                              size: isCompact ? 28 : 34,
+                              color: AppColors.primaryBlue,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${AppConstants.appName} Pro',
+                            style: TextStyle(
+                              fontSize: isCompact ? 21 : 26,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Commercial-grade smart document scanning, target-size PDF engineering, biometric ID studio & batch imaging.',
+                            style: TextStyle(
+                              fontSize: isCompact ? 12.5 : 13.8,
+                              height: 1.38,
+                              color: Colors.white.withValues(alpha: 0.74),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 18),
+
+                // Quick Studio Launch Pills
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => onNavigate(1),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF10B981),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      icon: const Icon(Icons.document_scanner_rounded, size: 17),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Smart Doc Scanner'),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => onNavigate(4),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.24),
+                        ),
+                        backgroundColor: Colors.white.withValues(alpha: 0.06),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      icon: const Icon(Icons.build_circle_outlined, size: 17),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('15+ PDF Tools'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildResponsiveFeatureBento(BuildContext context) {
+    final items = <_FeatureItemData>[
+      _FeatureItemData(
+        title: 'Doc Scanner',
+        subtitle:
+            'Auto-edge detection, perspective deskew & Magic Color whitening',
+        badge: 'AUTO-CAPTURE',
+        icon: Icons.document_scanner_rounded,
+        color: const Color(0xFF10B981),
+        onTap: () => onNavigate(1),
+      ),
+      _FeatureItemData(
+        title: 'Image to PDF',
+        subtitle: 'Exact target KB optimizer, page layouts, margins & OCR',
+        badge: 'CORE',
+        icon: Icons.picture_as_pdf_outlined,
+        color: AppColors.primaryBlue,
+        onTap: () => onNavigate(2),
+      ),
+      _FeatureItemData(
+        title: 'PDF Tools Suite',
+        subtitle:
+            'Merge, split, compress, sign, protect, Bates & 15+ utilities',
+        badge: '15+ TOOLS',
+        icon: Icons.handyman_outlined,
+        color: const Color(0xFF6366F1),
+        onTap: () => onNavigate(4),
+      ),
+      _FeatureItemData(
+        title: 'Passport Studio',
+        subtitle: 'ICAO biometric guides, 300/600 DPI, 4R & A4 print grids',
+        badge: 'STUDIO',
+        icon: Icons.badge_outlined,
+        color: AppColors.warningOrange,
+        onTap: () => onNavigate(3, subTab: 3),
+      ),
+      _FeatureItemData(
+        title: 'Image Converter',
+        subtitle: 'Batch convert PNG, JPG, WEBP, BMP, TIFF & GIF formats',
+        badge: 'BATCH',
+        icon: Icons.transform_outlined,
+        color: AppColors.accentCyan,
+        onTap: () => onNavigate(3, subTab: 0),
+      ),
+      _FeatureItemData(
+        title: 'Image Resizer',
+        subtitle: 'Exact W×H, percentage, social presets & Lanczos scaling',
+        badge: 'LANCZOS',
+        icon: Icons.aspect_ratio_outlined,
+        color: AppColors.accentPurple,
+        onTap: () => onNavigate(3, subTab: 1),
+      ),
+      _FeatureItemData(
+        title: 'Image Compressor',
+        subtitle: 'Strict KB/MB target size reduction & visual quality tuning',
+        badge: 'OPTIMIZER',
+        icon: Icons.compress_outlined,
+        color: AppColors.successGreen,
+        onTap: () => onNavigate(3, subTab: 2),
+      ),
+      _FeatureItemData(
+        title: 'Activity History',
+        subtitle: 'Inspect completed jobs, space savings, open folder & share',
+        badge: 'LOGS',
+        icon: Icons.history_rounded,
+        color: const Color(0xFFEC4899),
+        onTap: () => onNavigate(5),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 1060
+            ? 4
+            : constraints.maxWidth >= 560
+                ? 2
+                : 1;
+
+        if (cols == 1) {
+          return Column(
+            children: [
+              for (int i = 0; i < items.length; i++) ...[
+                _FeatureQuickCard(data: items[i], isHorizontal: true),
+                if (i < items.length - 1) const SizedBox(height: 10),
+              ],
+            ],
+          );
+        }
+
+        final rows = <Widget>[];
+        for (int r = 0; r < items.length; r += cols) {
+          final slice = items.skip(r).take(cols).toList();
+          rows.add(
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int c = 0; c < cols; c++) ...[
+                    Expanded(
+                      child: c < slice.length
+                          ? _FeatureQuickCard(
+                              data: slice[c],
+                              isHorizontal: false,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    if (c < cols - 1) const SizedBox(width: 14),
+                  ],
+                ],
+              ),
+            ),
+          );
+          if (r + cols < items.length) {
+            rows.add(const SizedBox(height: 14));
+          }
+        }
+        return Column(children: rows);
+      },
     );
   }
 
@@ -519,89 +777,131 @@ class DashboardScreen extends ConsumerWidget {
     BuildContext context,
     AppSettings settings,
     int totalConverted,
-    int totalOriginal,
+    int savedBytes,
+    int jobCount,
   ) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(
-                Icons.folder_outlined,
-                color: AppColors.primaryBlue,
-                size: 20,
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.folder_outlined,
+                  color: AppColors.primaryBlue,
+                  size: 19,
+                ),
               ),
-              SizedBox(width: 8),
-              Expanded(
+              const SizedBox(width: 10),
+              const Expanded(
                 child: Text(
                   'Storage & Output',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    letterSpacing: -0.2,
+                  ),
                 ),
+              ),
+              MetricBadge(
+                label: '$jobCount Jobs',
+                color: AppColors.primaryBlue.withValues(alpha: 0.10),
+                textColor: AppColors.primaryBlue,
               ),
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  'Processed Total:',
-                  style: TextStyle(
-                    color: theme.colorScheme.onSurface.withOpacity(0.65),
-                    fontSize: 13,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Text(
-                FileUtils.formatBytes(totalConverted),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  'Saved Data Space:',
-                  style: TextStyle(
-                    color: theme.colorScheme.onSurface.withOpacity(0.65),
-                    fontSize: 13,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Text(
-                totalOriginal > totalConverted
-                    ? FileUtils.formatBytes(totalOriginal - totalConverted)
-                    : '0 B',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.successGreen,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const Divider(height: 1),
-          const SizedBox(height: 12),
-          Text(
-            'Default Folder: ${settings.defaultOutputDirectory.isNotEmpty ? settings.defaultOutputDirectory : 'Resolving default location...'}',
-            style: TextStyle(
-              fontSize: 11.5,
-              color: theme.colorScheme.onSurface.withOpacity(0.55),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.darkSurfaceSecondary.withValues(alpha: 0.55)
+                  : AppColors.lightSurfaceSecondary,
+              borderRadius: BorderRadius.circular(12),
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Processed Total:',
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.65),
+                          fontSize: 12.8,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(
+                      FileUtils.formatBytes(totalConverted),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Saved Data Space:',
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.65),
+                          fontSize: 12.8,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(
+                      savedBytes > 0 ? FileUtils.formatBytes(savedBytes) : '0 B',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.successGreen,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(
+                Icons.save_alt_rounded,
+                size: 14,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Default Folder: ${settings.defaultOutputDirectory.isNotEmpty ? settings.defaultOutputDirectory : 'Resolving default location...'}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.58),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -609,61 +909,123 @@ class DashboardScreen extends ConsumerWidget {
   }
 
   Widget _buildSupportedFormatsCard(BuildContext context) {
+    final theme = Theme.of(context);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.check_circle_outline,
-                color: AppColors.accentCyan,
-                size: 20,
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentCyan.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.check_circle_outline_rounded,
+                      color: AppColors.accentCyan,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Supported Formats',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Supported Formats',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ...AppConstants.supportedImageExtensions.map(
+                    (ext) => MetricBadge(label: ext.toUpperCase()),
+                  ),
+                  MetricBadge(
+                    label: 'PDF',
+                    color: AppColors.primaryBlue.withValues(alpha: 0.12),
+                    textColor: AppColors.primaryBlue,
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: AppConstants.supportedImageExtensions.map((ext) {
-              return MetricBadge(label: ext.toUpperCase());
-            }).toList(),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Native decoders for all standard camera & raster images.',
-            style: TextStyle(
-              fontSize: 11.5,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.55),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              'Hardware-isolated native decoders for camera photos, scans & vector PDFs.',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.58),
+              ),
             ),
           ),
         ],
       ),
     );
   }
+
+  ({IconData icon, Color color}) _operationVisualStyle(String op) {
+    final lower = op.toLowerCase();
+    if (lower.contains('scan')) {
+      return (
+        icon: Icons.document_scanner_rounded,
+        color: const Color(0xFF10B981),
+      );
+    }
+    if (lower.contains('passport')) {
+      return (icon: Icons.badge_outlined, color: AppColors.warningOrange);
+    }
+    if (lower.contains('convert')) {
+      return (icon: Icons.transform_outlined, color: AppColors.accentCyan);
+    }
+    if (lower.contains('resize')) {
+      return (icon: Icons.aspect_ratio_outlined, color: AppColors.accentPurple);
+    }
+    if (lower.contains('compress')) {
+      return (icon: Icons.compress_outlined, color: AppColors.successGreen);
+    }
+    return (icon: Icons.picture_as_pdf_outlined, color: AppColors.primaryBlue);
+  }
 }
 
-class _FeatureQuickCard extends StatelessWidget {
+class _FeatureItemData {
   final String title;
   final String subtitle;
+  final String badge;
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
 
-  const _FeatureQuickCard({
+  const _FeatureItemData({
     required this.title,
     required this.subtitle,
+    required this.badge,
     required this.icon,
     required this.color,
     required this.onTap,
+  });
+}
+
+class _FeatureQuickCard extends StatelessWidget {
+  final _FeatureItemData data;
+  final bool isHorizontal;
+
+  const _FeatureQuickCard({
+    required this.data,
+    required this.isHorizontal,
   });
 
   @override
@@ -671,8 +1033,89 @@ class _FeatureQuickCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    if (isHorizontal) {
+      return AppCard(
+        onTap: data.onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: data.color.withValues(alpha: isDark ? 0.20 : 0.11),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(data.icon, color: data.color, size: 22),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          data.title,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                            letterSpacing: -0.2,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: data.color.withValues(alpha: 0.11),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          data.badge,
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                            color: data.color,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    data.subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.3,
+                      color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.62),
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.38),
+            ),
+          ],
+        ),
+      );
+    }
+
     return AppCard(
-      onTap: onTap,
+      onTap: data.onTap,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -684,34 +1127,64 @@ class _FeatureQuickCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(isDark ? 0.2 : 0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  color: data.color.withValues(alpha: isDark ? 0.20 : 0.11),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: color, size: 22),
+                child: Icon(data.icon, color: data.color, size: 22),
               ),
-              Icon(
-                Icons.arrow_forward_rounded,
-                size: 16,
-                color: theme.colorScheme.onSurface.withOpacity(0.4),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: data.color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  data.badge,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                    color: data.color,
+                  ),
+                ),
               ),
             ],
           ),
+          const SizedBox(height: 16),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15.5,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      data.title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        letterSpacing: -0.25,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 16,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.38),
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 5),
               Text(
-                subtitle,
+                data.subtitle,
                 style: TextStyle(
-                  fontSize: 12,
-                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                  fontSize: 12.2,
+                  height: 1.35,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -722,4 +1195,38 @@ class _FeatureQuickCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DashboardHeroBackdropPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gridPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.03)
+      ..strokeWidth = 1;
+
+    const step = 30.0;
+    for (double x = 0; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    }
+    for (double y = 0; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    // Subtle radial emerald/blue studio glow on top-right
+    final glowRect = Rect.fromCircle(
+      center: Offset(size.width * 0.88, size.height * 0.18),
+      radius: size.width * 0.35,
+    );
+    final glowPaint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          AppColors.accentCyan.withValues(alpha: 0.16),
+          Colors.transparent,
+        ],
+      ).createShader(glowRect);
+    canvas.drawRect(Offset.zero & size, glowPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -355,6 +355,14 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
           );
 
       HapticService.success();
+      if (settings.autoOpenAfterProcessing) {
+        final primaryOut = result.printSheetImagePath ??
+            result.printSheetPdfPath ??
+            result.singlePhotoPath;
+        if (primaryOut != null) {
+          OpenFilex.open(primaryOut);
+        }
+      }
       ref
           .read(settingsProvider.notifier)
           .incrementConversionCount()
@@ -664,69 +672,141 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
 
   Widget _buildHeader(ThemeData theme, bool isCompact) {
     final l10n = AppLocalizations.of(context);
-    return Row(
-      children: [
-        Container(
-          padding: EdgeInsets.all(isCompact ? 8 : 10),
-          decoration: BoxDecoration(
-            color: AppColors.primaryBlue.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            Icons.badge_outlined,
-            color: AppColors.primaryBlue,
-            size: isCompact ? 22 : 26,
-          ),
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(isCompact ? 16 : 22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFF0B1120),
+            Color(0xFF131E33),
+            Color(0xFF0F252E),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-        SizedBox(width: isCompact ? 10 : 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.10),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Text(
-                l10n.passportPhotoStudio,
-                style: TextStyle(
-                  fontSize: isCompact ? 17.5 : 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: AppColors.warningOrange.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.warningOrange.withValues(alpha: 0.45),
+                  ),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                child: Text(
+                  '${_selectedPreset.dimensionLabel} • $_selectedDpi DPI',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.45,
+                    color: Color(0xFFFCD34D),
+                  ),
+                ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                isCompact
-                    ? '100% Offline • Biometric • 300/600 DPI'
-                    : '100% Offline • ICAO Biometric Framing • 300/600 DPI Studio Quality • 4R & A4 Print Grids',
-                style: TextStyle(
-                  fontSize: isCompact ? 11 : 12.5,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                maxLines: isCompact ? 1 : 2,
-                overflow: TextOverflow.ellipsis,
+                child: const Text(
+                  'ICAO BIOMETRIC STUDIO',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white70,
+                  ),
+                ),
               ),
             ],
           ),
-        ),
-        if (_loadedImage != null) ...[
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            onPressed: () => setState(() => _loadedImage = null),
-            icon: const Icon(Icons.refresh_rounded, size: 15),
-            label: Text(
-              isCompact ? 'New' : 'New Image',
-              style: TextStyle(fontSize: isCompact ? 11.5 : 13),
-            ),
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.symmetric(
-                horizontal: isCompact ? 10 : 14,
-                vertical: isCompact ? 6 : 10,
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(isCompact ? 9 : 10),
+                decoration: BoxDecoration(
+                  color: AppColors.warningOrange.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.badge_outlined,
+                  color: const Color(0xFFFCD34D),
+                  size: isCompact ? 20 : 23,
+                ),
               ),
-              visualDensity: VisualDensity.compact,
-            ),
+              SizedBox(width: isCompact ? 10 : 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.passportPhotoStudio,
+                      style: TextStyle(
+                        fontSize: isCompact ? 17.5 : 21,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isCompact
+                          ? '100% Offline • Biometric • 300/600 DPI'
+                          : '100% Offline • ICAO Biometric Framing • 300/600 DPI Studio Quality • 4R & A4 Print Grids',
+                      style: TextStyle(
+                        fontSize: isCompact ? 11 : 12.3,
+                        color: Colors.white.withValues(alpha: 0.72),
+                      ),
+                      maxLines: isCompact ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (_loadedImage != null) ...[
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _loadedImage = null),
+                  icon: const Icon(Icons.refresh_rounded, size: 15),
+                  label: Text(
+                    isCompact ? 'New' : 'New Image',
+                    style: TextStyle(fontSize: isCompact ? 11.5 : 13),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.28),
+                    ),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isCompact ? 10 : 14,
+                      vertical: isCompact ? 6 : 10,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
-      ],
+      ),
     );
   }
 
@@ -1435,6 +1515,7 @@ class _PassportPhotoScreenState extends ConsumerState<PassportPhotoScreen> {
           ),
           const SizedBox(height: 6),
           DropdownButtonFormField<PassportPreset>(
+            key: ValueKey(_selectedPreset.id),
             initialValue: _selectedPreset,
             isExpanded: true,
             decoration: InputDecoration(

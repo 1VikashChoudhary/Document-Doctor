@@ -18,22 +18,34 @@ class MetricBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final bg =
-        color ?? (isDark ? Colors.white10 : Colors.black.withOpacity(0.06));
-    final fg = textColor ?? theme.colorScheme.onSurface.withOpacity(0.85);
+    final bg = color ??
+        (isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : const Color(0xFF0F172A).withValues(alpha: 0.055));
+    final fg =
+        textColor ?? theme.colorScheme.onSurface.withValues(alpha: 0.85);
 
     final textWidget = Text(
       label,
-      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.1,
+        color: fg,
+      ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: fg.withValues(alpha: 0.14),
+          width: 0.8,
+        ),
       ),
       child: icon == null
           ? textWidget

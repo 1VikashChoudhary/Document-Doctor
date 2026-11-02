@@ -57,7 +57,7 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
 
     return Scaffold(
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(54),
+        preferredSize: const Size.fromHeight(58),
         child: Container(
           decoration: BoxDecoration(
             color: isDark ? AppColors.darkSurface : Colors.white,
@@ -74,47 +74,63 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
             physics: const BouncingScrollPhysics(),
             padding: EdgeInsets.symmetric(
               horizontal: isCompact ? 10 : 20,
-              vertical: 8,
+              vertical: 7,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _buildTabPill(
-                  index: 0,
-                  icon: Icons.transform_rounded,
-                  label: isCompact ? l10n.convert : l10n.imageConverter,
-                  isSelected: _selectedTab == 0,
-                  isDark: isDark,
-                  theme: theme,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? AppColors.darkBg.withValues(alpha: 0.7)
+                    : AppColors.lightSurfaceSecondary,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
                 ),
-                const SizedBox(width: 8),
-                _buildTabPill(
-                  index: 1,
-                  icon: Icons.aspect_ratio_rounded,
-                  label: isCompact ? l10n.resize : l10n.imageResizer,
-                  isSelected: _selectedTab == 1,
-                  isDark: isDark,
-                  theme: theme,
-                ),
-                const SizedBox(width: 8),
-                _buildTabPill(
-                  index: 2,
-                  icon: Icons.compress_rounded,
-                  label: isCompact ? l10n.compress : l10n.imageCompressor,
-                  isSelected: _selectedTab == 2,
-                  isDark: isDark,
-                  theme: theme,
-                ),
-                const SizedBox(width: 8),
-                _buildTabPill(
-                  index: 3,
-                  icon: Icons.badge_outlined,
-                  label: isCompact ? l10n.passport : l10n.passportPhoto,
-                  isSelected: _selectedTab == 3,
-                  isDark: isDark,
-                  theme: theme,
-                ),
-              ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildTabPill(
+                    index: 0,
+                    icon: Icons.transform_rounded,
+                    label: isCompact ? l10n.convert : l10n.imageConverter,
+                    accent: AppColors.accentCyan,
+                    isSelected: _selectedTab == 0,
+                    isDark: isDark,
+                    theme: theme,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildTabPill(
+                    index: 1,
+                    icon: Icons.aspect_ratio_rounded,
+                    label: isCompact ? l10n.resize : l10n.imageResizer,
+                    accent: AppColors.accentPurple,
+                    isSelected: _selectedTab == 1,
+                    isDark: isDark,
+                    theme: theme,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildTabPill(
+                    index: 2,
+                    icon: Icons.compress_rounded,
+                    label: isCompact ? l10n.compress : l10n.imageCompressor,
+                    accent: AppColors.successGreen,
+                    isSelected: _selectedTab == 2,
+                    isDark: isDark,
+                    theme: theme,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildTabPill(
+                    index: 3,
+                    icon: Icons.badge_outlined,
+                    label: isCompact ? l10n.passport : l10n.passportPhoto,
+                    accent: AppColors.warningOrange,
+                    isSelected: _selectedTab == 3,
+                    isDark: isDark,
+                    theme: theme,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -135,6 +151,7 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
     required int index,
     required IconData icon,
     required String label,
+    required Color accent,
     required bool isSelected,
     required bool isDark,
     required ThemeData theme,
@@ -146,28 +163,26 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
           setState(() => _selectedTab = index);
           HapticService.selection();
         },
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(10),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          curve: Curves.easeInOut,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           decoration: BoxDecoration(
             color: isSelected
-                ? AppColors.primaryBlue
-                : (isDark
-                    ? AppColors.darkSurfaceSecondary
-                    : AppColors.lightSurfaceSecondary),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isSelected
-                  ? AppColors.primaryBlue
-                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-              width: 1,
-            ),
+                ? (isDark ? AppColors.darkSurface : Colors.white)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: isSelected
+                ? Border.all(
+                    color: accent.withValues(alpha: 0.45),
+                    width: 1,
+                  )
+                : null,
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: AppColors.primaryBlue.withValues(alpha: 0.28),
+                      color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -179,28 +194,28 @@ class _ImageToolsScreenState extends State<ImageToolsScreen> {
             children: [
               Icon(
                 icon,
-                size: 16.5,
+                size: 16,
                 color: isSelected
-                    ? Colors.white
+                    ? accent
                     : (isDark
                         ? AppColors.darkTextSecondary
                         : AppColors.lightTextSecondary),
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: 6),
               Text(
                 label,
                 style: TextStyle(
                   fontSize: 12.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   color: isSelected
-                      ? Colors.white
-                      : (isDark
+                      ? (isDark
                           ? AppColors.darkTextPrimary
-                          : AppColors.lightTextPrimary),
-                  letterSpacing: -0.1,
+                          : AppColors.lightTextPrimary)
+                      : (isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.lightTextSecondary),
+                  letterSpacing: -0.15,
                 ),
-                maxLines: 1,
-                softWrap: false,
               ),
             ],
           ),

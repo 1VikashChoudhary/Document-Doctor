@@ -217,46 +217,92 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final screenSize = MediaQuery.of(context).size;
+    final isCompact = screenSize.width < 520;
 
     return AlertDialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 12 : 28,
+        vertical: isCompact ? 16 : 24,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      titlePadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-      title: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.dashboard_customize_outlined, color: AppColors.primaryBlue),
-              const SizedBox(width: 10),
-              Column(
+      titlePadding: EdgeInsets.zero,
+      contentPadding: EdgeInsets.fromLTRB(
+        isCompact ? 14 : 20,
+        14,
+        isCompact ? 14 : 20,
+        4,
+      ),
+      title: Container(
+        padding: EdgeInsets.fromLTRB(
+          isCompact ? 16 : 22,
+          16,
+          isCompact ? 10 : 16,
+          16,
+        ),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0B1120), Color(0xFF131E33), Color(0xFF0F252E)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          border: Border(
+            bottom: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.30),
+                ),
+              ),
+              child: const Icon(
+                Icons.dashboard_customize_outlined,
+                color: Color(0xFF38BDF8),
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     'Visual Page Organizer',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    'Drag pages to reorder, tap rotate or delete',
                     style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Drag pages to reorder, tap to zoom, rotate or delete',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.white.withValues(alpha: 0.72),
                       fontWeight: FontWeight.normal,
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-          IconButton(
-            icon: const Icon(Icons.close, size: 20),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
+            ),
+            IconButton(
+              icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white70),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
       ),
       content: SizedBox(
         width: 680,
-        height: 480,
+        height: (screenSize.height * 0.62).clamp(300.0, 500.0),
         child: _isLoading
             ? const Center(
                 child: Column(
@@ -278,18 +324,24 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                 : Column(
                     children: [
                       // Subheader actions
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
                           Text(
                             '${_pages.length} pages selected',
                             style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           TextButton.icon(
                             onPressed: _reset,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
                             icon: const Icon(Icons.refresh, size: 16),
                             label: const Text('Reset to Original'),
                           ),
@@ -312,20 +364,24 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                             final page = _pages[index];
                             return Card(
                               key: ObjectKey(page),
-                              margin: const EdgeInsets.symmetric(vertical: 6),
+                              margin: const EdgeInsets.symmetric(vertical: 5),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(13),
                                 side: BorderSide(
                                   color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
                                 ),
                               ),
                               child: Padding(
-                                padding: const EdgeInsets.all(10),
+                                padding: EdgeInsets.all(isCompact ? 8 : 10),
                                 child: Row(
                                   children: [
                                     // Drag handle indicator
-                                    const Icon(Icons.drag_indicator, color: Colors.grey),
-                                    const SizedBox(width: 10),
+                                    Icon(
+                                      Icons.drag_indicator_rounded,
+                                      color: Colors.grey,
+                                      size: isCompact ? 18 : 22,
+                                    ),
+                                    SizedBox(width: isCompact ? 6 : 10),
 
                                     // Thumbnail preview with rotation & zoom on tap
                                     Tooltip(
@@ -341,8 +397,8 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                                                 quarterTurns: (page.rotationAngle / 90).round(),
                                                 child: Image.memory(
                                                   page.thumbnailPng,
-                                                  width: 65,
-                                                  height: 90,
+                                                  width: isCompact ? 50 : 65,
+                                                  height: isCompact ? 70 : 90,
                                                   fit: BoxFit.contain,
                                                 ),
                                               ),
@@ -359,7 +415,7 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                                                 child: const Icon(
                                                   Icons.zoom_in_rounded,
                                                   color: Colors.white,
-                                                  size: 14,
+                                                  size: 13,
                                                 ),
                                               ),
                                             ),
@@ -367,7 +423,7 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: 16),
+                                    SizedBox(width: isCompact ? 10 : 16),
 
                                     // Page Details
                                     Expanded(
@@ -377,18 +433,20 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
                                           Text(
                                             'Page ${index + 1}',
                                             style: const TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.bold,
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w700,
                                             ),
                                           ),
-                                          const SizedBox(height: 4),
+                                          const SizedBox(height: 3),
                                           Text(
                                             'Original: Page ${page.originalPageNumber}'
-                                            '${page.rotationAngle != 0 ? " • Rotated ${page.rotationAngle}°" : ""}',
+                                            '${page.rotationAngle != 0 ? " • ${page.rotationAngle}°" : ""}',
                                             style: TextStyle(
-                                              fontSize: 12,
-                                              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                              fontSize: 11.5,
+                                              color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
                                             ),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         ],
                                       ),
@@ -396,17 +454,36 @@ class _PdfVisualOrganizerDialogState extends State<PdfVisualOrganizerDialog> {
 
                                     // Actions: Rotate, Duplicate, Delete
                                     IconButton(
-                                      icon: const Icon(Icons.rotate_right_rounded),
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 32,
+                                        minHeight: 32,
+                                      ),
+                                      icon: const Icon(Icons.rotate_right_rounded, size: 19),
                                       tooltip: 'Rotate 90°',
                                       onPressed: () => _rotatePage(index),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.copy_rounded, size: 20),
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 32,
+                                        minHeight: 32,
+                                      ),
+                                      icon: const Icon(Icons.copy_rounded, size: 18),
                                       tooltip: 'Duplicate page',
                                       onPressed: () => _duplicatePage(index),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 32,
+                                        minHeight: 32,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        color: AppColors.errorRed,
+                                        size: 19,
+                                      ),
                                       tooltip: 'Delete page',
                                       onPressed: () => _removePage(index),
                                     ),

@@ -82,26 +82,21 @@ Repository: ${AppConstants.appGithubUrl}
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header with App Branding
+            // Obsidian Studio Branding Header
             Container(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-              decoration: BoxDecoration(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+              decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: isDark
-                      ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                      : [const Color(0xFFEFF6FF), Colors.white],
+                  colors: [
+                    Color(0xFF0B1120),
+                    Color(0xFF131E33),
+                    Color(0xFF0F252E),
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: const BorderRadius.vertical(
+                borderRadius: BorderRadius.vertical(
                   top: Radius.circular(24),
-                ),
-                border: Border(
-                  bottom: BorderSide(
-                    color: isDark
-                        ? AppColors.darkBorder
-                        : AppColors.lightBorder,
-                  ),
                 ),
               ),
               child: Column(
@@ -109,10 +104,9 @@ Repository: ${AppConstants.appGithubUrl}
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const SizedBox(width: 32),
-                      // App Icon
+                      const SizedBox(width: 36),
                       Container(
-                        padding: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.all(3.5),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             colors: [
@@ -125,24 +119,25 @@ Repository: ${AppConstants.appGithubUrl}
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primaryBlue.withOpacity(0.3),
-                              blurRadius: 16,
+                              color: AppColors.primaryBlue
+                                  .withValues(alpha: 0.35),
+                              blurRadius: 18,
                               offset: const Offset(0, 6),
                             ),
                           ],
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(16.5),
                           child: Container(
-                            width: 68,
-                            height: 68,
+                            width: 66,
+                            height: 66,
                             color: Colors.white,
                             child: Image.asset(
                               'asset/icon.png',
                               fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) => const Icon(
+                              errorBuilder: (ctx, err, stack) => const Icon(
                                 Icons.picture_as_pdf_rounded,
-                                size: 40,
+                                size: 38,
                                 color: AppColors.primaryBlue,
                               ),
                             ),
@@ -150,7 +145,8 @@ Repository: ${AppConstants.appGithubUrl}
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(Icons.close_rounded,
+                            color: Colors.white70),
                         tooltip: 'Close',
                         onPressed: () => Navigator.of(context).pop(),
                       ),
@@ -163,34 +159,38 @@ Repository: ${AppConstants.appGithubUrl}
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.5,
+                      color: Colors.white,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 3,
+                      horizontal: 11,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryBlue.withOpacity(0.1),
+                      color: AppColors.successGreen.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.successGreen.withValues(alpha: 0.38),
+                      ),
                     ),
                     child: Text(
                       'v${AppConstants.appVersion} • 100% Offline Edition',
                       style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primaryBlue,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF6EE7B7),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     AppConstants.appTagline,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 13,
-                      color: theme.colorScheme.onSurface.withOpacity(0.65),
+                      fontSize: 12.5,
+                      color: Colors.white.withValues(alpha: 0.72),
                     ),
                   ),
                 ],
@@ -205,10 +205,10 @@ Repository: ${AppConstants.appGithubUrl}
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Core Feature Badges
-                    Wrap(
+                    const Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: const [
+                      children: [
                         _FeaturePill(
                           icon: Icons.shield_outlined,
                           label: 'Zero Cloud Uploads',
@@ -236,11 +236,12 @@ Repository: ${AppConstants.appGithubUrl}
 
                     // App Description
                     Text(
-                      'Image to PDF Pro is a secure, privacy-first image processing and document composition utility. Every tool operates entirely within local machine sandboxes and multi-threaded background workers—ensuring your personal documents, high-resolution scans, and photographs never leave your hardware.',
+                      'Image to PDF Pro is a secure, privacy-first image processing, smart document scanning, and PDF composition suite. Every tool operates entirely within local device sandboxes and multi-threaded background isolates—ensuring your personal documents, high-resolution scans, and photographs never leave your hardware.',
                       style: TextStyle(
                         fontSize: 13,
                         height: 1.5,
-                        color: theme.colorScheme.onSurface.withOpacity(0.8),
+                        color: theme.colorScheme.onSurface
+                            .withValues(alpha: 0.8),
                       ),
                     ),
 
@@ -252,7 +253,7 @@ Repository: ${AppConstants.appGithubUrl}
                       decoration: BoxDecoration(
                         color: isDark
                             ? theme.colorScheme.surfaceContainerHighest
-                                .withOpacity(0.3)
+                                .withValues(alpha: 0.3)
                             : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
@@ -294,7 +295,8 @@ Repository: ${AppConstants.appGithubUrl}
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.green.withOpacity(0.12),
+                                  color: AppColors.successGreen
+                                      .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: const Text(
@@ -302,7 +304,7 @@ Repository: ${AppConstants.appGithubUrl}
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: Colors.green,
+                                    color: AppColors.successGreen,
                                   ),
                                 ),
                               ),
@@ -330,7 +332,8 @@ Repository: ${AppConstants.appGithubUrl}
                                 ),
                               ),
                               OutlinedButton.icon(
-                                onPressed: () => copySystemDiagnostics(context),
+                                onPressed: () =>
+                                    copySystemDiagnostics(context),
                                 icon: const Icon(Icons.copy_outlined, size: 16),
                                 label: const Text('Copy Diagnostics'),
                                 style: OutlinedButton.styleFrom(
@@ -417,9 +420,9 @@ class _FeaturePill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

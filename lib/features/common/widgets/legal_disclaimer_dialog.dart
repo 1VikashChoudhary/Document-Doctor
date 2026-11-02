@@ -40,7 +40,6 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
 
   void _onDecline() {
     if (widget.isMandatory) {
-      // Exit application gracefully if mandatory disclaimer is declined
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
         exit(0);
       } else {
@@ -69,21 +68,27 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header
+              // Obsidian Studio Header
               Container(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.primaryBlue.withOpacity(0.08)
-                      : AppColors.primaryBlue.withOpacity(0.04),
-                  borderRadius: const BorderRadius.vertical(
+                padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xFF0B1120),
+                      Color(0xFF131E33),
+                      Color(0xFF0F252E),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.vertical(
                     top: Radius.circular(24),
                   ),
                 ),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [
@@ -98,20 +103,21 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
                       child: const Icon(
                         Icons.gavel_rounded,
                         color: Colors.white,
-                        size: 24,
+                        size: 23,
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             'Legal Disclaimer & Privacy Notice',
                             style: TextStyle(
-                              fontSize: 18,
+                              fontSize: 17.5,
                               fontWeight: FontWeight.w800,
-                              color: theme.colorScheme.onSurface,
+                              color: Colors.white,
+                              letterSpacing: -0.3,
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -119,9 +125,7 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
                             '${AppConstants.appName} Pro • Terms of Service',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: theme.colorScheme.onSurface.withOpacity(
-                                0.6,
-                              ),
+                              color: Colors.white.withValues(alpha: 0.68),
                             ),
                           ),
                         ],
@@ -129,7 +133,8 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
                     ),
                     if (!widget.isMandatory)
                       IconButton(
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(Icons.close_rounded,
+                            color: Colors.white70),
                         tooltip: 'Close',
                         onPressed: () => Navigator.of(context).pop(false),
                       ),
@@ -221,7 +226,9 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
-                                    color: theme.colorScheme.onSurface,
+                                    color: isDark
+                                        ? AppColors.darkTextPrimary
+                                        : AppColors.lightTextPrimary,
                                   ),
                                 ),
                               ),
@@ -313,7 +320,7 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isDark
-            ? theme.colorScheme.surfaceContainerHighest.withOpacity(0.3)
+            ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3)
             : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
@@ -329,7 +336,7 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: iconColor.withOpacity(0.12),
+                  color: iconColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(icon, color: iconColor, size: 18),
@@ -353,7 +360,7 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: iconColor.withOpacity(0.08),
+                        color: iconColor.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -376,7 +383,7 @@ class _LegalDisclaimerDialogState extends ConsumerState<LegalDisclaimerDialog> {
             style: TextStyle(
               fontSize: 12,
               height: 1.45,
-              color: theme.colorScheme.onSurface.withOpacity(0.75),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.75),
             ),
           ),
         ],
