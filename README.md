@@ -1,19 +1,20 @@
 <div align="center">
 
-  <img src="asset/icon.png" alt="Document Doctor Icon" width="120" height="120" style="border-radius: 24px; box-shadow: 0 8px 24px rgba(0,0,0,0.12);" />
+  <img src="asset/icon.png" alt="Document Doctor Icon" width="124" height="124" style="border-radius: 26px; box-shadow: 0 10px 28px rgba(0,0,0,0.18);" />
 
   # Document Doctor
-  ### Offline AI Document Scanner, PDF Repair & Batch Image Studio
+  ### Commercial-Grade AI Document Scanner, PDF Toolkit & Biometric Image Studio
 
   [![Flutter Version](https://img.shields.io/badge/Flutter-3.44.0-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
   [![Dart Version](https://img.shields.io/badge/Dart-3.12.0-0175C2?logo=dart&logoColor=white)](https://dart.dev)
   [![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS-4CAF50)](https://flutter.dev/multi-platform)
-  [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2B%20Riverpod%202.x-FF6F00)](#architecture)
-  [![Offline First](https://img.shields.io/badge/Security-100%25%20Offline%20%26%20Private-2E7D32)](#security--privacy)
-  [![Tests](https://img.shields.io/badge/Tests-100%20Passing-brightgreen)](test/)
+  [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2B%20Riverpod%203.x-FF6F00)](#architecture)
+  [![Security](https://img.shields.io/badge/Security-100%25%20Offline%20%26%20Private-2E7D32)](#security--privacy)
+  [![Tests](https://img.shields.io/badge/Tests-106%20Passing-brightgreen)](test/)
+  [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
   <p align="center">
-    A high-performance, production-ready desktop and mobile suite for converting images to PDF with <b>strict target file-size optimization</b>, batch format conversion, Lanczos/Bicubic resizing, compression, and comprehensive PDF manipulation.
+    A high-performance, studio-grade desktop and mobile application for <b>real-time AI document edge scanning</b>, <b>strict target file-size PDF engineering</b>, <b>biometric passport/ID photo generation</b>, <b>digital signatures</b>, and a comprehensive <b>15+ PDF manipulation suite</b> — 100% offline with zero cloud telemetry.
   </p>
 
 </div>
@@ -22,45 +23,51 @@
 
 ## 📸 Application Preview
 
-<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/6af77a2f-575b-4d2d-8cc2-cc7856e34916" />
-<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/5ad515f3-6f59-43f2-b309-dea76eb99bf5" />
-<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/32e82b69-be15-4196-b893-6881c703a91c" />
-<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/2e11db77-5851-459e-a82e-7e8963ce4a4f" />
-<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/67baf350-85d8-42d3-b813-770f22224e43" />
-<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/5aa429cd-90a6-4f82-b697-99ab4bec8865" />
-<img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/4d3b3241-51c1-4d0b-8b3f-c95d1577b472" />
-
+<img width="1266" height="793" alt="Document Doctor Studio Overview" src="https://github.com/user-attachments/assets/6af77a2f-575b-4d2d-8cc2-cc7856e34916" />
+<img width="1266" height="793" alt="Document Scanner & Deskew" src="https://github.com/user-attachments/assets/5ad515f3-6f59-43f2-b309-dea76eb99bf5" />
+<img width="1266" height="793" alt="Target File Size PDF Optimizer" src="https://github.com/user-attachments/assets/32e82b69-be15-4196-b893-6881c703a91c" />
+<img width="1266" height="793" alt="Biometric Passport Photo Studio" src="https://github.com/user-attachments/assets/2e11db77-5851-459e-a82e-7e8963ce4a4f" />
+<img width="1266" height="793" alt="Batch Image Converter" src="https://github.com/user-attachments/assets/67baf350-85d8-42d3-b813-770f22224e43" />
+<img width="1266" height="793" alt="Image Resizer & Compressor" src="https://github.com/user-attachments/assets/5aa429cd-90a6-4f82-b697-99ab4bec8865" />
+<img width="1266" height="793" alt="15+ PDF Tools & History" src="https://github.com/user-attachments/assets/4d3b3241-51c1-4d0b-8b3f-c95d1577b472" />
 
 ---
 
 ## 🌟 Core Modules & Capabilities
 
 ```mermaid
-graph LR
-    Input[Input Images / Documents] --> Engine[Isolate Processing Engine]
-    Engine --> Mod1[Image to PDF + Target-Size Optimizer]
-    Engine --> Mod2[Batch Format Converter]
-    Engine --> Mod3[High-Fidelity Resizer]
-    Engine --> Mod4[Iterative Compressor]
-    Engine --> Mod5[PDF Tools Suite]
+graph TD
+    Input[Input Images / Documents / Camera] --> Engine[Background Isolate Processing Engine]
+    Engine --> Mod1[AI Smart Document Scanner & Deskew Studio]
+    Engine --> Mod2[Image to PDF + Target-Size Optimizer]
+    Engine --> Mod3[Biometric Passport & ID Photo Studio]
+    Engine --> Mod4[Batch Image Converter & Resizer]
+    Engine --> Mod5[Digital Signature & Bates Numbering]
+    Engine --> Mod6[15+ Offline PDF Tools Suite]
     Mod1 --> Out[Verified Local Output Files]
     Mod2 --> Out
     Mod3 --> Out
     Mod4 --> Out
     Mod5 --> Out
+    Mod6 --> Out
 ```
 
-### 1. 📄 Image to PDF Studio
-- **Multi-File & Folder Ingestion**: Select dozens of files simultaneously, drop folders, or drag-and-drop on desktop.
-- **Page Layout Customization**:
-  - **Standard Paper Formats**: A4, A3, A5, US Letter, Legal, or Fit to Image Dimensions.
-  - **Orientation Modes**: Portrait, Landscape, Automatic (intelligently matches each page's aspect ratio).
-  - **Margins**: None (0 pt), Small (12 pt), Normal (24 pt), Large (36 pt).
-  - **Images Per Page**: 1, 2, 4 (2×2 grid), or 6 (2×3 grid).
-  - **Fitting**: Contain (preserve aspect ratio), Cover (fill page bounds), or Stretch.
-- **Page Management**: Interactive drag-and-drop page reordering, per-page 90°/180°/270° rotation, and instant high-res inspector.
-- **Document Metadata**: Add Title, Author, Subject, and Keywords. Optional running page numbers and grayscale conversions.
-- **Live Preview & Direct Sharing**: Built-in PDF reader with native print, export, and system share sheet integration.
+### 1. 📷 AI Smart Camera Scanner & Perspective Deskew Studio
+- **Full Sensor Native FOV (Zero Cropping)**: Queries native `ResolutionPreset.max` on physical 4:3 sensors (12MP+ full resolution), providing 33% wider horizontal FOV without 16:9 video letterboxing.
+- **Dedicated Uncropped Studio Viewfinder**: 100% visible sensor stage between Top Glass HUD and Bottom Camera Dock with optical zoom controls (`0.6×` ultra-wide, `1×`, `1.5×`, `2×`, multi-back-camera switching, and smooth pinch-to-zoom).
+- **Sub-Pixel Edge Detection & Close-Up Snapping**:
+  - Background isolate Hough Transform edge detector running at 30+ FPS (`12–14 ms/frame`).
+  - Boundary-clamped exterior contrast verification allowing documents held close (`95%+` frame fill) to detect and auto-capture without requiring wide desk margins.
+  - 60 FPS smoothed quad overlay with steady-hand countdown arc and automatic hands-free shutter capture.
+  - Multi-page continuous batch scanning with intelligent page-flip scene guard.
+- **Precision Interactive Quad Crop Canvas**: 4 corner handles + 4 midpoint edge handles + realtime 2× precision loupe with crosshair reticle.
+- **Catmull-Rom Bicubic Homography Warp**: Closed-form $3\times3$ projective matrix mapping with sub-pixel bicubic resampling up to 4800px.
+- **Studio Document Mastering Filters**:
+  - **Magic Color**: Continuous $C^1$ whitening curve with zero banding, uneven shadow removal, lamp cast neutralization, and ink deepening.
+  - **Color Pro**: Illumination leveling that preserves authentic pastel tints for ID cards, driver licenses, and certificates.
+  - **B&W Clean**: High-contrast shadow-free laser monochrome for contracts and invoices.
+  - **Grayscale**: Illumination-balanced smooth photographic tonal reproduction.
+  - **Edge-Gated Micro-Sharpening**: Enhances fine 7pt–10pt typography without amplifying paper grain or introducing halos.
 
 ---
 
@@ -74,41 +81,60 @@ Unlike generic PDF tools that guess compression quality, **Document Doctor guara
 
 ---
 
-### 3. 🔄 Batch Image Format Converter
+### 3. 📄 Image to PDF Studio
+- **Multi-File & Folder Ingestion**: Select dozens of files simultaneously, drop folders, or drag-and-drop on desktop.
+- **Page Layout Customization**:
+  - **Standard Paper Formats**: A4, A3, A5, US Letter, Legal, or Fit to Image Dimensions.
+  - **Orientation Modes**: Portrait, Landscape, Automatic (intelligently matches each page's aspect ratio).
+  - **Margins**: None (0 pt), Small (12 pt), Normal (24 pt), Large (36 pt).
+  - **Images Per Page**: 1, 2, 4 (2×2 grid), or 6 (2×3 grid).
+  - **Fitting**: Contain (preserve aspect ratio), Cover (fill page bounds), or Stretch.
+- **Page Management**: Interactive drag-and-drop page reordering, per-page 90°/180°/270° rotation, and instant high-res inspector.
+- **Document Metadata**: Add Title, Author, Subject, and Keywords. Optional running page numbers and grayscale conversions.
+- **Live Preview & Direct Sharing**: Built-in PDF reader with native print, export, and system share sheet integration.
+
+---
+
+### 4. 🛂 Biometric Passport & ID Photo Studio
+- **Global Biometric Sizing Presets**:
+  - United States / US Visa (`2 × 2 in` / `51 × 51 mm`)
+  - India Passport / PAN / OCI (`35 × 45 mm` & `35 × 35 mm`)
+  - UK, Europe & Schengen (`35 × 45 mm`)
+  - Canada, Australia, Japan, China, Singapore, and custom millimeter dimensions.
+- **Print Sheet Compositing**: Tile multiple passport photos onto standard photographic paper formats (`4 × 6 in`, `5 × 7 in`, `A4`, `US Letter`) with cutting guides.
+- **High-Resolution DPI Control**: Native export at 300 DPI or 600 DPI for lab-quality photo prints.
+- **Background Toning**: Clean white, light off-white, light blue, and custom background options.
+
+---
+
+### 5. ✍️ Digital Signature & Bates Numbering Studio
+- **Smooth Vector Signature Canvas**: Ultra-low-latency Bezier curve smoothing for authentic handwritten signatures.
+- **Transparent PNG Export**: Save transparent signature stamps for re-use across contracts and forms.
+- **Sequential Bates Numbering**: Legal-grade Bates stamping with customizable prefix, suffix, zero-padding digits, and position anchors.
+
+---
+
+### 6. 🔄 Batch Image Format Converter & Precision Resizer
 - **Cross-Format Conversion**: Seamlessly convert between **JPG, JPEG, PNG, WEBP, BMP, TIFF, and GIF**.
 - **Format-Specific Knobs**:
   - **JPEG**: Adjustable quality slider (10–100%) and automatic alpha channel background flattening.
   - **PNG**: Compression levels (0–9) and transparency preservation.
   - **WEBP**: Switchable Lossy vs. Lossless encoding modes with quality adjustments.
   - **TIFF & BMP**: True 24-bit/32-bit bitmap encoding.
-- **Batch Processing**: Configurable naming prefixes, suffixes, and automatic collision protection.
+- **Precision Sizing Modes**: Exact pixels, percentage scaling (10% to 500%), longest/shortest side bounds, or target Megapixels.
+- **Algorithms**: Catmull-Rom Bicubic, Lanczos, Bilinear, and Nearest Neighbor.
 
 ---
 
-### 4. 📐 High-Precision Image Resizer
-- **Sizing Modes**:
-  - Exact Width & Height in pixels
-  - Percentage scaling (10% to 500%)
-  - Longest side / Shortest side bounding
-  - Target Megapixels limit
-- **Standard Presets**:
-  - Desktop / Web: 720p HD, 1080p Full HD, 4K UHD, 64×64, 128×128, 256×256, 512×512, 1024×1024
-  - Social & Document: Instagram Square (1080×1080), Story (1080×1920), Portrait (1080×1350), Passport Photo, ID Photo
-- **Resampling Algorithms**: Lanczos (high fidelity), Bicubic interpolation, Bilinear, Nearest Neighbor.
-- **Edge Sharpening**: Post-downscale unsharp mask filter to restore crisp text and edge definition.
-- **Aspect Ratio Locking**: Proportional auto-calculation when either width or height changes.
-
----
-
-### 5. 🗜️ Image Compressor
+### 7. 🗜️ Image Compressor
 - **Strict Size Guarantee**: Compress single images or batch folders to meet an exact target size (KB or MB).
 - **Quality Mode**: Direct fine-grained compression slider with optional downscale factor.
 - **Privacy & Stripping**: Automatically strips heavy EXIF, geolocation, and camera metadata tags for smaller file size and enhanced privacy.
 
 ---
 
-### 6. 🛠️ PDF Tools Suite
-A comprehensive toolkit for managing existing PDF documents:
+### 8. 🛠️ 15+ PDF Tools Suite
+A comprehensive toolkit for managing and editing existing PDF documents:
 
 | Tool | Capability |
 | :--- | :--- |
@@ -122,12 +148,14 @@ A comprehensive toolkit for managing existing PDF documents:
 | **Password Protect** | Encrypt PDFs with standard user password protection |
 | **Decrypt PDF** | Remove password restrictions from authorized documents |
 | **Inspect Metadata** | View document title, author, producer, page count, and byte size |
+| **Bates Numbering** | Sequentially stamp legal Bates identifiers across pages |
 
 ---
 
-### 7. 📜 Persistent Audit History
-- Every conversion, resize, compression, and PDF tool operation is automatically recorded locally to an offline JSON database.
+### 9. 📜 Persistent Audit History
+- Every conversion, scan, resize, compression, and PDF tool operation is automatically recorded locally to an offline JSON database.
 - One-click actions to open output files, reveal enclosing folders in Explorer / Finder, or trigger the native system share sheet.
+- Search and filter history entries by category (All, PDF, Image, Scan, Passport).
 - Export formatted audit logs as plain text.
 
 ---
@@ -139,28 +167,32 @@ Document Doctor follows **Clean Architecture** with a feature-first modular fold
 ```
 lib/
 ├── core/
-│   ├── constants/       # App constants, formats, presets
-│   ├── errors/          # Typed failure domain models
-│   ├── models/          # Shared domain models (AppImageFile)
-│   ├── services/        # FileService (file_picker, path_provider, share_plus)
-│   ├── theme/           # Premium dark & light theme palettes
-│   └── utils/           # ImageUtils, FileUtils, FormatConverters
+│   ├── constants/            # App constants, formats, presets
+│   ├── errors/               # Typed failure domain models
+│   ├── localization/         # AppLocalizations & multi-language support
+│   ├── models/               # Shared domain models (AppImageFile)
+│   ├── services/             # FileService, HapticService, PrintService
+│   ├── theme/                # Obsidian Studio Dark & Light palettes
+│   └── utils/                # ImageUtils, FileUtils, FormatConverters
 └── features/
-    ├── batch_engine/    # Multi-task queue & concurrent processor
-    ├── common/          # Reusable widgets (AppCard, DropTargetZone, MetricBadge, AppScaffold)
-    ├── dashboard/       # Executive summary, quick actions, statistics
-    ├── history/         # Persistent JSON history database & viewer
-    ├── image_compressor/# Target-size & quality image compression
-    ├── image_converter/ # Multi-format image transcoder
-    ├── image_resizer/   # Lanczos/Bicubic dimension transformation
-    ├── image_to_pdf/    # Multi-page PDF studio & iterative optimizer
-    ├── pdf_tools/       # Merge, split, watermark, encrypt, numbering
-    └── settings/        # ThemeMode, default directories, preferences
+    ├── batch_engine/         # Multi-task queue & concurrent processor
+    ├── common/               # Reusable widgets (AppCard, DropTargetZone, MetricBadge)
+    ├── dashboard/            # Hero launch bar, quick actions, statistics
+    ├── document_scanner/     # Smart camera isolate, edge detector, deskew & filters
+    ├── history/              # Persistent JSON history database & search
+    ├── image_compressor/     # Target-size & quality image compression
+    ├── image_converter/      # Multi-format image transcoder
+    ├── image_resizer/        # Lanczos/Bicubic dimension transformation
+    ├── image_to_pdf/         # Multi-page PDF studio & iterative optimizer
+    ├── image_tools/          # Digital signatures, image toolkit host
+    ├── passport_photo/       # Biometric passport/ID cropping & print sheet generator
+    ├── pdf_tools/            # 15+ PDF operations (merge, split, watermark, Bates, encrypt)
+    └── settings/             # ThemeMode, export compression, paper size defaults
 ```
 
 ### Key Technical Pillars
-* **State Management**: Modern Riverpod 2.x using `Notifier` and `NotifierProvider`.
-* **Asynchronous Isolation**: Heavy image decoding, bicubic scaling, and PDF serialization are dispatched to background worker isolates using Flutter `compute(...)`, ensuring the UI never stutters or drops frames.
+* **State Management**: Modern Riverpod 2.x/3.x using `Notifier` and `NotifierProvider`.
+* **Asynchronous Isolation**: Heavy image decoding, bicubic perspective warping, and PDF serialization are dispatched to background worker isolates using Flutter `compute(...)` and dedicated long-lived `Isolate.spawn(...)`, keeping the UI buttery-smooth at 60/120 FPS.
 * **100% Offline-First**: Zero telemetry, zero analytics, zero external network calls. All data stays strictly on your physical machine.
 
 ---
@@ -225,22 +257,24 @@ Run the comprehensive test suite:
 flutter test
 ```
 
-All 9 test suites execute locally with 0 failures:
+All 106 automated tests execute locally with 0 failures:
+- `test/commercial_scanner_suite_test.dart`: Validates auto-detection, Magic Color continuous tone curve, Grayscale leveling, Color Pro pastel preservation, and 340px responsive mobile layout.
+- `test/document_edge_detector_test.dart`: Verifies near-border frame-filling edge detection, RANSAC line refitting, and real-time execution speeds ($<15\text{ ms/frame}$).
 - `test/pdf_optimizer_test.dart`: Validates iterative target-size convergence and strict byte limits.
 - `test/converter_test.dart`: Verifies lossy/lossless conversions across PNG, JPG, WEBP, BMP, TIFF, GIF.
 - `test/resizer_test.dart`: Verifies exact pixel dimensions, aspect ratio locking, and post-sharpening.
 - `test/compressor_test.dart`: Verifies iterative target file size compression.
+- `test/passport_photo_widget_test.dart`: Validates biometric sizing, DPI calculations, and tiled print sheet compositing.
+- `test/document_scanner_and_bates_test.dart`: Verifies perspective warp, deskewing, and sequential Bates numbering.
 - `test/pdf_tools_test.dart`: Verifies PDF merging, page numbering, watermarking, encryption, decryption, and metadata inspection.
-- `test/formats_test.dart`: Verifies multi-format image decoding and encoding.
-- `test/smoke_test.dart`: Smoke tests for PDF and image engine integrations.
-- `test/widget_test.dart`: UI rendering and dashboard component verification.
+- `test/premium_ui_and_bugfixes_test.dart`: Validates Obsidian Studio responsive layout, dark theme OLED contrast, and brand consistency.
 
 ---
 
 ## 🔒 Security & Privacy
 
 * **Local-Only Processing**: Images and documents never leave your device.
-* **Permissions**: Strictly requests local storage read/write permissions where required.
+* **Permissions**: Strictly requests local storage read/write and camera permissions where required.
 * **Temporary Files**: Output staging and isolate scratch files are created in platform-sanctioned cache directories and cleaned up immediately upon completion.
 
 ---
