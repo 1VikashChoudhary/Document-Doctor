@@ -9,11 +9,12 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../../../core/services/file_service.dart';
 import '../models/document_quad_corners.dart';
 import '../models/scanned_document_page.dart';
+import 'document_edge_detector.dart';
 
 enum DocumentScanFilter {
-  magicColor('Magic Color', 'Deepens text ink and brightens paper white', Icons.auto_fix_high_rounded),
-  blackAndWhite('B&W Clean', 'High-contrast clean threshold for document text', Icons.filter_b_and_w_rounded),
-  grayscale('Grayscale', 'Balanced smooth tone document reproduction', Icons.monochrome_photos_rounded),
+  magicColor('Magic Color', 'Eliminates shadows, whitens paper & deepens ink', Icons.auto_fix_high_rounded),
+  blackAndWhite('B&W Clean', 'Shadow-free laser monochrome for crisp text', Icons.filter_b_and_w_rounded),
+  grayscale('Grayscale', 'Illumination-balanced smooth tonal reproduction', Icons.monochrome_photos_rounded),
   original('Original', 'Preserves unmodified original document colors', Icons.image_outlined);
 
   final String label;
@@ -104,7 +105,7 @@ class BatchDocumentScanParams {
   final String outputPath;
   final bool exportAsPdf;
   final DocumentPageExportFormat pageFormat;
-  final int targetDpi; // 150, 300
+  final int targetDpi;
 
   const BatchDocumentScanParams({
     required this.pages,
@@ -137,18 +138,36 @@ class DetectedDocumentInfo {
   final DocumentQuadCorners corners;
   final int imageWidth;
   final int imageHeight;
+  final double confidence;
+  final bool wasDetected;
 
   const DetectedDocumentInfo({
     required this.corners,
     required this.imageWidth,
     required this.imageHeight,
+    this.confidence = 0.0,
+    this.wasDetected = false,
+  });
+}
+
+class LivePreviewRenderParams {
+  final String inputPath;
+  final DocumentQuadCorners corners;
+  final DocumentScanFilter filter;
+  final int rotationDegrees;
+  final int maxDimension;
+
+  const LivePreviewRenderParams({
+    required this.inputPath,
+    required this.corners,
+    required this.filter,
+    this.rotationDegrees = 0,
+    this.maxDimension = 1150,
   });
 }
 
 class DocumentScannerService {
-  /// Captures documents using modern auto-capture camera on mobile (Google ML Kit Document Scanner on Android / VisionKit on iOS)
-  /// with live real-time border tracking and automatic steady capture without clicking shutter.
-  /// Falls back cleanly on desktop to the camera capture service.
+  /// Fallback external scanner helper for platforms without direct camera stream.
   static Future<List<String>> captureLiveDocuments({int maxPages = 50}) async {
     if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
       try {
@@ -166,7 +185,6 @@ class DocumentScannerService {
       }
     }
 
-    // Fallback for Desktop or if native scanner is cancelled/unavailable
     final photoPath = await FileService.captureImageFromCamera();
     if (photoPath != null && File(photoPath).existsSync()) {
       return [photoPath];
@@ -174,15 +192,13 @@ class DocumentScannerService {
     return [];
   }
 
-  /// Smart AI-grade automatic detection of document sheet boundaries and corners.
-  /// Identifies the paper quadrilateral against background tables/surfaces using
-  /// fast Otsu binarization and convex hull contour tracking.
+  /// Smart multi-cue automatic detection of document sheet boundaries and corners.
   static Future<DocumentQuadCorners> autoDetectEdges(String imagePath) async {
     final info = await autoDetectDocument(imagePath);
     return info.corners;
   }
 
-  /// Returns both detected corners and natural image dimensions.
+  /// Returns detected corners, natural EXIF-baked image dimensions, and confidence.
   static Future<DetectedDocumentInfo> autoDetectDocument(String imagePath) async {
     try {
       return await compute(_runAutoDetectIsolate, imagePath);
@@ -196,6 +212,19 @@ class DocumentScannerService {
     }
   }
 
+  /// Renders a fast in-memory JPEG preview of the rectified & enhanced page
+  /// so the studio workbench displays live flattened paper previews smoothly.
+  static Future<Uint8List?> renderLiveDeskewPreview(
+    LivePreviewRenderParams params,
+  ) async {
+    try {
+      return await compute(_runLivePreviewIsolate, params);
+    } catch (e) {
+      debugPrint('Live deskew preview error: $e');
+      return null;
+    }
+  }
+
   /// Rectifies quad perspective and applies document enhancement filter in background isolate.
   static Future<DocumentScannerResult> scanAndEnhanceDocument(
     DocumentScannerParams params,
@@ -204,7 +233,7 @@ class DocumentScannerService {
   }
 
   /// Processes multiple document pages, deskews each according to its quad & rotation,
-  /// applies individual filters, and compiles them into a unified multi-page PDF or image set.
+  /// applies individual shadow-free filters, and compiles them into a multi-page PDF or JPG set.
   static Future<BatchDocumentScanResult> batchProcessMultiPageDocument(
     BatchDocumentScanParams params,
   ) async {
@@ -216,48 +245,11 @@ class DocumentScannerService {
 // ISOLATE IMPLEMENTATIONS
 // ============================================================================
 
-class _PointD {
-  final double x;
-  final double y;
-  const _PointD(this.x, this.y);
-
-  _PointD operator -(_PointD other) => _PointD(x - other.x, y - other.y);
-  double cross(_PointD other) => x * other.y - y * other.x;
-}
-
-List<_PointD> _computeConvexHull(List<_PointD> points) {
-  if (points.length <= 3) return points;
-  final sorted = List<_PointD>.from(points)
-    ..sort((a, b) => a.x != b.x ? a.x.compareTo(b.x) : a.y.compareTo(b.y));
-
-  final lower = <_PointD>[];
-  for (final p in sorted) {
-    while (lower.length >= 2 &&
-        (lower[lower.length - 1] - lower[lower.length - 2]).cross(p - lower[lower.length - 1]) <= 0) {
-      lower.removeLast();
-    }
-    lower.add(p);
-  }
-
-  final upper = <_PointD>[];
-  for (final p in sorted.reversed) {
-    while (upper.length >= 2 &&
-        (upper[upper.length - 1] - upper[upper.length - 2]).cross(p - upper[upper.length - 1]) <= 0) {
-      upper.removeLast();
-    }
-    upper.add(p);
-  }
-
-  lower.removeLast();
-  upper.removeLast();
-  return lower..addAll(upper);
-}
-
 Future<DetectedDocumentInfo> _runAutoDetectIsolate(String imagePath) async {
   try {
     final rawBytes = await File(imagePath).readAsBytes();
-    final src = img.decodeImage(rawBytes);
-    if (src == null) {
+    final decoded = img.decodeImage(rawBytes);
+    if (decoded == null) {
       return const DetectedDocumentInfo(
         corners: DocumentQuadCorners.defaultInset,
         imageWidth: 0,
@@ -265,160 +257,59 @@ Future<DetectedDocumentInfo> _runAutoDetectIsolate(String imagePath) async {
       );
     }
 
+    // Honor EXIF orientation so coordinates strictly match Flutter's Image.file
+    final src = img.bakeOrientation(decoded);
     final origW = src.width;
     final origH = src.height;
 
-    // 1. Downscale to fast thumbnail for rapid sub-20ms analysis
-    const maxDim = 320;
-    final scale = maxDim / math.max(origW, origH);
-    final w = (origW * scale).round().clamp(50, maxDim);
-    final h = (origH * scale).round().clamp(50, maxDim);
+    const targetLong = 380;
+    final scale = targetLong / math.max(origW, origH);
+    final w = (origW * scale).round().clamp(48, targetLong);
+    final h = (origH * scale).round().clamp(48, targetLong);
     final thumb = img.copyResize(
       src,
       width: w,
       height: h,
-      interpolation: img.Interpolation.linear,
+      interpolation: img.Interpolation.average,
     );
 
-    final hist = List<int>.filled(256, 0);
-    final lums = List<int>.filled(w * h, 0);
-
+    final luma = Uint8List(w * h);
+    final chroma = Uint8List(w * h);
     for (int y = 0; y < h; y++) {
+      final row = y * w;
       for (int x = 0; x < w; x++) {
         final p = thumb.getPixel(x, y);
-        final lum = (0.299 * p.r + 0.587 * p.g + 0.114 * p.b).round().clamp(0, 255);
-        lums[y * w + x] = lum;
-        hist[lum]++;
+        final r = p.r.toInt();
+        final g = p.g.toInt();
+        final b = p.b.toInt();
+        luma[row + x] = ((77 * r + 150 * g + 29 * b) >> 8).clamp(0, 255);
+        final maxC = math.max(r, math.max(g, b));
+        final minC = math.min(r, math.min(g, b));
+        chroma[row + x] = ((maxC - minC) * 2).clamp(0, 255);
       }
     }
 
-    // 2. Otsu's optimal global binarization threshold
-    final total = w * h;
-    double sum = 0;
-    for (int t = 0; t < 256; t++) {
-      sum += t * hist[t];
-    }
+    // Primary pass on luminance; secondary pass on chroma for isoluminant colored sheets
+    DetectedQuad? quad = DocumentEdgeDetector.detect(luma, w, h, minAreaRatio: 0.08);
+    quad ??= DocumentEdgeDetector.detect(chroma, w, h, minAreaRatio: 0.10);
 
-    double sumB = 0;
-    int wB = 0;
-    double varMax = 0;
-    int threshold = 128;
+    if (quad != null) {
+      final corners = DocumentQuadCorners(
+        topLeft: Offset(quad.tlX, quad.tlY),
+        topRight: Offset(quad.trX, quad.trY),
+        bottomRight: Offset(quad.brX, quad.brY),
+        bottomLeft: Offset(quad.blX, quad.blY),
+      ).clamped();
 
-    for (int t = 0; t < 256; t++) {
-      wB += hist[t];
-      if (wB == 0) continue;
-      final wF = total - wB;
-      if (wF == 0) break;
-
-      sumB += t * hist[t];
-      final mB = sumB / wB;
-      final mF = (sum - sumB) / wF;
-      final varBetween = wB.toDouble() * wF.toDouble() * (mB - mF) * (mB - mF);
-      if (varBetween > varMax) {
-        varMax = varBetween;
-        threshold = t;
-      }
-    }
-
-    // 3. Find center-most paper seed point
-    int seedX = w ~/ 2;
-    int seedY = h ~/ 2;
-    bool foundSeed = false;
-
-    for (int r = 0; r <= math.min(w, h) ~/ 3; r += 2) {
-      for (int dy = -r; dy <= r; dy += (r == 0 ? 1 : r * 2)) {
-        for (int dx = -r; dx <= r; dx += (r == 0 ? 1 : r * 2)) {
-          final sx = (w ~/ 2 + dx).clamp(0, w - 1);
-          final sy = (h ~/ 2 + dy).clamp(0, h - 1);
-          if (lums[sy * w + sx] >= threshold) {
-            seedX = sx;
-            seedY = sy;
-            foundSeed = true;
-            break;
-          }
-        }
-        if (foundSeed) break;
-      }
-      if (foundSeed) break;
-    }
-
-    // 4. Flood-fill document connected component and collect boundary pixels
-    final visited = List<bool>.filled(w * h, false);
-    final queueX = <int>[seedX];
-    final queueY = <int>[seedY];
-    visited[seedY * w + seedX] = true;
-
-    final perimeterPoints = <_PointD>[];
-    int head = 0;
-    final paperCutoff = math.max(35, threshold - 15);
-
-    while (head < queueX.length) {
-      final cx = queueX[head];
-      final cy = queueY[head];
-      head++;
-
-      bool isEdge = false;
-      for (final (dx, dy) in const [(0, 1), (0, -1), (1, 0), (-1, 0)]) {
-        final nx = cx + dx;
-        final ny = cy + dy;
-        if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-          final idx = ny * w + nx;
-          if (lums[idx] < paperCutoff) {
-            isEdge = true;
-          } else if (!visited[idx]) {
-            visited[idx] = true;
-            queueX.add(nx);
-            queueY.add(ny);
-          }
-        } else {
-          isEdge = true;
-        }
-      }
-      if (isEdge) {
-        perimeterPoints.add(_PointD(cx / w, cy / h));
-      }
-    }
-
-    if (perimeterPoints.length < 10) {
-      return DetectedDocumentInfo(
-        corners: DocumentQuadCorners.defaultInset,
-        imageWidth: origW,
-        imageHeight: origH,
-      );
-    }
-
-    // 5. Compute convex hull
-    final hull = _computeConvexHull(perimeterPoints);
-
-    // 6. Find 4 extremal corners of quadrilateral
-    _PointD? tl, tr, br, bl;
-    double minSum = double.infinity, maxSum = -double.infinity;
-    double minDiff = double.infinity, maxDiff = -double.infinity;
-
-    for (final p in hull) {
-      final sum = p.x + p.y;
-      final diff = p.x - p.y;
-      if (sum < minSum) { minSum = sum; tl = p; }
-      if (sum > maxSum) { maxSum = sum; br = p; }
-      if (diff > maxDiff) { maxDiff = diff; tr = p; }
-      if (diff < minDiff) { minDiff = diff; bl = p; }
-    }
-
-    if (tl != null && tr != null && br != null && bl != null) {
-      final detected = DocumentQuadCorners(
-        topLeft: Offset(tl.x.clamp(0.0, 1.0), tl.y.clamp(0.0, 1.0)),
-        topRight: Offset(tr.x.clamp(0.0, 1.0), tr.y.clamp(0.0, 1.0)),
-        bottomRight: Offset(br.x.clamp(0.0, 1.0), br.y.clamp(0.0, 1.0)),
-        bottomLeft: Offset(bl.x.clamp(0.0, 1.0), bl.y.clamp(0.0, 1.0)),
-      );
-
-      if (detected.isConvex &&
-          detected.normalizedArea >= 0.10 &&
-          detected.normalizedArea <= 0.98) {
+      if (corners.isConvex &&
+          corners.normalizedArea >= 0.06 &&
+          corners.normalizedArea <= 0.99) {
         return DetectedDocumentInfo(
-          corners: detected,
+          corners: corners,
           imageWidth: origW,
           imageHeight: origH,
+          confidence: quad.confidence,
+          wasDetected: true,
         );
       }
     }
@@ -427,6 +318,8 @@ Future<DetectedDocumentInfo> _runAutoDetectIsolate(String imagePath) async {
       corners: DocumentQuadCorners.defaultInset,
       imageWidth: origW,
       imageHeight: origH,
+      confidence: 0.0,
+      wasDetected: false,
     );
   } catch (e) {
     debugPrint('Auto detect isolate error: $e');
@@ -438,20 +331,70 @@ Future<DetectedDocumentInfo> _runAutoDetectIsolate(String imagePath) async {
   }
 }
 
+Future<Uint8List?> _runLivePreviewIsolate(LivePreviewRenderParams params) async {
+  final rawBytes = await File(params.inputPath).readAsBytes();
+  final decoded = img.decodeImage(rawBytes);
+  if (decoded == null) return null;
+
+  img.Image src = img.bakeOrientation(decoded);
+
+  // Downscale source slightly before warping for ultra-snappy interactive studio preview
+  final maxSrc = params.maxDimension + 250;
+  if (math.max(src.width, src.height) > maxSrc) {
+    final s = maxSrc / math.max(src.width, src.height);
+    src = img.copyResize(
+      src,
+      width: (src.width * s).round(),
+      height: (src.height * s).round(),
+      interpolation: img.Interpolation.linear,
+    );
+  }
+
+  if (params.rotationDegrees % 360 != 0) {
+    src = img.copyRotate(src, angle: params.rotationDegrees);
+  }
+
+  img.Image warped = _warpQuadPerspective(
+    src,
+    params.corners.topLeft,
+    params.corners.topRight,
+    params.corners.bottomRight,
+    params.corners.bottomLeft,
+  );
+
+  if (math.max(warped.width, warped.height) > params.maxDimension) {
+    final s = params.maxDimension / math.max(warped.width, warped.height);
+    warped = img.copyResize(
+      warped,
+      width: (warped.width * s).round(),
+      height: (warped.height * s).round(),
+      interpolation: img.Interpolation.linear,
+    );
+  }
+
+  final filtered = _applyDocumentFilter(warped, params.filter);
+  return Uint8List.fromList(img.encodeJpg(filtered, quality: 90));
+}
+
 Future<DocumentScannerResult> _runScannerIsolate(
   DocumentScannerParams params,
 ) async {
   final startTime = DateTime.now();
   try {
     final rawBytes = await File(params.inputPath).readAsBytes();
-    final srcImg = img.decodeImage(rawBytes);
-    if (srcImg == null) {
+    final decoded = img.decodeImage(rawBytes);
+    if (decoded == null) {
       return DocumentScannerResult(
         isSuccess: false,
         errorMessage: 'Unable to decode input image file',
         outputPath: '',
         duration: DateTime.now().difference(startTime),
       );
+    }
+
+    img.Image srcImg = img.bakeOrientation(decoded);
+    if (params.rotationDegrees % 360 != 0) {
+      srcImg = img.copyRotate(srcImg, angle: params.rotationDegrees);
     }
 
     final warped = _warpQuadPerspective(
@@ -462,18 +405,12 @@ Future<DocumentScannerResult> _runScannerIsolate(
       params.bottomLeft,
     );
 
-    img.Image processed = warped;
-    if (params.rotationDegrees % 360 != 0) {
-      processed = img.copyRotate(processed, angle: params.rotationDegrees);
-    }
+    final filtered = _applyDocumentFilter(warped, params.filter);
 
-    final filtered = _applyDocumentFilter(processed, params.filter);
-
-    // Export as PDF or Image
     if (params.exportAsPdf) {
       final pdf = pw.Document();
-      final pngBytes = Uint8List.fromList(img.encodePng(filtered));
-      final pwImg = pw.MemoryImage(pngBytes);
+      final jpgBytes = Uint8List.fromList(img.encodeJpg(filtered, quality: 93));
+      final pwImg = pw.MemoryImage(jpgBytes);
 
       pdf.addPage(
         pw.Page(
@@ -538,8 +475,13 @@ Future<BatchDocumentScanResult> _runBatchScannerIsolate(
     for (int i = 0; i < params.pages.length; i++) {
       final page = params.pages[i];
       final rawBytes = await File(page.originalImagePath).readAsBytes();
-      final srcImg = img.decodeImage(rawBytes);
-      if (srcImg == null) continue;
+      final decoded = img.decodeImage(rawBytes);
+      if (decoded == null) continue;
+
+      img.Image srcImg = img.bakeOrientation(decoded);
+      if (page.rotationDegrees % 360 != 0) {
+        srcImg = img.copyRotate(srcImg, angle: page.rotationDegrees);
+      }
 
       final warped = _warpQuadPerspective(
         srcImg,
@@ -549,12 +491,7 @@ Future<BatchDocumentScanResult> _runBatchScannerIsolate(
         page.corners.bottomLeft,
       );
 
-      img.Image processed = warped;
-      if (page.rotationDegrees % 360 != 0) {
-        processed = img.copyRotate(processed, angle: page.rotationDegrees);
-      }
-
-      final filtered = _applyDocumentFilter(processed, page.filter);
+      final filtered = _applyDocumentFilter(warped, page.filter);
       processedImages.add(filtered);
     }
 
@@ -571,13 +508,11 @@ Future<BatchDocumentScanResult> _runBatchScannerIsolate(
       final pdf = pw.Document();
 
       for (final image in processedImages) {
-        final pngBytes = Uint8List.fromList(img.encodePng(image));
-        final pwImg = pw.MemoryImage(pngBytes);
+        final jpgBytes = Uint8List.fromList(img.encodeJpg(image, quality: 93));
+        final pwImg = pw.MemoryImage(jpgBytes);
 
-        // Determine page format
         late PdfPageFormat pageFormat;
         if (params.pageFormat == DocumentPageExportFormat.auto) {
-          // Fit exact aspect ratio of document page
           final aspect = image.width / image.height;
           pageFormat = PdfPageFormat(
             PdfPageFormat.a4.width,
@@ -604,18 +539,15 @@ Future<BatchDocumentScanResult> _runBatchScannerIsolate(
       final pdfBytes = await pdf.save();
       await File(params.outputPath).writeAsBytes(pdfBytes);
     } else {
-      // Export as JPG images in output directory
       final baseDir = File(params.outputPath).parent.path;
       final fileObj = File(params.outputPath);
       final rawName = fileObj.uri.pathSegments.last.replaceAll(RegExp(r'\.[^.]+$'), '');
 
       if (processedImages.length == 1) {
-        // Single page: write directly to params.outputPath so file matches exact name
         final jpgBytes = img.encodeJpg(processedImages[0], quality: 95);
         await File(params.outputPath).writeAsBytes(jpgBytes);
         generatedImagePaths.add(params.outputPath);
       } else {
-        // Multi-page: write each page with _page_N suffix
         for (int i = 0; i < processedImages.length; i++) {
           final pageImg = processedImages[i];
           final pagePath = '$baseDir/${rawName}_page_${i + 1}.jpg';
@@ -649,6 +581,7 @@ Future<BatchDocumentScanResult> _runBatchScannerIsolate(
 }
 
 /// Perspective warp engine using closed-form 3x3 homography matrix projection
+/// with bilinear sub-pixel resampling.
 img.Image _warpQuadPerspective(
   img.Image srcImg,
   Offset topLeft,
@@ -659,17 +592,17 @@ img.Image _warpQuadPerspective(
   final srcW = srcImg.width.toDouble();
   final srcH = srcImg.height.toDouble();
 
-  final p0x = (topLeft.dx * srcW).clamp(0.0, srcW);
-  final p0y = (topLeft.dy * srcH).clamp(0.0, srcH);
+  final p0x = (topLeft.dx * srcW).clamp(0.0, srcW - 1);
+  final p0y = (topLeft.dy * srcH).clamp(0.0, srcH - 1);
 
-  final p1x = (topRight.dx * srcW).clamp(0.0, srcW);
-  final p1y = (topRight.dy * srcH).clamp(0.0, srcH);
+  final p1x = (topRight.dx * srcW).clamp(0.0, srcW - 1);
+  final p1y = (topRight.dy * srcH).clamp(0.0, srcH - 1);
 
-  final p2x = (bottomRight.dx * srcW).clamp(0.0, srcW);
-  final p2y = (bottomRight.dy * srcH).clamp(0.0, srcH);
+  final p2x = (bottomRight.dx * srcW).clamp(0.0, srcW - 1);
+  final p2y = (bottomRight.dy * srcH).clamp(0.0, srcH - 1);
 
-  final p3x = (bottomLeft.dx * srcW).clamp(0.0, srcW);
-  final p3y = (bottomLeft.dy * srcH).clamp(0.0, srcH);
+  final p3x = (bottomLeft.dx * srcW).clamp(0.0, srcW - 1);
+  final p3y = (bottomLeft.dy * srcH).clamp(0.0, srcH - 1);
 
   final topW = math.sqrt(math.pow(p1x - p0x, 2) + math.pow(p1y - p0y, 2));
   final botW = math.sqrt(math.pow(p2x - p3x, 2) + math.pow(p2y - p3y, 2));
@@ -715,11 +648,13 @@ img.Image _warpQuadPerspective(
   final outputImg = img.Image(width: targetW, height: targetH);
   final imgW = srcImg.width;
   final imgH = srcImg.height;
+  final denomW = math.max(1, targetW - 1).toDouble();
+  final denomH = math.max(1, targetH - 1).toDouble();
 
   for (int y = 0; y < targetH; y++) {
-    final v = y / targetH.toDouble();
+    final v = y / denomH;
     for (int x = 0; x < targetW; x++) {
-      final u = x / targetW.toDouble();
+      final u = x / denomW;
 
       final wPrime = h20 * u + h21 * v + h22;
       final safeWPrime = wPrime.abs() < 1e-7 ? 1e-7 : wPrime;
@@ -740,24 +675,18 @@ img.Image _warpQuadPerspective(
       final p01 = srcImg.getPixel(xFloor.clamp(0, imgW - 1), yCeil.clamp(0, imgH - 1));
       final p11 = srcImg.getPixel(xCeil.clamp(0, imgW - 1), yCeil.clamp(0, imgH - 1));
 
-      final r = (p00.r * (1 - fx) * (1 - fy) +
-              p10.r * fx * (1 - fy) +
-              p01.r * (1 - fx) * fy +
-              p11.r * fx * fy)
+      final w00 = (1 - fx) * (1 - fy);
+      final w10 = fx * (1 - fy);
+      final w01 = (1 - fx) * fy;
+      final w11 = fx * fy;
+
+      final r = (p00.r * w00 + p10.r * w10 + p01.r * w01 + p11.r * w11)
           .round()
           .clamp(0, 255);
-
-      final g = (p00.g * (1 - fx) * (1 - fy) +
-              p10.g * fx * (1 - fy) +
-              p01.g * (1 - fx) * fy +
-              p11.g * fx * fy)
+      final g = (p00.g * w00 + p10.g * w10 + p01.g * w01 + p11.g * w11)
           .round()
           .clamp(0, 255);
-
-      final b = (p00.b * (1 - fx) * (1 - fy) +
-              p10.b * fx * (1 - fy) +
-              p01.b * (1 - fx) * fy +
-              p11.b * fx * fy)
+      final b = (p00.b * w00 + p10.b * w10 + p01.b * w01 + p11.b * w11)
           .round()
           .clamp(0, 255);
 
@@ -768,66 +697,278 @@ img.Image _warpQuadPerspective(
   return outputImg;
 }
 
-/// Applies document color enhancement filter
+/// Estimates a smooth 2D local paper illumination envelope `(bgR, bgG, bgB)`
+/// on a coarse grid so uneven room lighting, phone shadows, and warm color casts
+/// are cleanly divided out without halos or text deformation.
+class _IlluminationField {
+  final int gw;
+  final int gh;
+  final int cell;
+  final Float32List bgR;
+  final Float32List bgG;
+  final Float32List bgB;
+
+  const _IlluminationField({
+    required this.gw,
+    required this.gh,
+    required this.cell,
+    required this.bgR,
+    required this.bgG,
+    required this.bgB,
+  });
+
+  static _IlluminationField compute(img.Image input) {
+    final w = input.width;
+    final h = input.height;
+    final cell = math.max(16, math.min(w, h) ~/ 42);
+    final gw = (w + cell - 1) ~/ cell;
+    final gh = (h + cell - 1) ~/ cell;
+    final n = gw * gh;
+
+    final rawR = Float32List(n);
+    final rawG = Float32List(n);
+    final rawB = Float32List(n);
+    final rawL = Float32List(n);
+
+    // 1. In each cell, track bright-percentile paper color (ignoring dark ink & single hot pixels)
+    final step = math.max(1, cell ~/ 8);
+    for (int cy = 0; cy < gh; cy++) {
+      final y0 = cy * cell;
+      final y1 = math.min(h, y0 + cell);
+      for (int cx = 0; cx < gw; cx++) {
+        final x0 = cx * cell;
+        final x1 = math.min(w, x0 + cell);
+
+        // First pass: max luminance in cell
+        int maxLum = 0;
+        for (int y = y0; y < y1; y += step) {
+          for (int x = x0; x < x1; x += step) {
+            final p = input.getPixel(x, y);
+            final l = (77 * p.r.toInt() + 150 * p.g.toInt() + 29 * p.b.toInt()) >> 8;
+            if (l > maxLum) maxLum = l;
+          }
+        }
+
+        // Average pixels within 12% of cell's peak luminance (true local paper surface)
+        final cutoff = (maxLum * 0.88).round();
+        double sr = 0, sg = 0, sb = 0, sl = 0;
+        int cnt = 0;
+        for (int y = y0; y < y1; y += step) {
+          for (int x = x0; x < x1; x += step) {
+            final p = input.getPixel(x, y);
+            final r = p.r.toInt(), g = p.g.toInt(), b = p.b.toInt();
+            final l = (77 * r + 150 * g + 29 * b) >> 8;
+            if (l >= cutoff) {
+              sr += r;
+              sg += g;
+              sb += b;
+              sl += l;
+              cnt++;
+            }
+          }
+        }
+        final idx = cy * gw + cx;
+        if (cnt > 0) {
+          rawR[idx] = sr / cnt;
+          rawG[idx] = sg / cnt;
+          rawB[idx] = sb / cnt;
+          rawL[idx] = sl / cnt;
+        } else {
+          rawR[idx] = 220;
+          rawG[idx] = 220;
+          rawB[idx] = 220;
+          rawL[idx] = 220;
+        }
+      }
+    }
+
+    // 2. 5x5 morphological max-dilation by luminance so cells inside thick dark
+    //    logos/headers inherit the surrounding paper illumination
+    final dilR = Float32List(n);
+    final dilG = Float32List(n);
+    final dilB = Float32List(n);
+    for (int cy = 0; cy < gh; cy++) {
+      for (int cx = 0; cx < gw; cx++) {
+        double bestL = -1;
+        int bestIdx = cy * gw + cx;
+        for (int dy = -2; dy <= 2; dy++) {
+          final ny = (cy + dy).clamp(0, gh - 1);
+          for (int dx = -2; dx <= 2; dx++) {
+            final nx = (cx + dx).clamp(0, gw - 1);
+            final ni = ny * gw + nx;
+            if (rawL[ni] > bestL) {
+              bestL = rawL[ni];
+              bestIdx = ni;
+            }
+          }
+        }
+        final idx = cy * gw + cx;
+        dilR[idx] = rawR[bestIdx];
+        dilG[idx] = rawG[bestIdx];
+        dilB[idx] = rawB[bestIdx];
+      }
+    }
+
+    // 3. 5x5 Gaussian-weighted smooth across grid for seamless illumination field
+    final smR = Float32List(n);
+    final smG = Float32List(n);
+    final smB = Float32List(n);
+    const kWeights = [1, 2, 3, 2, 1];
+    for (int cy = 0; cy < gh; cy++) {
+      for (int cx = 0; cx < gw; cx++) {
+        double sr = 0, sg = 0, sb = 0, sw = 0;
+        for (int dy = -2; dy <= 2; dy++) {
+          final ny = (cy + dy).clamp(0, gh - 1);
+          final wy = kWeights[dy + 2];
+          for (int dx = -2; dx <= 2; dx++) {
+            final nx = (cx + dx).clamp(0, gw - 1);
+            final weight = (wy * kWeights[dx + 2]).toDouble();
+            final ni = ny * gw + nx;
+            sr += dilR[ni] * weight;
+            sg += dilG[ni] * weight;
+            sb += dilB[ni] * weight;
+            sw += weight;
+          }
+        }
+        final idx = cy * gw + cx;
+        smR[idx] = sr / sw;
+        smG[idx] = sg / sw;
+        smB[idx] = sb / sw;
+      }
+    }
+
+    return _IlluminationField(
+      gw: gw,
+      gh: gh,
+      cell: cell,
+      bgR: smR,
+      bgG: smG,
+      bgB: smB,
+    );
+  }
+}
+
+/// Applies studio-grade adaptive shadow-removal and document mastering filter.
 img.Image _applyDocumentFilter(img.Image input, DocumentScanFilter filter) {
   if (filter == DocumentScanFilter.original) return input;
 
   final output = img.Image.from(input);
   final w = output.width;
   final h = output.height;
+  final field = _IlluminationField.compute(input);
+  final gw = field.gw;
+  final gh = field.gh;
+  final cell = field.cell.toDouble();
 
   for (int y = 0; y < h; y++) {
+    final gy = ((y + 0.5) / cell - 0.5).clamp(0.0, (gh - 1).toDouble());
+    final gy0 = gy.floor();
+    final gy1 = math.min(gh - 1, gy0 + 1);
+    final fy = gy - gy0;
+
     for (int x = 0; x < w; x++) {
+      final gx = ((x + 0.5) / cell - 0.5).clamp(0.0, (gw - 1).toDouble());
+      final gx0 = gx.floor();
+      final gx1 = math.min(gw - 1, gx0 + 1);
+      final fx = gx - gx0;
+
+      final i00 = gy0 * gw + gx0;
+      final i10 = gy0 * gw + gx1;
+      final i01 = gy1 * gw + gx0;
+      final i11 = gy1 * gw + gx1;
+
+      final w00 = (1 - fx) * (1 - fy);
+      final w10 = fx * (1 - fy);
+      final w01 = (1 - fx) * fy;
+      final w11 = fx * fy;
+
+      final bgR = math.max(
+        58.0,
+        field.bgR[i00] * w00 +
+            field.bgR[i10] * w10 +
+            field.bgR[i01] * w01 +
+            field.bgR[i11] * w11,
+      );
+      final bgG = math.max(
+        58.0,
+        field.bgG[i00] * w00 +
+            field.bgG[i10] * w10 +
+            field.bgG[i01] * w01 +
+            field.bgG[i11] * w11,
+      );
+      final bgB = math.max(
+        58.0,
+        field.bgB[i00] * w00 +
+            field.bgB[i10] * w10 +
+            field.bgB[i01] * w01 +
+            field.bgB[i11] * w11,
+      );
+
       final p = output.getPixel(x, y);
-      final lum = 0.299 * p.r + 0.587 * p.g + 0.114 * p.b;
+      final r = p.r.toDouble();
+      final g = p.g.toDouble();
+      final b = p.b.toDouble();
 
       switch (filter) {
         case DocumentScanFilter.magicColor:
-          double r = p.r.toDouble();
-          double g = p.g.toDouble();
-          double b = p.b.toDouble();
+          // 1. Divide out uneven illumination & warm lamp color cast
+          double nr = (r / bgR * 255.0).clamp(0.0, 255.0);
+          double ng = (g / bgG * 255.0).clamp(0.0, 255.0);
+          double nb = (b / bgB * 255.0).clamp(0.0, 255.0);
+          final nLum = 0.299 * nr + 0.587 * ng + 0.114 * nb;
 
-          if (lum > 135) {
-            final factor = ((lum - 135) / 120.0).clamp(0.0, 1.0);
-            r = r + (255 - r) * factor * 0.95;
-            g = g + (255 - g) * factor * 0.95;
-            b = b + (255 - b) * factor * 0.95;
+          if (nLum >= 208.0) {
+            // Smoothly pull paper background & faint grain to pure crisp white
+            final t = ((nLum - 208.0) / 47.0).clamp(0.0, 1.0);
+            final s = t * t * (3.0 - 2.0 * t);
+            final pull = 0.35 + 0.65 * s;
+            nr = nr + (255.0 - nr) * pull;
+            ng = ng + (255.0 - ng) * pull;
+            nb = nb + (255.0 - nb) * pull;
           } else {
-            final factor = (1.0 - (lum / 135.0) * 0.28).clamp(0.0, 1.0);
-            r = r * factor;
-            g = g * factor;
-            b = b * factor;
+            // Deepen ink & enrich colored stamps / signatures
+            final inkFactor = (0.70 + 0.30 * (nLum / 208.0)).clamp(0.68, 1.0);
+            final dLum = nLum * inkFactor;
+            // Preserve & gently boost chroma saturation (1.16x)
+            nr = dLum + (nr - nLum) * 1.16;
+            ng = dLum + (ng - nLum) * 1.16;
+            nb = dLum + (nb - nLum) * 1.16;
           }
+
           output.setPixelRgb(
             x,
             y,
-            r.round().clamp(0, 255),
-            g.round().clamp(0, 255),
-            b.round().clamp(0, 255),
+            nr.round().clamp(0, 255),
+            ng.round().clamp(0, 255),
+            nb.round().clamp(0, 255),
           );
           break;
 
         case DocumentScanFilter.blackAndWhite:
-          // Smooth Hermite high-contrast curve:
-          // Whitens paper highlights (lum >= 165) to crisp white
-          // Deepens text ink (lum <= 75) to rich dark charcoal
-          // Smoothly renders intermediate tones (stamps, fonts, lines) to prevent jagged deformations
+          // Illumination-invariant ratio eliminates shadows across the entire sheet
+          final lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          final bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
+          final nLum = (lum / math.max(58.0, bgLum) * 255.0).clamp(0.0, 255.0);
+
           double val;
-          if (lum >= 165) {
+          if (nLum >= 206.0) {
             val = 255.0;
-          } else if (lum <= 75) {
-            val = (lum * 0.35).clamp(0.0, 255.0);
+          } else if (nLum <= 112.0) {
+            val = (nLum * 0.22).clamp(0.0, 255.0);
           } else {
-            final t = (lum - 75.0) / 90.0;
-            final smoothT = t * t * (3 - 2 * t);
-            val = 24.0 + smoothT * (255.0 - 24.0);
+            final t = (nLum - 112.0) / 94.0;
+            final smoothT = t * t * (3.0 - 2.0 * t);
+            val = 24.6 + smoothT * (255.0 - 24.6);
           }
           final bVal = val.round().clamp(0, 255);
           output.setPixelRgb(x, y, bVal, bVal, bVal);
           break;
 
         case DocumentScanFilter.grayscale:
-          final gray = lum.round().clamp(0, 255);
+          final lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          final bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
+          final leveled = (lum / math.max(58.0, bgLum) * 250.0).clamp(0.0, 255.0);
+          final gray = (0.65 * leveled + 0.35 * lum).round().clamp(0, 255);
           output.setPixelRgb(x, y, gray, gray, gray);
           break;
 

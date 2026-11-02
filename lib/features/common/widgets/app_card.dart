@@ -16,7 +16,7 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this.color,
     this.border,
-    this.borderRadius = 14,
+    this.borderRadius = 15,
   });
 
   @override
@@ -39,15 +39,15 @@ class AppCard extends StatelessWidget {
         boxShadow: isDark
             ? [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
+                  color: Colors.black.withValues(alpha: 0.22),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
               ]
             : [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
-                  blurRadius: 10,
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+                  blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
               ],

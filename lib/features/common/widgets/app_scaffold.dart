@@ -1,8 +1,9 @@
-import 'about_app_dialog.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/services/haptic_service.dart';
 import '../../../core/theme/app_colors.dart';
+import 'about_app_dialog.dart';
 
 class NavSection {
   final String title;
@@ -38,43 +39,43 @@ class AppScaffold extends StatefulWidget {
     NavSection(
       title: 'Home',
       icon: Icons.home_outlined,
-      activeIcon: Icons.home,
+      activeIcon: Icons.home_rounded,
       routeName: '/home',
     ),
     NavSection(
       title: 'Doc Scanner',
       icon: Icons.document_scanner_outlined,
-      activeIcon: Icons.document_scanner,
+      activeIcon: Icons.document_scanner_rounded,
       routeName: '/scanner',
     ),
     NavSection(
       title: 'Image to PDF',
       icon: Icons.picture_as_pdf_outlined,
-      activeIcon: Icons.picture_as_pdf,
+      activeIcon: Icons.picture_as_pdf_rounded,
       routeName: '/image-to-pdf',
     ),
     NavSection(
       title: 'Image Tools',
       icon: Icons.photo_library_outlined,
-      activeIcon: Icons.photo_library,
+      activeIcon: Icons.photo_library_rounded,
       routeName: '/image-tools',
     ),
     NavSection(
       title: 'PDF Tools',
-      icon: Icons.build_circle_outlined,
-      activeIcon: Icons.build_circle,
+      icon: Icons.tune_outlined,
+      activeIcon: Icons.tune_rounded,
       routeName: '/pdf-tools',
     ),
     NavSection(
       title: 'History',
       icon: Icons.history_outlined,
-      activeIcon: Icons.history,
+      activeIcon: Icons.history_rounded,
       routeName: '/history',
     ),
     NavSection(
       title: 'Settings',
       icon: Icons.settings_outlined,
-      activeIcon: Icons.settings,
+      activeIcon: Icons.settings_rounded,
       routeName: '/settings',
     ),
   ];
@@ -86,7 +87,11 @@ class AppScaffold extends StatefulWidget {
 class _AppScaffoldState extends State<AppScaffold> {
   bool _isSidebarCollapsed = false;
 
-  String _getSectionTitle(BuildContext context, int index, {bool isShort = false}) {
+  String _getSectionTitle(
+    BuildContext context,
+    int index, {
+    bool isShort = false,
+  }) {
     final l10n = AppLocalizations.of(context);
     switch (index) {
       case 0:
@@ -115,81 +120,130 @@ class _AppScaffoldState extends State<AppScaffold> {
     final isDark = theme.brightness == Brightness.dark;
     final size = MediaQuery.of(context).size;
     final isDesktop = size.width >= 900;
+    final primary = theme.colorScheme.primary;
 
     if (!isDesktop) {
-      // Mobile / Compact Layout
+      // Mobile / Compact Commercial Layout
       return Scaffold(
-        appBar:
-            widget.appBar ??
+        appBar: widget.appBar ??
             AppBar(
+              titleSpacing: 0,
+              leadingWidth: 54,
               leading: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.asset(
-                    'asset/icon.png',
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(
-                      Icons.picture_as_pdf,
-                      color: AppColors.primaryBlue,
+                padding: const EdgeInsets.only(left: 14, right: 6, top: 10, bottom: 10),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: primary.withValues(alpha: isDark ? 0.16 : 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: primary.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(4),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.asset(
+                      'asset/icon.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => Icon(
+                        Icons.picture_as_pdf_rounded,
+                        size: 18,
+                        color: primary,
+                      ),
                     ),
                   ),
                 ),
               ),
-              title: Text(_getSectionTitle(context, widget.selectedIndex)),
+              title: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      _getSectionTitle(context, widget.selectedIndex),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.35,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  if (widget.selectedIndex == 1) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.30),
+                        ),
+                      ),
+                      child: const Text(
+                        'AI PRO',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.info_outline),
+                  icon: const Icon(Icons.info_outline_rounded, size: 20),
                   tooltip: l10n.aboutApp,
                   onPressed: () => AboutAppDialog.show(context),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.settings_outlined),
-                  tooltip: l10n.settings,
-                  onPressed: () => widget.onDestinationSelected(6),
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: IconButton(
+                    icon: Icon(
+                      widget.selectedIndex == 6
+                          ? Icons.settings_rounded
+                          : Icons.settings_outlined,
+                      size: 20,
+                      color: widget.selectedIndex == 6 ? primary : null,
+                    ),
+                    tooltip: l10n.settings,
+                    onPressed: () => widget.onDestinationSelected(6),
+                  ),
                 ),
               ],
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Container(
+                  height: 1,
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
+              ),
             ),
         body: IndexedStack(
           index: widget.selectedIndex,
           children: widget.children,
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: widget.selectedIndex > 5 ? 0 : widget.selectedIndex,
-          onDestinationSelected: (idx) {
+        bottomNavigationBar: _CommercialBottomNavBar(
+          selectedIndex: widget.selectedIndex,
+          isDark: isDark,
+          primaryColor: primary,
+          onSelect: (idx) {
+            HapticService.selection();
             widget.onDestinationSelected(idx);
           },
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.home_outlined),
-              selectedIcon: const Icon(Icons.home),
-              label: _getSectionTitle(context, 0, isShort: true),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.document_scanner_outlined),
-              selectedIcon: const Icon(Icons.document_scanner),
-              label: _getSectionTitle(context, 1, isShort: true),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.picture_as_pdf_outlined),
-              selectedIcon: const Icon(Icons.picture_as_pdf),
-              label: _getSectionTitle(context, 2, isShort: true),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.photo_library_outlined),
-              selectedIcon: const Icon(Icons.photo_library),
-              label: _getSectionTitle(context, 3, isShort: true),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.build_circle_outlined),
-              selectedIcon: const Icon(Icons.build_circle),
-              label: _getSectionTitle(context, 4, isShort: true),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.history_outlined),
-              selectedIcon: const Icon(Icons.history),
-              label: _getSectionTitle(context, 5, isShort: true),
-            ),
+          items: [
+            for (int i = 0; i < 6; i++)
+              _BottomNavItemData(
+                icon: AppScaffold.sections[i].icon,
+                activeIcon: AppScaffold.sections[i].activeIcon,
+                label: _getSectionTitle(context, i, isShort: true),
+              ),
           ],
         ),
         floatingActionButton: widget.floatingActionButton,
@@ -197,12 +251,11 @@ class _AppScaffoldState extends State<AppScaffold> {
     }
 
     // Desktop / Tablet Wide Layout
-    final sidebarWidth = _isSidebarCollapsed ? 76.0 : 240.0;
+    final sidebarWidth = _isSidebarCollapsed ? 76.0 : 244.0;
 
     return Scaffold(
       body: Row(
         children: [
-          // Elegant Desktop Sidebar
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             width: sidebarWidth,
@@ -218,7 +271,7 @@ class _AppScaffoldState extends State<AppScaffold> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // App Brand Header
+                // Brand Header
                 Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: _isSidebarCollapsed ? 14 : 20,
@@ -231,28 +284,21 @@ class _AppScaffoldState extends State<AppScaffold> {
                         child: Container(
                           width: 36,
                           height: 36,
-                          color: AppColors.primaryBlue.withOpacity(0.1),
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: primary.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: primary.withValues(alpha: 0.20),
+                            ),
+                          ),
                           child: Image.asset(
                             'asset/icon.png',
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    AppColors.primaryBlue,
-                                    AppColors.accentCyan,
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(
-                                Icons.picture_as_pdf_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
+                            errorBuilder: (_, _, _) => Icon(
+                              Icons.picture_as_pdf_rounded,
+                              color: primary,
+                              size: 20,
                             ),
                           ),
                         ),
@@ -266,7 +312,7 @@ class _AppScaffoldState extends State<AppScaffold> {
                               Text(
                                 l10n.appName,
                                 style: const TextStyle(
-                                  fontSize: 16,
+                                  fontSize: 15.5,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -0.3,
                                 ),
@@ -275,10 +321,10 @@ class _AppScaffoldState extends State<AppScaffold> {
                               ),
                               Text(
                                 l10n.proSuite,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: AppColors.primaryBlue,
-                                  fontWeight: FontWeight.w600,
+                                  color: primary,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -299,7 +345,7 @@ class _AppScaffoldState extends State<AppScaffold> {
                     ),
                     itemCount: AppScaffold.sections.length,
                     separatorBuilder: (_, idx) {
-                      if (idx == 3) {
+                      if (idx == 4) {
                         return const Padding(
                           padding: EdgeInsets.symmetric(vertical: 8),
                           child: Divider(height: 1),
@@ -313,23 +359,21 @@ class _AppScaffoldState extends State<AppScaffold> {
 
                       return InkWell(
                         onTap: () => widget.onDestinationSelected(index),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(11),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: _isSidebarCollapsed ? 14 : 14,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
                             vertical: 11,
                           ),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? (isDark
-                                      ? AppColors.primaryBlue.withOpacity(0.2)
-                                      : AppColors.primaryBlue.withOpacity(0.1))
+                                ? primary.withValues(alpha: isDark ? 0.18 : 0.10)
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(11),
                             border: Border.all(
                               color: isSelected
-                                  ? AppColors.primaryBlue.withOpacity(0.4)
+                                  ? primary.withValues(alpha: 0.35)
                                   : Colors.transparent,
                               width: 1,
                             ),
@@ -343,10 +387,9 @@ class _AppScaffoldState extends State<AppScaffold> {
                                 isSelected ? item.activeIcon : item.icon,
                                 size: 20,
                                 color: isSelected
-                                    ? AppColors.primaryBlue
-                                    : theme.colorScheme.onSurface.withOpacity(
-                                        0.7,
-                                      ),
+                                    ? primary
+                                    : theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.68),
                               ),
                               if (!_isSidebarCollapsed) ...[
                                 const SizedBox(width: 12),
@@ -356,10 +399,10 @@ class _AppScaffoldState extends State<AppScaffold> {
                                     style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: isSelected
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
                                       color: isSelected
-                                          ? AppColors.primaryBlue
+                                          ? primary
                                           : theme.colorScheme.onSurface,
                                     ),
                                     maxLines: 1,
@@ -370,18 +413,19 @@ class _AppScaffoldState extends State<AppScaffold> {
                                   const SizedBox(width: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 5,
+                                      horizontal: 5.5,
                                       vertical: 1.5,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(4),
+                                      color: const Color(0xFF10B981)
+                                          .withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(5),
                                     ),
                                     child: const Text(
-                                      'HD',
+                                      'AI',
                                       style: TextStyle(
                                         fontSize: 9.5,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w800,
                                         color: Color(0xFF10B981),
                                       ),
                                     ),
@@ -397,7 +441,6 @@ class _AppScaffoldState extends State<AppScaffold> {
                 ),
 
                 const Divider(height: 1),
-                // Sidebar Collapse Toggle & Footer
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Row(
@@ -419,10 +462,10 @@ class _AppScaffoldState extends State<AppScaffold> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    Icons.info_outline,
+                                    Icons.info_outline_rounded,
                                     size: 13,
                                     color: theme.colorScheme.onSurface
-                                        .withOpacity(0.5),
+                                        .withValues(alpha: 0.5),
                                   ),
                                   const SizedBox(width: 5),
                                   Expanded(
@@ -432,7 +475,7 @@ class _AppScaffoldState extends State<AppScaffold> {
                                         fontSize: 11,
                                         fontWeight: FontWeight.w500,
                                         color: theme.colorScheme.onSurface
-                                            .withOpacity(0.55),
+                                            .withValues(alpha: 0.55),
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -446,8 +489,8 @@ class _AppScaffoldState extends State<AppScaffold> {
                       IconButton(
                         icon: Icon(
                           _isSidebarCollapsed
-                              ? Icons.chevron_right
-                              : Icons.chevron_left,
+                              ? Icons.chevron_right_rounded
+                              : Icons.chevron_left_rounded,
                           size: 18,
                         ),
                         onPressed: () {
@@ -474,6 +517,135 @@ class _AppScaffoldState extends State<AppScaffold> {
         ],
       ),
       floatingActionButton: widget.floatingActionButton,
+    );
+  }
+}
+
+class _BottomNavItemData {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+
+  const _BottomNavItemData({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+  });
+}
+
+/// Strictly baseline-aligned, single-line commercial bottom navigation bar.
+/// Eliminates multi-line label wrapping and vertical icon misalignment on 6-tab mobile views.
+class _CommercialBottomNavBar extends StatelessWidget {
+  final int selectedIndex;
+  final bool isDark;
+  final Color primaryColor;
+  final ValueChanged<int> onSelect;
+  final List<_BottomNavItemData> items;
+
+  const _CommercialBottomNavBar({
+    required this.selectedIndex,
+    required this.isDark,
+    required this.primaryColor,
+    required this.onSelect,
+    required this.items,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaceColor = isDark ? AppColors.darkSurface : Colors.white;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final inactiveColor =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        border: Border(top: BorderSide(color: borderColor, width: 1)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, -3),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: List.generate(items.length, (idx) {
+                final item = items[idx];
+                final isSelected = selectedIndex == idx;
+
+                return Expanded(
+                  child: InkWell(
+                    onTap: () => onSelect(idx),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 2,
+                        vertical: 6,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          // Fixed 28px height pill container guarantees identical horizontal icon baseline
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutCubic,
+                            height: 28,
+                            width: isSelected ? 46 : 32,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? primaryColor.withValues(
+                                      alpha: isDark ? 0.22 : 0.12,
+                                    )
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              isSelected ? item.activeIcon : item.icon,
+                              size: 20,
+                              color: isSelected ? primaryColor : inactiveColor,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          // Fixed 14px single-line label box prevents wrapping on compact 360px screens
+                          SizedBox(
+                            height: 14,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                item.label,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  letterSpacing: -0.15,
+                                  color: isSelected
+                                      ? primaryColor
+                                      : inactiveColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

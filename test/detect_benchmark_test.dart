@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
 import 'package:image_to_pdf/features/document_scanner/domain/services/document_scanner_service.dart';
 
 void main() {

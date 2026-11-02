@@ -9,8 +9,6 @@ import '../../common/widgets/drop_target_zone.dart';
 import '../../common/widgets/metric_badge.dart';
 import '../../history/data/history_repository.dart';
 import '../../settings/data/settings_controller.dart';
-import '../../document_scanner/domain/services/document_scanner_service.dart';
-import '../../document_scanner/presentation/document_scanner_dialog.dart';
 
 class DashboardScreen extends ConsumerWidget {
   final void Function(int tabIndex, {int subTab}) onNavigate;
@@ -366,12 +364,15 @@ class DashboardScreen extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Recent Conversions',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onSurface,
+                Flexible(
+                  child: Text(
+                    'Recent Conversions',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (history.isNotEmpty)
@@ -545,11 +546,14 @@ class DashboardScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Processed Total:',
-                style: TextStyle(
-                  color: theme.colorScheme.onSurface.withOpacity(0.65),
-                  fontSize: 13,
+              Flexible(
+                child: Text(
+                  'Processed Total:',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurface.withOpacity(0.65),
+                    fontSize: 13,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               Text(
@@ -565,11 +569,14 @@ class DashboardScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Saved Data Space:',
-                style: TextStyle(
-                  color: theme.colorScheme.onSurface.withOpacity(0.65),
-                  fontSize: 13,
+              Flexible(
+                child: Text(
+                  'Saved Data Space:',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurface.withOpacity(0.65),
+                    fontSize: 13,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               Text(

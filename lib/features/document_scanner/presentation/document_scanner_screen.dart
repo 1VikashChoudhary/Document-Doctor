@@ -1,5 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +19,9 @@ import '../../settings/data/settings_controller.dart';
 import '../domain/models/document_quad_corners.dart';
 import '../domain/models/scanned_document_page.dart';
 import '../domain/services/document_scanner_service.dart';
+import 'smart_camera_scanner_screen.dart';
+
+enum _StudioCanvasMode { adjustEdges, enhancedPreview }
 
 class DocumentScannerScreen extends ConsumerStatefulWidget {
   final void Function(int tabIndex, {int subTab})? onNavigate;
@@ -28,37 +34,107 @@ class DocumentScannerScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<DocumentScannerScreen> createState() => _DocumentScannerScreenState();
+  ConsumerState<DocumentScannerScreen> createState() =>
+      _DocumentScannerScreenState();
 }
 
 class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   final List<ScannedDocumentPage> _pages = [];
+  final Map<String, bool> _pageDetectedMap = {};
+  final Map<String, double> _pageConfidenceMap = {};
+
+  // LRU cache of live perspective-flattened + filtered previews
+  final Map<String, Uint8List> _previewCache = {};
+  bool _isRenderingPreview = false;
+  int _previewJobToken = 0;
+
   int _activePageIndex = 0;
+  _StudioCanvasMode _canvasMode = _StudioCanvasMode.adjustEdges;
 
   bool _isAutoDetecting = false;
   bool _isProcessingExport = false;
-  int? _activeCornerIndex; // 0 = TL, 1 = TR, 2 = BR, 3 = BL
+  bool _isDraggingFiles = false;
+
+  /// 0..3 = corners (TL, TR, BR, BL), 4..7 = mid-edges (Top, Right, Bottom, Left)
+  int? _activeHandleIndex;
+  Offset? _lastPanNorm;
 
   DocumentPageExportFormat _selectedPageFormat = DocumentPageExportFormat.a4;
-  bool _exportAsPdf = false; // Default to Image (JPG) as requested
+  bool _exportAsPdf = false; // Default to JPG, with 1-tap toggle right in bottom dock
 
   ScannedDocumentPage? get _currentPage =>
       _pages.isNotEmpty && _activePageIndex < _pages.length
           ? _pages[_activePageIndex]
           : null;
 
+  String _previewKeyFor(ScannedDocumentPage p) =>
+      '${p.id}_${p.corners.hashCode}_${p.rotationDegrees}_${p.filter.name}';
+
   // ---------------------------------------------------------------------------
-  // Camera & Gallery Scanning Workflow
+  // Camera & Gallery Scanning Workflows
   // ---------------------------------------------------------------------------
 
-  /// Launches live native camera scanner (Google ML Kit on Android with auto-capture & edge tracking)
-  /// or falls back to camera capture on Desktop.
-  Future<void> _startSmartCameraScan() async {
+  Future<void> _startSmartCameraScan({
+    ScannerCapturePreset preset = ScannerCapturePreset.multiPageDoc,
+  }) async {
     HapticService.selection();
+
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      if (preset == ScannerCapturePreset.receipt) {
+        _selectedPageFormat = DocumentPageExportFormat.auto;
+      }
+
+      final captured = await Navigator.of(context).push<List<SmartCameraCapturedPage>>(
+        PageRouteBuilder(
+          fullscreenDialog: true,
+          transitionDuration: const Duration(milliseconds: 240),
+          pageBuilder: (ctx, anim, _) => FadeTransition(
+            opacity: anim,
+            child: SmartCameraScannerScreen(initialPreset: preset),
+          ),
+        ),
+      );
+
+      if (captured != null && captured.isNotEmpty && mounted) {
+        final newPages = <ScannedDocumentPage>[];
+        for (int i = 0; i < captured.length; i++) {
+          final item = captured[i];
+          final id = '${DateTime.now().microsecondsSinceEpoch}_$i';
+          _pageDetectedMap[id] = item.wasDetected;
+          _pageConfidenceMap[id] = item.confidence;
+          newPages.add(
+            ScannedDocumentPage(
+              id: id,
+              originalImagePath: item.imagePath,
+              corners: item.corners,
+              filter: item.suggestedFilter,
+              originalWidth: item.imageWidth,
+              originalHeight: item.imageHeight,
+            ),
+          );
+        }
+
+        setState(() {
+          _pages.addAll(newPages);
+          _activePageIndex = _pages.length - newPages.length;
+          if (_pages.length > 1) {
+            _exportAsPdf = true;
+          }
+        });
+        HapticService.success();
+        _ensurePreviewRendered();
+      }
+      return;
+    }
+
+    // Desktop fallback
     try {
       final capturedPaths = await DocumentScannerService.captureLiveDocuments();
       if (capturedPaths.isNotEmpty && mounted) {
-        await _addImages(capturedPaths);
+        await _addImages(
+          capturedPaths,
+          defaultFilter: preset.defaultFilter,
+        );
       }
     } catch (e) {
       debugPrint('Error starting camera scan: $e');
@@ -74,26 +150,36 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   }
 
   Future<void> _pickFromGallery() async {
+    HapticService.selection();
     final paths = await FileService.pickImages();
     if (paths.isNotEmpty && mounted) {
       await _addImages(paths);
     }
   }
 
-  Future<void> _addImages(List<String> paths) async {
+  Future<void> _addImages(
+    List<String> paths, {
+    DocumentScanFilter defaultFilter = DocumentScanFilter.magicColor,
+  }) async {
+    final validPaths = paths.where((p) => File(p).existsSync()).toList();
+    if (validPaths.isEmpty) return;
+
     setState(() => _isAutoDetecting = true);
     HapticService.selection();
 
     final List<ScannedDocumentPage> newPages = [];
-    for (int i = 0; i < paths.length; i++) {
-      final path = paths[i];
+    for (int i = 0; i < validPaths.length; i++) {
+      final path = validPaths[i];
       final docInfo = await DocumentScannerService.autoDetectDocument(path);
+      final id = '${DateTime.now().microsecondsSinceEpoch}_$i';
+      _pageDetectedMap[id] = docInfo.wasDetected;
+      _pageConfidenceMap[id] = docInfo.confidence;
       newPages.add(
         ScannedDocumentPage(
-          id: '${DateTime.now().microsecondsSinceEpoch}_$i',
+          id: id,
           originalImagePath: path,
           corners: docInfo.corners,
-          filter: DocumentScanFilter.magicColor,
+          filter: defaultFilter,
           originalWidth: docInfo.imageWidth,
           originalHeight: docInfo.imageHeight,
         ),
@@ -105,8 +191,12 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
         _pages.addAll(newPages);
         _activePageIndex = _pages.length - newPages.length;
         _isAutoDetecting = false;
+        if (_pages.length > 1) {
+          _exportAsPdf = true;
+        }
       });
       HapticService.success();
+      _ensurePreviewRendered();
     }
   }
 
@@ -117,223 +207,94 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     setState(() => _isAutoDetecting = true);
     HapticService.selection();
 
-    final docInfo = await DocumentScannerService.autoDetectDocument(page.originalImagePath);
-    if (mounted) {
-      setState(() {
-        _pages[_activePageIndex] = page.copyWith(
-          corners: docInfo.corners,
-          originalWidth: docInfo.imageWidth > 0 ? docInfo.imageWidth : page.originalWidth,
-          originalHeight: docInfo.imageHeight > 0 ? docInfo.imageHeight : page.originalHeight,
-        );
-        _isAutoDetecting = false;
-      });
-      HapticService.success();
+    final docInfo = await DocumentScannerService.autoDetectDocument(
+      page.originalImagePath,
+    );
+
+    if (!mounted) return;
+
+    // Rotate detected corners to match current page rotation if rotated
+    DocumentQuadCorners adjusted = docInfo.corners;
+    final turns = (page.rotationDegrees ~/ 90) % 4;
+    for (int t = 0; t < turns; t++) {
+      adjusted = adjusted.rotate90Clockwise();
     }
+
+    setState(() {
+      _pageDetectedMap[page.id] = docInfo.wasDetected;
+      _pageConfidenceMap[page.id] = docInfo.confidence;
+      _pages[_activePageIndex] = page.copyWith(
+        corners: adjusted,
+        originalWidth:
+            docInfo.imageWidth > 0 ? docInfo.imageWidth : page.originalWidth,
+        originalHeight:
+            docInfo.imageHeight > 0 ? docInfo.imageHeight : page.originalHeight,
+      );
+      _isAutoDetecting = false;
+    });
+
+    if (docInfo.wasDetected) {
+      HapticService.success();
+    } else {
+      HapticService.light();
+    }
+    _ensurePreviewRendered();
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(milliseconds: 1600),
+          content: Row(
+            children: [
+              Icon(
+                docInfo.wasDetected
+                    ? Icons.auto_awesome_rounded
+                    : Icons.crop_free_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  docInfo.wasDetected
+                      ? 'Snapped to paper edges (${(docInfo.confidence * 100).round()}% confidence)'
+                      : 'Low border contrast — drag corner pins to fine-tune',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: docInfo.wasDetected
+              ? const Color(0xFF059669)
+              : const Color(0xFF334155),
+        ),
+      );
   }
 
   void _snapCurrentToFullBounds() {
     final page = _currentPage;
     if (page == null) return;
     setState(() {
-      _pages[_activePageIndex] = page.copyWith(corners: DocumentQuadCorners.fullBounds);
+      _pages[_activePageIndex] =
+          page.copyWith(corners: DocumentQuadCorners.fullBounds);
     });
     HapticService.selection();
+    _ensurePreviewRendered();
   }
 
-  void _resetCurrentToInset() {
+  void _rotateCurrent90() {
     final page = _currentPage;
     if (page == null) return;
+    final newAngle = (page.rotationDegrees + 90) % 360;
     setState(() {
-      _pages[_activePageIndex] = page.copyWith(corners: DocumentQuadCorners.defaultInset);
+      _pages[_activePageIndex] = page.copyWith(
+        rotationDegrees: newAngle,
+        corners: page.corners.rotate90Clockwise(),
+      );
     });
     HapticService.selection();
-  }
-
-  Future<void> _showDeskewPreviewDialog() async {
-    final page = _currentPage;
-    if (page == null) return;
-
-    HapticService.selection();
-
-    // Show a loading dialog
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: Color(0xFF10B981),
-                  ),
-                ),
-                SizedBox(width: 16),
-                Text('Rendering Deskew Preview...', style: TextStyle(fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    try {
-      final tempDir = Directory.systemTemp.createTempSync('deskew_preview_');
-      final previewPath = '${tempDir.path}/preview_page_${_activePageIndex + 1}.jpg';
-
-      final res = await DocumentScannerService.scanAndEnhanceDocument(
-        DocumentScannerParams(
-          inputPath: page.originalImagePath,
-          outputPath: previewPath,
-          topLeft: page.corners.topLeft,
-          topRight: page.corners.topRight,
-          bottomRight: page.corners.bottomRight,
-          bottomLeft: page.corners.bottomLeft,
-          filter: page.filter,
-          exportAsPdf: false,
-          rotationDegrees: page.rotationDegrees,
-        ),
-      );
-
-      if (mounted) Navigator.of(context, rootNavigator: true).pop();
-
-      if (!res.isSuccess || !File(res.outputPath).existsSync()) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to generate preview: ${res.errorMessage}')),
-          );
-        }
-        return;
-      }
-
-      if (!mounted) return;
-
-      final isDark = Theme.of(context).brightness == Brightness.dark;
-
-      await showDialog(
-        context: context,
-        builder: (ctx) {
-          return Dialog(
-            backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 10, 8),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.document_scanner_rounded, color: Color(0xFF10B981), size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Flattened Deskew Preview (Page ${_activePageIndex + 1})',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                Flexible(
-                  child: Container(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(ctx).size.height * 0.65,
-                    ),
-                    child: InteractiveViewer(
-                      minScale: 0.8,
-                      maxScale: 4.0,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: Image.file(
-                              File(res.outputPath),
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(page.filter.icon, size: 14, color: const Color(0xFF10B981)),
-                            const SizedBox(width: 6),
-                            Text(
-                              page.filter.label,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF10B981),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Spacer(),
-                      ElevatedButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF10B981),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        child: const Text('Looks Good'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      );
-    } catch (e) {
-      if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error generating deskew preview: $e')),
-        );
-      }
-    }
-  }
-
-  void _rotateCurrent(int deltaDegrees) {
-    final page = _currentPage;
-    if (page == null) return;
-    final newAngle = (page.rotationDegrees + deltaDegrees) % 360;
-    setState(() {
-      _pages[_activePageIndex] = page.copyWith(rotationDegrees: newAngle);
-    });
-    HapticService.selection();
+    _ensurePreviewRendered();
   }
 
   void _setFilter(DocumentScanFilter filter, {bool applyToAll = false}) {
@@ -344,29 +305,75 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
           _pages[i] = _pages[i].copyWith(filter: filter);
         }
       } else {
-        _pages[_activePageIndex] = _pages[_activePageIndex].copyWith(filter: filter);
+        _pages[_activePageIndex] =
+            _pages[_activePageIndex].copyWith(filter: filter);
       }
     });
     HapticService.selection();
+    _ensurePreviewRendered();
   }
 
   void _removePage(int index) {
     if (index < 0 || index >= _pages.length) return;
     setState(() {
-      _pages.removeAt(index);
+      final removed = _pages.removeAt(index);
+      _pageDetectedMap.remove(removed.id);
+      _pageConfidenceMap.remove(removed.id);
       if (_activePageIndex >= _pages.length) {
         _activePageIndex = math.max(0, _pages.length - 1);
       }
     });
     HapticService.selection();
+    if (_pages.isNotEmpty) _ensurePreviewRendered();
   }
 
   void _clearSession() {
     setState(() {
       _pages.clear();
+      _pageDetectedMap.clear();
+      _pageConfidenceMap.clear();
+      _previewCache.clear();
       _activePageIndex = 0;
+      _canvasMode = _StudioCanvasMode.adjustEdges;
     });
     HapticService.selection();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Background Live Flattened Preview Renderer
+  // ---------------------------------------------------------------------------
+
+  Future<void> _ensurePreviewRendered() async {
+    final page = _currentPage;
+    if (page == null) return;
+    final key = _previewKeyFor(page);
+    if (_previewCache.containsKey(key)) return;
+
+    final token = ++_previewJobToken;
+    if (_canvasMode == _StudioCanvasMode.enhancedPreview && mounted) {
+      setState(() => _isRenderingPreview = true);
+    }
+
+    final bytes = await DocumentScannerService.renderLiveDeskewPreview(
+      LivePreviewRenderParams(
+        inputPath: page.originalImagePath,
+        corners: page.corners,
+        filter: page.filter,
+        rotationDegrees: page.rotationDegrees,
+        maxDimension: 1200,
+      ),
+    );
+
+    if (!mounted) return;
+    if (bytes != null) {
+      if (_previewCache.length > 16) {
+        _previewCache.remove(_previewCache.keys.first);
+      }
+      _previewCache[key] = bytes;
+    }
+    if (token == _previewJobToken) {
+      setState(() => _isRenderingPreview = false);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -390,7 +397,8 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
       final fileName = 'DocScan_${_pages.length}p_$timestamp';
       final finalPath = FileUtils.getSafeUniquePath(outDir, fileName, ext);
 
-      final result = await DocumentScannerService.batchProcessMultiPageDocument(
+      final result =
+          await DocumentScannerService.batchProcessMultiPageDocument(
         BatchDocumentScanParams(
           pages: _pages,
           outputPath: finalPath,
@@ -406,29 +414,38 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
         if (result.isSuccess) {
           final inBytes = _pages.fold<int>(
             0,
-            (s, p) => s + (File(p.originalImagePath).existsSync() ? File(p.originalImagePath).lengthSync() : 0),
+            (s, p) =>
+                s +
+                (File(p.originalImagePath).existsSync()
+                    ? File(p.originalImagePath).lengthSync()
+                    : 0),
           );
-          final outBytes = File(result.outputPath).existsSync() ? File(result.outputPath).lengthSync() : 0;
+          final outBytes = File(result.outputPath).existsSync()
+              ? File(result.outputPath).lengthSync()
+              : 0;
           await ref.read(historyListProvider.notifier).addEntry(
-            HistoryEntry(
-              id: timestamp.toString(),
-              operationType: 'Smart Document Scanner',
-              inputFiles: _pages.map((p) => p.originalImagePath).toList(),
-              outputFile: result.outputPath,
-              inputTotalBytes: inBytes,
-              outputBytes: outBytes,
-              timestamp: DateTime.now(),
-              duration: result.duration,
-              isSuccess: true,
-            ),
-          );
+                HistoryEntry(
+                  id: timestamp.toString(),
+                  operationType: 'Smart Document Scanner',
+                  inputFiles:
+                      _pages.map((p) => p.originalImagePath).toList(),
+                  outputFile: result.outputPath,
+                  inputTotalBytes: inBytes,
+                  outputBytes: outBytes,
+                  timestamp: DateTime.now(),
+                  duration: result.duration,
+                  isSuccess: true,
+                ),
+              );
 
           HapticService.success();
           _showExportSuccessDialog(result);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(result.errorMessage ?? 'Error exporting scanned document'),
+              content: Text(
+                result.errorMessage ?? 'Error exporting scanned document',
+              ),
               backgroundColor: AppColors.errorRed,
             ),
           );
@@ -454,7 +471,8 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     HapticService.selection();
 
     try {
-      final tempDir = Directory.systemTemp.createTempSync('scanned_pdf_bridge_');
+      final tempDir =
+          Directory.systemTemp.createTempSync('scanned_pdf_bridge_');
       final List<String> rectifiedImagePaths = [];
 
       for (int i = 0; i < _pages.length; i++) {
@@ -481,12 +499,8 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
       if (mounted) {
         setState(() => _isProcessingExport = false);
         if (rectifiedImagePaths.isNotEmpty) {
-          if (widget.onSendToPdf != null) {
-            widget.onSendToPdf!(rectifiedImagePaths);
-          }
-          if (widget.onNavigate != null) {
-            widget.onNavigate!(2); // Switch to Image to PDF tab
-          }
+          widget.onSendToPdf?.call(rectifiedImagePaths);
+          widget.onNavigate?.call(2);
           HapticService.success();
         }
       }
@@ -504,7 +518,7 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Build Methods
+  // Build Entry
   // ---------------------------------------------------------------------------
 
   @override
@@ -513,241 +527,604 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     final isDesktop = size.width >= 900;
 
     if (_pages.isEmpty) {
-      return _buildEmptyState(context, isDesktop);
+      return _buildCommercialLandingHub(context, isDesktop);
     }
 
     return _buildActiveStudio(context, isDesktop);
   }
 
   // ---------------------------------------------------------------------------
-  // Empty State View (Aesthetic & Premium Hero)
+  // Commercial Scanner Landing Hub (Empty State)
   // ---------------------------------------------------------------------------
 
-  Widget _buildEmptyState(BuildContext context, bool isDesktop) {
+  Widget _buildCommercialLandingHub(BuildContext context, bool isDesktop) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? 48 : 20,
-        vertical: isDesktop ? 40 : 24,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 780),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const SizedBox(height: 12),
-              // Glowing Scanner Hero Badge
-              Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF10B981), Color(0xFF06B6D4)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.35),
-                      blurRadius: 28,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.document_scanner_rounded,
-                  size: 48,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Smart Document Scanner',
-                style: TextStyle(
-                  fontSize: isDesktop ? 28 : 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                  color: theme.colorScheme.onSurface,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Auto-detects paper boundaries and captures automatically when steady. Deskews perspective, whitens paper & compiles multi-page PDFs.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: isDesktop ? 14.5 : 13,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.70),
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 32),
-
-              // Action Buttons
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 16,
-                runSpacing: 14,
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: _startSmartCameraScan,
-                    icon: const Icon(Icons.camera_alt_rounded, size: 20),
-                    label: const Text('Smart Camera Scan (Auto-Capture)'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF10B981),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 26,
-                        vertical: 16,
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      elevation: 4,
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _pickFromGallery,
-                    icon: const Icon(Icons.photo_library_outlined, size: 20),
-                    label: const Text('Browse Images / Pages'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 16,
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      side: BorderSide(
-                        color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                        width: 1.5,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 36),
-
-              // Feature Highlights List / Grid
-              if (isDesktop)
-                GridView.count(
-                  crossAxisCount: 3,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: 1.5,
-                  children: const [
-                    _ScannerFeatureCard(
-                      icon: Icons.auto_awesome_rounded,
-                      title: 'Smart Edge Detection',
-                      description:
-                          'Instant contour boundary detection snaps to paper edges automatically.',
-                      color: Color(0xFF10B981),
-                    ),
-                    _ScannerFeatureCard(
-                      icon: Icons.auto_fix_high_rounded,
-                      title: 'Magic Color Whitening',
-                      description:
-                          'CamScanner-style paper whitening removes shadows and wrinkles while boosting ink.',
-                      color: AppColors.accentCyan,
-                    ),
-                    _ScannerFeatureCard(
-                      icon: Icons.dynamic_feed_rounded,
-                      title: 'Multi-Page Batch Scan',
-                      description:
-                          'Scan and compile multiple document pages into unified multi-page PDF documents.',
-                      color: AppColors.primaryBlue,
-                    ),
-                  ],
-                )
-              else
-                const Column(
+    return DropTarget(
+      onDragEntered: (_) => setState(() => _isDraggingFiles = true),
+      onDragExited: (_) => setState(() => _isDraggingFiles = false),
+      onDragDone: (details) {
+        setState(() => _isDraggingFiles = false);
+        final paths = details.files
+            .map((f) => f.path)
+            .where((p) => p.isNotEmpty && FileUtils.isImageFile(p))
+            .toList();
+        if (paths.isNotEmpty) _addImages(paths);
+      },
+      child: Stack(
+        children: [
+          SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop ? 36 : 16,
+              vertical: isDesktop ? 28 : 16,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 920),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _ScannerFeatureCard(
-                      icon: Icons.auto_awesome_rounded,
-                      title: 'Smart Edge Detection',
-                      description:
-                          'Live contour detection automatically tracks and snaps to paper edges.',
-                      color: Color(0xFF10B981),
+                    // 1. Flagship Obsidian Viewfinder Hero Studio Card
+                    _buildHeroScannerCard(context, isDesktop),
+
+                    const SizedBox(height: 22),
+
+                    // 2. Quick Capture Workflow Modes
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'Quick Capture Modes',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'AUTO-SHUTTER',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(height: 12),
-                    _ScannerFeatureCard(
-                      icon: Icons.auto_fix_high_rounded,
-                      title: 'Magic Color Whitening',
-                      description:
-                          'CamScanner-style paper whitening eliminates shadows and wrinkles while boosting text ink.',
-                      color: AppColors.accentCyan,
+                    const SizedBox(height: 10),
+                    _buildWorkflowPresetsGrid(context, isDesktop, isDark),
+
+                    const SizedBox(height: 22),
+
+                    // 3. Studio Processing Capabilities
+                    Text(
+                      'Studio Imaging Engine',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                        color: theme.colorScheme.onSurface,
+                      ),
                     ),
-                    SizedBox(height: 12),
-                    _ScannerFeatureCard(
-                      icon: Icons.dynamic_feed_rounded,
-                      title: 'Multi-Page Batch Scan',
-                      description:
-                          'Scan multiple pages seamlessly and export as single PDF or ZIP image set.',
-                      color: AppColors.primaryBlue,
+                    const SizedBox(height: 10),
+                    if (isDesktop)
+                      const Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _ScannerFeatureCard(
+                              icon: Icons.auto_awesome_rounded,
+                              title: 'Smart Edge Detection',
+                              description:
+                                  'Hough + RANSAC boundary tracking locks onto skewed paper edges automatically.',
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: _ScannerFeatureCard(
+                              icon: Icons.auto_fix_high_rounded,
+                              title: 'Magic Color Whitening',
+                              description:
+                                  'Adaptive illumination division removes shadows and warm casts while sharpening ink.',
+                              color: AppColors.primaryBlue,
+                            ),
+                          ),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: _ScannerFeatureCard(
+                              icon: Icons.dynamic_feed_rounded,
+                              title: 'Multi-Page Batch Scan',
+                              description:
+                                  'Continuous hands-free capture compiles print-ready 300-DPI PDFs or JPG sets.',
+                              color: AppColors.accentCyan,
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      const Column(
+                        children: [
+                          _ScannerFeatureCard(
+                            icon: Icons.auto_awesome_rounded,
+                            title: 'Smart Edge Detection',
+                            description:
+                                'Hough + RANSAC boundary tracking locks onto skewed paper edges automatically.',
+                            color: Color(0xFF10B981),
+                          ),
+                          SizedBox(height: 10),
+                          _ScannerFeatureCard(
+                            icon: Icons.auto_fix_high_rounded,
+                            title: 'Magic Color Whitening',
+                            description:
+                                'Adaptive illumination division removes shadows and warm casts while sharpening ink.',
+                            color: AppColors.primaryBlue,
+                          ),
+                          SizedBox(height: 10),
+                          _ScannerFeatureCard(
+                            icon: Icons.dynamic_feed_rounded,
+                            title: 'Multi-Page Batch Scan',
+                            description:
+                                'Continuous hands-free capture compiles print-ready 300-DPI PDFs or JPG sets.',
+                            color: AppColors.accentCyan,
+                          ),
+                        ],
+                      ),
+                    const SizedBox(height: 12),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          if (_isAutoDetecting)
+            Container(
+              color: Colors.black.withValues(alpha: 0.45),
+              child: Center(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.darkSurface : Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                      SizedBox(width: 14),
+                      Text(
+                        'Detecting paper boundaries...',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeroScannerCard(BuildContext context, bool isDesktop) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFF0B1120),
+            Color(0xFF131E33),
+            Color(0xFF0F252E),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: _isDraggingFiles
+              ? const Color(0xFF10B981)
+              : Colors.white.withValues(alpha: 0.10),
+          width: _isDraggingFiles ? 2 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.22),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: CustomPaint(
+          painter: _HeroGridBackdropPainter(),
+          child: Padding(
+            padding: EdgeInsets.all(isDesktop ? 32 : 22),
+            child: Column(
+              crossAxisAlignment:
+                  isDesktop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              children: [
+                // Top Status Row: Live Auto-Capture Pill + 100% Offline Badge
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: isDesktop
+                      ? WrapAlignment.start
+                      : WrapAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.40),
+                        ),
+                      ),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.hdr_auto_rounded,
+                              size: 13.5,
+                              color: Color(0xFF34D399),
+                            ),
+                            SizedBox(width: 5),
+                            Text(
+                              'HANDS-FREE AUTO-CAPTURE',
+                              style: TextStyle(
+                                color: Color(0xFF6EE7B7),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.07),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.12),
+                        ),
+                      ),
+                      child: const Text(
+                        '300 DPI • 100% OFFLINE',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-            ],
+
+                const SizedBox(height: 18),
+
+                // Main Hero Row (Icon Viewfinder Graphic + Title & Subtitle)
+                Row(
+                  mainAxisAlignment: isDesktop
+                      ? MainAxisAlignment.start
+                      : MainAxisAlignment.center,
+                  children: [
+                    // Precision Viewfinder Emblem
+                    Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF10B981), Color(0xFF059669)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF10B981)
+                                .withValues(alpha: 0.35),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.document_scanner_rounded,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Smart Document Scanner',
+                            style: TextStyle(
+                              fontSize: isDesktop ? 26 : 20.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Live boundary detection locks onto paper edges and captures automatically when steady.',
+                            style: TextStyle(
+                              fontSize: isDesktop ? 13.5 : 12.5,
+                              color: Colors.white.withValues(alpha: 0.72),
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 22),
+
+                // Symmetrical Commercial Action Buttons (Zero color clash, matched proportions)
+                if (isDesktop)
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: _buildPrimaryScanButton(),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: _buildSecondaryBrowseButton(),
+                      ),
+                    ],
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildPrimaryScanButton(),
+                      const SizedBox(height: 10),
+                      _buildSecondaryBrowseButton(),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Active Scanning Studio View (Sleek Edge-to-Edge Workbench)
-  // ---------------------------------------------------------------------------
+  Widget _buildPrimaryScanButton() {
+    return ElevatedButton.icon(
+      onPressed: () => _startSmartCameraScan(),
+      icon: const Icon(Icons.camera_enhance_rounded, size: 20),
+      label: const FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text('Smart Camera Scan (Auto-Capture)'),
+      ),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF10B981),
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        elevation: 0,
+        textStyle: const TextStyle(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.1,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+        ),
+      ),
+    );
+  }
 
-  Widget _buildActiveStudio(BuildContext context, bool isDesktop) {
+  Widget _buildSecondaryBrowseButton() {
+    return OutlinedButton.icon(
+      onPressed: _pickFromGallery,
+      icon: const Icon(Icons.photo_library_outlined, size: 19),
+      label: const Text('Browse Images / Pages'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        backgroundColor: Colors.white.withValues(alpha: 0.07),
+        side: BorderSide(
+          color: Colors.white.withValues(alpha: 0.20),
+          width: 1.2,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        textStyle: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.1,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWorkflowPresetsGrid(
+    BuildContext context,
+    bool isDesktop,
+    bool isDark,
+  ) {
+    final presets = [
+      (
+        preset: ScannerCapturePreset.multiPageDoc,
+        title: 'A4 Document',
+        tag: 'Batch • Magic Color',
+        accent: const Color(0xFF10B981),
+      ),
+      (
+        preset: ScannerCapturePreset.receipt,
+        title: 'Receipt / Invoice',
+        tag: '1-Page • Crisp B&W',
+        accent: AppColors.primaryBlue,
+      ),
+      (
+        preset: ScannerCapturePreset.idCard,
+        title: 'ID / Passport',
+        tag: 'Sharp Card • Color',
+        accent: AppColors.accentCyan,
+      ),
+      (
+        preset: ScannerCapturePreset.bookNotes,
+        title: 'Book / Notes',
+        tag: 'Batch • Grayscale',
+        accent: AppColors.warningOrange,
+      ),
+    ];
+
+    if (isDesktop) {
+      return Row(
+        children: [
+          for (int i = 0; i < presets.length; i++) ...[
+            if (i > 0) const SizedBox(width: 12),
+            Expanded(
+              child: _PresetModeTile(
+                icon: presets[i].preset.icon,
+                title: presets[i].title,
+                subtitle: presets[i].tag,
+                accent: presets[i].accent,
+                onTap: () =>
+                    _startSmartCameraScan(preset: presets[i].preset),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+
     return Column(
       children: [
-        // Minimal Floating Studio Header (No second AppBar!)
-        _buildStudioHeader(context),
-
-        // Main Document Workbench
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              isDesktop ? 24 : 10,
-              6,
-              isDesktop ? 24 : 10,
-              6,
+        Row(
+          children: [
+            Expanded(
+              child: _PresetModeTile(
+                icon: presets[0].preset.icon,
+                title: presets[0].title,
+                subtitle: presets[0].tag,
+                accent: presets[0].accent,
+                onTap: () =>
+                    _startSmartCameraScan(preset: presets[0].preset),
+              ),
             ),
-            child: _buildQuadCanvas(context),
-          ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _PresetModeTile(
+                icon: presets[1].preset.icon,
+                title: presets[1].title,
+                subtitle: presets[1].tag,
+                accent: presets[1].accent,
+                onTap: () =>
+                    _startSmartCameraScan(preset: presets[1].preset),
+              ),
+            ),
+          ],
         ),
-
-        // Sleek Bottom Control Bar
-        _buildBottomToolbar(context, isDesktop),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _PresetModeTile(
+                icon: presets[2].preset.icon,
+                title: presets[2].title,
+                subtitle: presets[2].tag,
+                accent: presets[2].accent,
+                onTap: () =>
+                    _startSmartCameraScan(preset: presets[2].preset),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _PresetModeTile(
+                icon: presets[3].preset.icon,
+                title: presets[3].title,
+                subtitle: presets[3].tag,
+                accent: presets[3].accent,
+                onTap: () =>
+                    _startSmartCameraScan(preset: presets[3].preset),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
 
   // ---------------------------------------------------------------------------
-  // Minimal Floating Studio Header
+  // Active Document Workbench Studio
   // ---------------------------------------------------------------------------
+
+  Widget _buildActiveStudio(BuildContext context, bool isDesktop) {
+    return Column(
+      children: [
+        _buildStudioHeader(context),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              isDesktop ? 20 : 10,
+              8,
+              isDesktop ? 20 : 10,
+              8,
+            ),
+            child: _canvasMode == _StudioCanvasMode.adjustEdges
+                ? _buildQuadCanvas(context)
+                : _buildEnhancedPreviewCanvas(context),
+          ),
+        ),
+        _buildBottomToolbar(context, isDesktop),
+      ],
+    );
+  }
 
   Widget _buildStudioHeader(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final page = _currentPage!;
+    final wasDetected = _pageDetectedMap[page.id] ?? false;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
         border: Border(
@@ -759,30 +1136,32 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
       ),
       child: Row(
         children: [
-          // Page Count Pill
+          // Page Counter Badge
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(16),
+              color: const Color(0xFF10B981).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                color: const Color(0xFF10B981).withValues(alpha: 0.28),
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.document_scanner_rounded,
-                  color: Color(0xFF10B981),
-                  size: 15,
+                Icon(
+                  wasDetected
+                      ? Icons.auto_awesome_rounded
+                      : Icons.document_scanner_rounded,
+                  color: const Color(0xFF10B981),
+                  size: 13.5,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Text(
-                  'Page ${_activePageIndex + 1} of ${_pages.length}',
+                  '${_activePageIndex + 1} / ${_pages.length}',
                   style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
                     color: Color(0xFF10B981),
                   ),
                 ),
@@ -790,48 +1169,64 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
             ),
           ),
 
-          const Spacer(),
+          const SizedBox(width: 8),
 
-          // Toolbar Action Icons with generous spacing
-          if (_isAutoDetecting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10),
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Color(0xFF10B981),
+          // Instant 2-Mode Segmented Switch: [ Adjust Edges | Enhanced Page ]
+          Expanded(
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? AppColors.darkSurfaceSecondary
+                      : AppColors.lightSurfaceSecondary,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ModeSwitchPill(
+                      icon: Icons.crop_rounded,
+                      label: 'Edges',
+                      selected: _canvasMode == _StudioCanvasMode.adjustEdges,
+                      isDark: isDark,
+                      onTap: () {
+                        HapticService.selection();
+                        setState(
+                          () => _canvasMode = _StudioCanvasMode.adjustEdges,
+                        );
+                      },
+                    ),
+                    _ModeSwitchPill(
+                      icon: Icons.auto_fix_high_rounded,
+                      label: 'Enhanced',
+                      selected:
+                          _canvasMode == _StudioCanvasMode.enhancedPreview,
+                      isDark: isDark,
+                      onTap: () {
+                        HapticService.selection();
+                        setState(
+                          () => _canvasMode = _StudioCanvasMode.enhancedPreview,
+                        );
+                        _ensurePreviewRendered();
+                      },
+                    ),
+                  ],
                 ),
               ),
-            )
-          else
-            _ToolbarIconButton(
-              icon: Icons.auto_awesome_rounded,
-              tooltip: 'Smart Auto-Detect Edges',
-              color: const Color(0xFF10B981),
-              onPressed: _runAutoDetectOnCurrent,
             ),
-          _ToolbarIconButton(
-            icon: Icons.visibility_rounded,
-            tooltip: 'Preview Flat Document',
-            color: const Color(0xFF10B981),
-            onPressed: _showDeskewPreviewDialog,
           ),
-          _ToolbarIconButton(
-            icon: Icons.crop_free_rounded,
-            tooltip: 'Snap to Full Page',
-            onPressed: _snapCurrentToFullBounds,
-          ),
-          _ToolbarIconButton(
-            icon: Icons.restart_alt_rounded,
-            tooltip: 'Reset Inset',
-            onPressed: _resetCurrentToInset,
-          ),
+
+          const SizedBox(width: 4),
+
+          // Rotate 90° & Delete Actions
           _ToolbarIconButton(
             icon: Icons.rotate_right_rounded,
             tooltip: 'Rotate 90°',
-            onPressed: () => _rotateCurrent(90),
+            onPressed: _rotateCurrent90,
           ),
           _ToolbarIconButton(
             icon: Icons.delete_outline_rounded,
@@ -851,7 +1246,162 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Real-time GPU Filter Renderer
+  // Live Enhanced Flattened Paper Preview Canvas
+  // ---------------------------------------------------------------------------
+
+  Widget _buildEnhancedPreviewCanvas(BuildContext context) {
+    final page = _currentPage!;
+    final key = _previewKeyFor(page);
+    final cachedBytes = _previewCache[key];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF0B1120),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (cachedBytes != null)
+              InteractiveViewer(
+                minScale: 0.85,
+                maxScale: 4.5,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            blurRadius: 26,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: Image.memory(
+                          cachedBytes,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Color(0xFF10B981),
+                      ),
+                    ),
+                    SizedBox(height: 12),
+                    Text(
+                      'Deskewing & removing shadows...',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            if (_isRenderingPreview && cachedBytes != null)
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF34D399),
+                        ),
+                      ),
+                      SizedBox(width: 7),
+                      Text(
+                        'Updating...',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+            // Bottom floating badge
+            Positioned(
+              bottom: 12,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.68),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.14),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        page.filter.icon,
+                        size: 13.5,
+                        color: const Color(0xFF34D399),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${page.filter.label} • Pinch to inspect text',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Real-time GPU Filter Renderer for Crop Canvas & Thumbnails
   // ---------------------------------------------------------------------------
 
   Widget _buildFilteredImage({
@@ -881,25 +1431,23 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
         );
 
       case DocumentScanFilter.magicColor:
-        // CamScanner style: boost contrast, clean paper background, sharpen ink
         return ColorFiltered(
           colorFilter: const ColorFilter.matrix(<double>[
-            1.32, 0,    0,    0, -25,
-            0,    1.32, 0,    0, -25,
-            0,    0,    1.32, 0, -25,
+            1.26, 0,    0,    0, -18,
+            0,    1.26, 0,    0, -18,
+            0,    0,    1.26, 0, -18,
             0,    0,    0,    1,   0,
           ]),
           child: imageWidget,
         );
 
       case DocumentScanFilter.blackAndWhite:
-        // Smooth Hermite high-contrast monochrome: deep charcoal ink + clean white paper
         return ColorFiltered(
           colorFilter: const ColorFilter.matrix(<double>[
-            0.5681, 1.1153, 0.2166, 0, -85,
-            0.5681, 1.1153, 0.2166, 0, -85,
-            0.5681, 1.1153, 0.2166, 0, -85,
-            0,      0,      0,      1,   0,
+            0.54, 1.06, 0.20, 0, -76,
+            0.54, 1.06, 0.20, 0, -76,
+            0.54, 1.06, 0.20, 0, -76,
+            0,    0,    0,    1,   0,
           ]),
           child: imageWidget,
         );
@@ -907,135 +1455,244 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Interactive Quad Canvas with Exact Letterbox Coordinate Mapping & Loupe
+  // Precision Interactive Quad Crop Canvas (4 Corners + 4 Edges + True Loupe)
   // ---------------------------------------------------------------------------
 
   Widget _buildQuadCanvas(BuildContext context) {
     final page = _currentPage!;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: const Color(0xFF0B1120),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final isQuarterTurn = (page.rotationDegrees ~/ 90).isOdd;
-            final natW = (isQuarterTurn ? page.originalHeight : page.originalWidth).toDouble();
-            final natH = (isQuarterTurn ? page.originalWidth : page.originalHeight).toDouble();
-            final imageSize = (natW > 0 && natH > 0) ? Size(natW, natH) : constraints.biggest;
+            final natW =
+                (isQuarterTurn ? page.originalHeight : page.originalWidth)
+                    .toDouble();
+            final natH =
+                (isQuarterTurn ? page.originalWidth : page.originalHeight)
+                    .toDouble();
+            final imageSize =
+                (natW > 0 && natH > 0) ? Size(natW, natH) : constraints.biggest;
 
-            final fitted = applyBoxFit(BoxFit.contain, imageSize, constraints.biggest);
-            final imageRect = Alignment.center.inscribe(
-              fitted.destination,
-              Offset.zero & constraints.biggest,
+            // Leave slight breathing room inside canvas so outer corner pins are never clipped
+            final padArea = Size(
+              math.max(40, constraints.maxWidth - 20),
+              math.max(40, constraints.maxHeight - 56),
+            );
+            final fitted = applyBoxFit(BoxFit.contain, imageSize, padArea);
+            final imageRect = Rect.fromLTWH(
+              (constraints.maxWidth - fitted.destination.width) * 0.5,
+              (constraints.maxHeight - 36 - fitted.destination.height) * 0.5 +
+                  4,
+              fitted.destination.width,
+              fitted.destination.height,
             );
 
             Offset toNorm(Offset screenPos) {
-              final nx = ((screenPos.dx - imageRect.left) / imageRect.width).clamp(0.0, 1.0);
-              final ny = ((screenPos.dy - imageRect.top) / imageRect.height).clamp(0.0, 1.0);
+              final nx = ((screenPos.dx - imageRect.left) / imageRect.width)
+                  .clamp(0.0, 1.0);
+              final ny = ((screenPos.dy - imageRect.top) / imageRect.height)
+                  .clamp(0.0, 1.0);
               return Offset(nx, ny);
             }
 
+            Offset toScreen(Offset norm) => Offset(
+                  imageRect.left + norm.dx * imageRect.width,
+                  imageRect.top + norm.dy * imageRect.height,
+                );
+
             return Stack(
               children: [
-                // 1. Centered Rotated Document Image
+                // 1. Centered Rotated Document Image (Unfiltered in crop view so desk/paper contrast is clear)
                 Positioned.fromRect(
                   rect: imageRect,
                   child: RotatedBox(
                     quarterTurns: (page.rotationDegrees ~/ 90),
-                    child: _buildFilteredImage(
-                      page: page,
+                    child: Image.file(
+                      File(page.originalImagePath),
                       fit: BoxFit.fill,
                     ),
                   ),
                 ),
 
-                // 2. High-Precision Quad Overlay Painter strictly mapped to imageRect
+                // 2. High-Precision Quad + Midpoint Handles + Alignment Grid Painter
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _QuadOverlayPainter(
                       corners: page.corners,
                       imageRect: imageRect,
-                      isDark: isDark,
+                      activeHandle: _activeHandleIndex,
                     ),
                   ),
                 ),
 
-                // 3. Gesture Detector for Dragging Corners mapped to imageRect
+                // 3. Touch Gesture Detector for 4 Corners + 4 Edge Midpoints
                 Positioned.fill(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onPanStart: (details) {
-                      final touchNorm = toNorm(details.localPosition);
+                      final touchScreen = details.localPosition;
+                      final c = page.corners;
+                      final handles = <Offset>[
+                        toScreen(c.topLeft),
+                        toScreen(c.topRight),
+                        toScreen(c.bottomRight),
+                        toScreen(c.bottomLeft),
+                        toScreen((c.topLeft + c.topRight) * 0.5),
+                        toScreen((c.topRight + c.bottomRight) * 0.5),
+                        toScreen((c.bottomRight + c.bottomLeft) * 0.5),
+                        toScreen((c.bottomLeft + c.topLeft) * 0.5),
+                      ];
 
-                      double dist(Offset a, Offset b) =>
-                          math.sqrt(math.pow(a.dx - b.dx, 2) + math.pow(a.dy - b.dy, 2));
+                      int bestIdx = 0;
+                      double bestDist = double.infinity;
+                      for (int i = 0; i < handles.length; i++) {
+                        final d = (touchScreen - handles[i]).distance;
+                        // Slightly prioritize corners over midpoints when equidistant
+                        final weighted = i < 4 ? d : d + 6.0;
+                        if (weighted < bestDist) {
+                          bestDist = weighted;
+                          bestIdx = i;
+                        }
+                      }
 
-                      final d0 = dist(touchNorm, page.corners.topLeft);
-                      final d1 = dist(touchNorm, page.corners.topRight);
-                      final d2 = dist(touchNorm, page.corners.bottomRight);
-                      final d3 = dist(touchNorm, page.corners.bottomLeft);
-
-                      int closest = 0;
-                      double minD = d0;
-                      if (d1 < minD) { minD = d1; closest = 1; }
-                      if (d2 < minD) { minD = d2; closest = 2; }
-                      if (d3 < minD) { closest = 3; }
-
-                      setState(() => _activeCornerIndex = closest);
+                      setState(() {
+                        _activeHandleIndex = bestIdx;
+                        _lastPanNorm = toNorm(touchScreen);
+                      });
                       HapticFeedback.lightImpact();
                     },
                     onPanUpdate: (details) {
-                      if (_activeCornerIndex == null) return;
-                      final updated = toNorm(details.localPosition);
+                      if (_activeHandleIndex == null) return;
+                      final curNorm = toNorm(details.localPosition);
+                      final prevNorm = _lastPanNorm ?? curNorm;
+                      final delta = curNorm - prevNorm;
+                      _lastPanNorm = curNorm;
+
+                      final c = page.corners;
+                      DocumentQuadCorners next = c;
+
+                      switch (_activeHandleIndex!) {
+                        case 0:
+                          next = c.copyWith(topLeft: curNorm);
+                          break;
+                        case 1:
+                          next = c.copyWith(topRight: curNorm);
+                          break;
+                        case 2:
+                          next = c.copyWith(bottomRight: curNorm);
+                          break;
+                        case 3:
+                          next = c.copyWith(bottomLeft: curNorm);
+                          break;
+                        case 4: // Top edge
+                          next = c
+                              .copyWith(
+                                topLeft: c.topLeft + delta,
+                                topRight: c.topRight + delta,
+                              )
+                              .clamped();
+                          break;
+                        case 5: // Right edge
+                          next = c
+                              .copyWith(
+                                topRight: c.topRight + delta,
+                                bottomRight: c.bottomRight + delta,
+                              )
+                              .clamped();
+                          break;
+                        case 6: // Bottom edge
+                          next = c
+                              .copyWith(
+                                bottomRight: c.bottomRight + delta,
+                                bottomLeft: c.bottomLeft + delta,
+                              )
+                              .clamped();
+                          break;
+                        case 7: // Left edge
+                          next = c
+                              .copyWith(
+                                bottomLeft: c.bottomLeft + delta,
+                                topLeft: c.topLeft + delta,
+                              )
+                              .clamped();
+                          break;
+                      }
 
                       setState(() {
-                        switch (_activeCornerIndex!) {
-                          case 0:
-                            _pages[_activePageIndex] = page.copyWith(
-                              corners: page.corners.copyWith(topLeft: updated),
-                            );
-                            break;
-                          case 1:
-                            _pages[_activePageIndex] = page.copyWith(
-                              corners: page.corners.copyWith(topRight: updated),
-                            );
-                            break;
-                          case 2:
-                            _pages[_activePageIndex] = page.copyWith(
-                              corners: page.corners.copyWith(bottomRight: updated),
-                            );
-                            break;
-                          case 3:
-                            _pages[_activePageIndex] = page.copyWith(
-                              corners: page.corners.copyWith(bottomLeft: updated),
-                            );
-                            break;
-                        }
+                        _pages[_activePageIndex] = page.copyWith(corners: next);
                       });
                     },
                     onPanEnd: (_) {
-                      setState(() => _activeCornerIndex = null);
+                      setState(() {
+                        _activeHandleIndex = null;
+                        _lastPanNorm = null;
+                      });
                       HapticFeedback.selectionClick();
+                      _ensurePreviewRendered();
                     },
                   ),
                 ),
 
-                // 4. Magnifying Loupe
-                if (_activeCornerIndex != null)
-                  _buildLoupe(imageRect, constraints, page),
+                // 4. Floating Quick Edge Actions Bar at Bottom of Crop Stage
+                if (_activeHandleIndex == null)
+                  Positioned(
+                    bottom: 10,
+                    left: 12,
+                    right: 12,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.14),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _CanvasPillAction(
+                              icon: Icons.auto_awesome_rounded,
+                              label: _isAutoDetecting
+                                  ? 'Snapping...'
+                                  : 'AI Auto-Snap',
+                              accent: const Color(0xFF34D399),
+                              onTap: _isAutoDetecting
+                                  ? null
+                                  : _runAutoDetectOnCurrent,
+                            ),
+                            Container(
+                              width: 1,
+                              height: 14,
+                              margin: const EdgeInsets.symmetric(horizontal: 6),
+                              color: Colors.white24,
+                            ),
+                            _CanvasPillAction(
+                              icon: Icons.crop_free_rounded,
+                              label: 'Full Page',
+                              onTap: _snapCurrentToFullBounds,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                // 5. True 1:1 Pixel-Accurate Magnifying Loupe
+                if (_activeHandleIndex != null)
+                  _buildPixelAccurateLoupe(imageRect, constraints, page),
               ],
             );
           },
@@ -1044,79 +1701,103 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     );
   }
 
-  Widget _buildLoupe(Rect imageRect, BoxConstraints constraints, ScannedDocumentPage page) {
-    late Offset activeNorm;
-    switch (_activeCornerIndex!) {
-      case 0: activeNorm = page.corners.topLeft; break;
-      case 1: activeNorm = page.corners.topRight; break;
-      case 2: activeNorm = page.corners.bottomRight; break;
-      case 3: activeNorm = page.corners.bottomLeft; break;
-      default: activeNorm = const Offset(0.5, 0.5);
-    }
+  Widget _buildPixelAccurateLoupe(
+    Rect imageRect,
+    BoxConstraints constraints,
+    ScannedDocumentPage page,
+  ) {
+    final c = page.corners;
+    final activeNorm = switch (_activeHandleIndex!) {
+      0 => c.topLeft,
+      1 => c.topRight,
+      2 => c.bottomRight,
+      3 => c.bottomLeft,
+      4 => (c.topLeft + c.topRight) * 0.5,
+      5 => (c.topRight + c.bottomRight) * 0.5,
+      6 => (c.bottomRight + c.bottomLeft) * 0.5,
+      7 => (c.bottomLeft + c.topLeft) * 0.5,
+      _ => const Offset(0.5, 0.5),
+    };
 
-    final screenX = imageRect.left + activeNorm.dx * imageRect.width;
-    final screenY = imageRect.top + activeNorm.dy * imageRect.height;
+    final focalX = activeNorm.dx * imageRect.width;
+    final focalY = activeNorm.dy * imageRect.height;
+    final screenX = imageRect.left + focalX;
+    final screenY = imageRect.top + focalY;
 
-    const loupeRadius = 52.0;
+    const double loupeDiameter = 112.0;
+    const double loupeRadius = loupeDiameter * 0.5;
+    const double zoom = 2.8;
+
+    // Position loupe cleanly away from user's finger
     double loupeLeft = screenX - loupeRadius;
-    double loupeTop = screenY - loupeRadius - 70.0;
-
-    if (loupeTop < 10) {
-      loupeTop = screenY + 35.0;
+    double loupeTop = screenY - loupeDiameter - 28.0;
+    if (loupeTop < 10.0) {
+      // Dock in opposite top corner so finger never occludes it
+      loupeTop = 12.0;
+      loupeLeft = screenX > constraints.maxWidth * 0.5
+          ? 12.0
+          : constraints.maxWidth - loupeDiameter - 12.0;
+    } else {
+      loupeLeft = loupeLeft.clamp(
+        10.0,
+        math.max(10.0, constraints.maxWidth - loupeDiameter - 10.0),
+      );
     }
-    loupeLeft = loupeLeft.clamp(10.0, constraints.maxWidth - loupeRadius * 2 - 10.0);
+
+    // Translate exact imageRect space so (focalX, focalY) lands at (loupeRadius, loupeRadius)
+    final tx = loupeRadius - focalX * zoom;
+    final ty = loupeRadius - focalY * zoom;
 
     return Positioned(
       left: loupeLeft,
       top: loupeTop,
       child: IgnorePointer(
         child: Container(
-          width: loupeRadius * 2,
-          height: loupeRadius * 2,
+          width: loupeDiameter,
+          height: loupeDiameter,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFF10B981), width: 3),
+            color: const Color(0xFF05080F),
+            border: Border.all(color: const Color(0xFF10B981), width: 2.8),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.50),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
+                color: Colors.black.withValues(alpha: 0.55),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
           child: ClipOval(
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: Transform.scale(
-                    scale: 2.8,
-                    alignment: Alignment(
-                      activeNorm.dx * 2.0 - 1.0,
-                      activeNorm.dy * 2.0 - 1.0,
-                    ),
-                    child: RotatedBox(
-                      quarterTurns: (page.rotationDegrees ~/ 90),
-                      child: _buildFilteredImage(
-                        page: page,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                ),
-                Center(
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF10B981), width: 2),
-                      color: Colors.white.withValues(alpha: 0.35),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  width: imageRect.width,
+                  height: imageRect.height,
+                  child: Transform(
+                    transform: Matrix4.diagonal3Values(zoom, zoom, 1.0)
+                      ..setTranslationRaw(tx, ty, 0.0),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        RotatedBox(
+                          quarterTurns: (page.rotationDegrees ~/ 90),
+                          child: Image.file(
+                            File(page.originalImagePath),
+                            fit: BoxFit.fill,
+                          ),
+                        ),
+                        CustomPaint(
+                          painter: _LoupeQuadLinePainter(corners: page.corners),
+                        ),
+                      ],
                     ),
                   ),
                 ),
                 Center(
                   child: CustomPaint(
-                    size: const Size(24, 24),
+                    size: const Size(28, 28),
                     painter: _CrosshairPainter(),
                   ),
                 ),
@@ -1129,7 +1810,7 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Sleek Bottom Toolbar & Controls
+  // Sleek Commercial Bottom Studio Dock
   // ---------------------------------------------------------------------------
 
   Widget _buildBottomToolbar(BuildContext context, bool isDesktop) {
@@ -1138,9 +1819,11 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
     final page = _currentPage!;
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? 24 : 14,
-        vertical: 8,
+      padding: EdgeInsets.fromLTRB(
+        isDesktop ? 20 : 12,
+        10,
+        isDesktop ? 20 : 12,
+        10,
       ),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
@@ -1154,7 +1837,7 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Filter Chips Row
+          // 1. Filter Studio Selector Row
           Row(
             children: [
               Expanded(
@@ -1165,11 +1848,59 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                       final isSelected = page.filter == f;
                       return Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          avatar: Icon(f.icon, size: 14),
-                          label: Text(f.label, style: const TextStyle(fontSize: 11.5)),
-                          selected: isSelected,
-                          onSelected: (_) => _setFilter(f),
+                        child: InkWell(
+                          onTap: () => _setFilter(f),
+                          borderRadius: BorderRadius.circular(10),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFF10B981)
+                                      .withValues(alpha: isDark ? 0.22 : 0.12)
+                                  : (isDark
+                                      ? AppColors.darkSurfaceSecondary
+                                      : AppColors.lightSurfaceSecondary),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFF10B981)
+                                    : (isDark
+                                        ? AppColors.darkBorder
+                                        : AppColors.lightBorder),
+                                width: isSelected ? 1.3 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  f.icon,
+                                  size: 14.5,
+                                  color: isSelected
+                                      ? const Color(0xFF10B981)
+                                      : theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.7),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  f.label,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? const Color(0xFF10B981)
+                                        : theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       );
                     }).toList(),
@@ -1180,24 +1911,27 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                 TextButton(
                   onPressed: () => _setFilter(page.filter, applyToAll: true),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: const Text('Apply All', style: TextStyle(fontSize: 11)),
+                  child: const Text(
+                    'Apply All',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
                 ),
             ],
           ),
 
           const SizedBox(height: 8),
 
-          // Multi-Page Thumbnails Strip (if > 1 page or Add Page)
+          // 2. Multi-Page Carousel Strip + Add Page CTA
           Row(
             children: [
-              // Page Thumbnails
               Expanded(
                 child: SizedBox(
-                  height: 48,
+                  height: 46,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     itemCount: _pages.length,
@@ -1209,22 +1943,57 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                         onTap: () {
                           setState(() => _activePageIndex = idx);
                           HapticService.selection();
+                          _ensurePreviewRendered();
                         },
                         child: Container(
-                          width: 40,
+                          width: 38,
                           margin: const EdgeInsets.only(right: 8),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: isActive ? const Color(0xFF10B981) : Colors.transparent,
-                              width: 2,
+                              color: isActive
+                                  ? const Color(0xFF10B981)
+                                  : (isDark
+                                      ? AppColors.darkBorder
+                                      : AppColors.lightBorder),
+                              width: isActive ? 2 : 1,
                             ),
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: _buildFilteredImage(
-                              page: p,
-                              fit: BoxFit.cover,
+                            borderRadius: BorderRadius.circular(6),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                RotatedBox(
+                                  quarterTurns: (p.rotationDegrees ~/ 90),
+                                  child: _buildFilteredImage(
+                                    page: p,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                Positioned(
+                                  right: 2,
+                                  bottom: 2,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 3.5,
+                                      vertical: 0.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.65),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      '${idx + 1}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -1234,50 +2003,53 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                 ),
               ),
 
-              // Add Page Action
               PopupMenuButton<String>(
                 onSelected: (val) {
                   if (val == 'camera') _startSmartCameraScan();
                   if (val == 'gallery') _pickFromGallery();
                 },
-                itemBuilder: (ctx) => [
-                  const PopupMenuItem(
+                itemBuilder: (ctx) => const [
+                  PopupMenuItem(
                     value: 'camera',
                     child: Row(
                       children: [
-                        Icon(Icons.camera_alt_outlined, size: 18),
-                        SizedBox(width: 8),
+                        Icon(Icons.camera_enhance_outlined, size: 18),
+                        SizedBox(width: 9),
                         Text('Smart Camera Scan'),
                       ],
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'gallery',
                     child: Row(
                       children: [
                         Icon(Icons.photo_library_outlined, size: 18),
-                        SizedBox(width: 8),
-                        Text('Browse Gallery'),
+                        SizedBox(width: 9),
+                        Text('Import Images'),
                       ],
                     ),
                   ),
                 ],
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
                   decoration: BoxDecoration(
                     color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.28),
+                    ),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.add, size: 16, color: Color(0xFF10B981)),
+                      Icon(Icons.add_rounded, size: 17, color: Color(0xFF10B981)),
                       SizedBox(width: 4),
                       Text(
                         'Add Page',
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                           color: Color(0xFF10B981),
                         ),
                       ),
@@ -1288,18 +2060,57 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
             ],
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
-          // Primary Export Button Row
+          // 3. Direct Format Pill [JPG | PDF] + Primary Export Button + Options
           Row(
             children: [
+              // Quick Format Toggle Pill
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? AppColors.darkSurfaceSecondary
+                      : AppColors.lightSurfaceSecondary,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _FormatPillOption(
+                      label: 'JPG',
+                      selected: !_exportAsPdf,
+                      isDark: isDark,
+                      onTap: () {
+                        HapticService.selection();
+                        setState(() => _exportAsPdf = false);
+                      },
+                    ),
+                    _FormatPillOption(
+                      label: 'PDF',
+                      selected: _exportAsPdf,
+                      isDark: isDark,
+                      onTap: () {
+                        HapticService.selection();
+                        setState(() => _exportAsPdf = true);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Primary Export CTA
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: _isProcessingExport ? null : _exportDocument,
                   icon: _isProcessingExport
                       ? const SizedBox(
-                          width: 18,
-                          height: 18,
+                          width: 17,
+                          height: 17,
                           child: CircularProgressIndicator(
                             color: Colors.white,
                             strokeWidth: 2,
@@ -1308,16 +2119,18 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                       : Icon(
                           _exportAsPdf
                               ? Icons.picture_as_pdf_rounded
-                              : Icons.image_rounded,
+                              : Icons.download_done_rounded,
                           size: 18,
                         ),
                   label: Text(
                     _exportAsPdf
-                        ? 'Export PDF (${_pages.length} ${_pages.length == 1 ? 'Page' : 'Pages'})'
+                        ? 'Export PDF (${_pages.length}p)'
                         : (_pages.length == 1
                             ? 'Save Image (JPG)'
-                            : 'Save Images (${_pages.length} JPGs)'),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                            : 'Save ${_pages.length} JPGs'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF10B981),
@@ -1326,21 +2139,22 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    elevation: 2,
+                    elevation: 0,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              // More Export Options Button (format, size, send to PDF)
+
+              // Layout & Bridge Options
               IconButton.filledTonal(
                 onPressed: () => _showExportOptionsSheet(context),
                 icon: const Icon(Icons.tune_rounded, size: 18),
-                tooltip: 'Export & Layout Options',
+                tooltip: 'Paper Size & PDF Converter Bridge',
                 style: IconButton.styleFrom(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  padding: const EdgeInsets.all(13),
+                  padding: const EdgeInsets.all(12),
                 ),
               ),
             ],
@@ -1382,19 +2196,19 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Export & Layout Settings',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      'Export & Paper Settings',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 14),
-
-                    // Format Segmented Toggle (Images JPG default first)
                     SegmentedButton<bool>(
                       segments: const [
                         ButtonSegment(
@@ -1415,17 +2229,23 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                       },
                     ),
                     if (_exportAsPdf) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       DropdownButtonFormField<DocumentPageExportFormat>(
                         initialValue: _selectedPageFormat,
                         decoration: const InputDecoration(
-                          labelText: 'Document Paper Size',
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          labelText: 'PDF Paper Size',
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                         ),
                         items: DocumentPageExportFormat.values.map((f) {
                           return DropdownMenuItem(
                             value: f,
-                            child: Text(f.label, style: const TextStyle(fontSize: 13)),
+                            child: Text(
+                              f.label,
+                              style: const TextStyle(fontSize: 13.5),
+                            ),
                           );
                         }).toList(),
                         onChanged: (val) {
@@ -1437,15 +2257,15 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                       ),
                     ],
                     const SizedBox(height: 16),
-
-                    // Send to Image to PDF Bridge
                     OutlinedButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
                         _sendToImageToPdf();
                       },
                       icon: const Icon(Icons.send_rounded, size: 16),
-                      label: const Text('Send to Image to PDF Converter'),
+                      label: const Text(
+                        'Open Pages in Image to PDF Studio (OCR / Target Size)',
+                      ),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(
@@ -1479,8 +2299,11 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
             margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius: BorderRadius.circular(26),
+              color: isDark ? const Color(0xFF151C28) : Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.35),
@@ -1492,7 +2315,6 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Drag handle pill
                 Center(
                   child: Container(
                     width: 40,
@@ -1504,8 +2326,6 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // Glowing Success Badge
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -1519,11 +2339,10 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                   child: const Icon(
                     Icons.check_circle_rounded,
                     color: AppColors.successGreen,
-                    size: 38,
+                    size: 36,
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 const Text(
                   'Document Scanned Successfully!',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
@@ -1533,23 +2352,23 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                 Text(
                   _exportAsPdf
                       ? 'Saved as print-ready high-resolution PDF document'
-                      : 'Saved as clean high-resolution document image (JPG)',
+                      : 'Saved as crisp shadow-free document image (JPG)',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
-
-                // Metrics Badges
                 Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 10,
                   runSpacing: 8,
                   children: [
                     _MetricBadge(
-                      icon: _exportAsPdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded,
+                      icon: _exportAsPdf
+                          ? Icons.picture_as_pdf_rounded
+                          : Icons.image_rounded,
                       label: _exportAsPdf
                           ? '${result.pageCount} ${result.pageCount == 1 ? 'Page' : 'Pages'} (PDF)'
                           : '${result.pageCount} ${result.pageCount == 1 ? 'Image' : 'Images'} (JPG)',
@@ -1557,7 +2376,8 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                     ),
                     _MetricBadge(
                       icon: Icons.timer_outlined,
-                      label: '${(result.duration.inMilliseconds / 1000).toStringAsFixed(1)}s',
+                      label:
+                          '${(result.duration.inMilliseconds / 1000).toStringAsFixed(1)}s',
                       color: AppColors.accentCyan,
                     ),
                     const _MetricBadge(
@@ -1568,8 +2388,6 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-
-                // Primary Action Button (Open Document)
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
@@ -1589,7 +2407,10 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                     icon: const Icon(Icons.open_in_new_rounded, size: 18),
                     label: Text(
                       _exportAsPdf ? 'Open PDF Document' : 'Open Scanned Image',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF10B981),
@@ -1598,13 +2419,10 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      elevation: 2,
                     ),
                   ),
                 ),
                 const SizedBox(height: 10),
-
-                // Secondary Action Buttons Row (Folder + Share + Done)
                 Row(
                   children: [
                     Expanded(
@@ -1615,7 +2433,10 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                           FileService.openDirectory(dir);
                         },
                         icon: const Icon(Icons.folder_open_rounded, size: 16),
-                        label: const Text('Folder', style: TextStyle(fontSize: 12.5)),
+                        label: const Text(
+                          'Folder',
+                          style: TextStyle(fontSize: 12.5),
+                        ),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 11),
                           shape: RoundedRectangleBorder(
@@ -1629,15 +2450,19 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                       child: OutlinedButton.icon(
                         onPressed: () {
                           Navigator.pop(ctx);
-                          final targetPath = File(result.outputPath).existsSync()
-                              ? result.outputPath
-                              : (result.generatedImagePaths.isNotEmpty
-                                  ? result.generatedImagePaths.first
-                                  : result.outputPath);
+                          final targetPath =
+                              File(result.outputPath).existsSync()
+                                  ? result.outputPath
+                                  : (result.generatedImagePaths.isNotEmpty
+                                      ? result.generatedImagePaths.first
+                                      : result.outputPath);
                           FileService.shareFile(targetPath);
                         },
                         icon: const Icon(Icons.share_rounded, size: 16),
-                        label: const Text('Share', style: TextStyle(fontSize: 12.5)),
+                        label: const Text(
+                          'Share',
+                          style: TextStyle(fontSize: 12.5),
+                        ),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 11),
                           shape: RoundedRectangleBorder(
@@ -1650,12 +2475,18 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      child: const Text('Done', style: TextStyle(fontWeight: FontWeight.bold)),
+                      child: const Text(
+                        'Done',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ],
                 ),
@@ -1669,8 +2500,278 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
 }
 
 // -----------------------------------------------------------------------------
-// Small Toolbar Icon Button with Clean Spacing
+// Studio Sub-Widgets & Precision CustomPainters
 // -----------------------------------------------------------------------------
+
+class _ModeSwitchPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _ModeSwitchPill({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected
+              ? (isDark ? const Color(0xFF10B981) : Colors.white)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+          boxShadow: selected && !isDark
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 13.5,
+              color: selected
+                  ? (isDark ? Colors.white : const Color(0xFF059669))
+                  : (isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected
+                    ? (isDark ? Colors.white : AppColors.lightTextPrimary)
+                    : (isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FormatPillOption extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _FormatPillOption({
+    required this.label,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected
+              ? (isDark ? AppColors.primaryBlue : Colors.white)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: selected && !isDark
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 4,
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            color: selected
+                ? (isDark ? Colors.white : AppColors.primaryBlue)
+                : (isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CanvasPillAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final Color accent;
+
+  const _CanvasPillAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.accent = Colors.white,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: accent),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                color: accent,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PresetModeTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _PresetModeTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+      borderRadius: 14,
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8.5),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: accent, size: 19),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.15,
+                  ),
+                ),
+                const SizedBox(height: 1.5),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color:
+                        theme.colorScheme.onSurface.withValues(alpha: 0.58),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 16,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroGridBackdropPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.035)
+      ..strokeWidth = 1.0;
+
+    const step = 34.0;
+    for (double x = step; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), linePaint);
+    }
+    for (double y = step; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
+    }
+
+    // Subtle ambient emerald glow orb top-right
+    final glowRect = Rect.fromCircle(
+      center: Offset(size.width * 0.88, size.height * 0.18),
+      radius: 130,
+    );
+    canvas.drawCircle(
+      glowRect.center,
+      130,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFF10B981).withValues(alpha: 0.18),
+            Colors.transparent,
+          ],
+        ).createShader(glowRect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
 
 class _ToolbarIconButton extends StatelessWidget {
   final IconData icon;
@@ -1687,54 +2788,39 @@ class _ToolbarIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: IconButton(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 20, color: color),
-        tooltip: tooltip,
-        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-        padding: const EdgeInsets.all(8),
-      ),
+    return IconButton(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20, color: color),
+      tooltip: tooltip,
+      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+      padding: const EdgeInsets.all(7),
     );
   }
 }
 
-// -----------------------------------------------------------------------------
-// Quad Overlay Painter
-// -----------------------------------------------------------------------------
-
 class _QuadOverlayPainter extends CustomPainter {
   final DocumentQuadCorners corners;
   final Rect imageRect;
-  final bool isDark;
+  final int? activeHandle;
 
   _QuadOverlayPainter({
     required this.corners,
     required this.imageRect,
-    required this.isDark,
+    this.activeHandle,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p0 = Offset(
-      imageRect.left + corners.topLeft.dx * imageRect.width,
-      imageRect.top + corners.topLeft.dy * imageRect.height,
-    );
-    final p1 = Offset(
-      imageRect.left + corners.topRight.dx * imageRect.width,
-      imageRect.top + corners.topRight.dy * imageRect.height,
-    );
-    final p2 = Offset(
-      imageRect.left + corners.bottomRight.dx * imageRect.width,
-      imageRect.top + corners.bottomRight.dy * imageRect.height,
-    );
-    final p3 = Offset(
-      imageRect.left + corners.bottomLeft.dx * imageRect.width,
-      imageRect.top + corners.bottomLeft.dy * imageRect.height,
-    );
+    Offset pt(Offset n) => Offset(
+          imageRect.left + n.dx * imageRect.width,
+          imageRect.top + n.dy * imageRect.height,
+        );
 
-    // Quad Polygon Path
+    final p0 = pt(corners.topLeft);
+    final p1 = pt(corners.topRight);
+    final p2 = pt(corners.bottomRight);
+    final p3 = pt(corners.bottomLeft);
+
     final quadPath = Path()
       ..moveTo(p0.dx, p0.dy)
       ..lineTo(p1.dx, p1.dy)
@@ -1742,54 +2828,95 @@ class _QuadOverlayPainter extends CustomPainter {
       ..lineTo(p3.dx, p3.dy)
       ..close();
 
-    // Darkened Scrim Outside Quad (relative to entire viewport)
+    // Darkened exterior scrim
     final scrimPath = Path.combine(
       PathOperation.difference,
-      Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height)),
+      Path()..addRect(Offset.zero & size),
       quadPath,
     );
     canvas.drawPath(
       scrimPath,
-      Paint()..color = Colors.black.withValues(alpha: 0.52),
+      Paint()..color = Colors.black.withValues(alpha: 0.56),
     );
 
-    // Subtle emerald tint inside quad
+    final isValid = corners.isConvex;
+    final accent =
+        isValid ? const Color(0xFF10B981) : AppColors.warningOrange;
+
+    // 3x3 perspective alignment grid while actively dragging
+    if (activeHandle != null) {
+      final gridPaint = Paint()
+        ..color = accent.withValues(alpha: 0.32)
+        ..strokeWidth = 1.0;
+      for (final f in [1 / 3, 2 / 3]) {
+        final top = Offset.lerp(p0, p1, f)!;
+        final bot = Offset.lerp(p3, p2, f)!;
+        final left = Offset.lerp(p0, p3, f)!;
+        final right = Offset.lerp(p1, p2, f)!;
+        canvas.drawLine(top, bot, gridPaint);
+        canvas.drawLine(left, right, gridPaint);
+      }
+    }
+
+    // Outer glow
     canvas.drawPath(
       quadPath,
-      Paint()..color = const Color(0xFF10B981).withValues(alpha: 0.08),
+      Paint()
+        ..color = accent.withValues(alpha: 0.36)
+        ..strokeWidth = 5.5
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke,
     );
 
-    // Glowing boundary line
-    final glowPaint = Paint()
-      ..color = const Color(0xFF10B981).withValues(alpha: 0.40)
-      ..strokeWidth = 6.0
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(quadPath, glowPaint);
+    // Sharp boundary stroke
+    canvas.drawPath(
+      quadPath,
+      Paint()
+        ..color = accent
+        ..strokeWidth = 2.2
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke,
+    );
 
-    // Sharp border line
-    final linePaint = Paint()
-      ..color = const Color(0xFF10B981)
-      ..strokeWidth = 2.4
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(quadPath, linePaint);
-
-    // Draw Corner Pins
-    final pinPoints = [p0, p1, p2, p3];
-    for (final p in pinPoints) {
+    // 4 Edge Midpoint Pill Handles
+    final mids = [
+      (p0 + p1) * 0.5,
+      (p1 + p2) * 0.5,
+      (p2 + p3) * 0.5,
+      (p3 + p0) * 0.5,
+    ];
+    for (int i = 0; i < 4; i++) {
+      final isAct = activeHandle == i + 4;
       canvas.drawCircle(
-        p,
-        15,
-        Paint()..color = const Color(0xFF10B981).withValues(alpha: 0.35),
-      );
-      canvas.drawCircle(
-        p,
-        8.5,
+        mids[i],
+        isAct ? 7.5 : 5.2,
         Paint()..color = Colors.white,
       );
       canvas.drawCircle(
-        p,
-        5,
-        Paint()..color = const Color(0xFF10B981),
+        mids[i],
+        isAct ? 5.0 : 3.2,
+        Paint()..color = accent,
+      );
+    }
+
+    // 4 Corner Precision Handles
+    final pins = [p0, p1, p2, p3];
+    for (int i = 0; i < 4; i++) {
+      final isAct = activeHandle == i;
+      canvas.drawCircle(
+        pins[i],
+        isAct ? 17 : 13,
+        Paint()..color = accent.withValues(alpha: isAct ? 0.42 : 0.28),
+      );
+      canvas.drawCircle(
+        pins[i],
+        isAct ? 9.5 : 8.0,
+        Paint()..color = Colors.white,
+      );
+      canvas.drawCircle(
+        pins[i],
+        isAct ? 5.8 : 4.8,
+        Paint()..color = accent,
       );
     }
   }
@@ -1798,8 +2925,36 @@ class _QuadOverlayPainter extends CustomPainter {
   bool shouldRepaint(covariant _QuadOverlayPainter oldDelegate) {
     return oldDelegate.corners != corners ||
         oldDelegate.imageRect != imageRect ||
-        oldDelegate.isDark != isDark;
+        oldDelegate.activeHandle != activeHandle;
   }
+}
+
+class _LoupeQuadLinePainter extends CustomPainter {
+  final DocumentQuadCorners corners;
+  const _LoupeQuadLinePainter({required this.corners});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    Offset pt(Offset n) => Offset(n.dx * size.width, n.dy * size.height);
+    final path = Path()
+      ..moveTo(pt(corners.topLeft).dx, pt(corners.topLeft).dy)
+      ..lineTo(pt(corners.topRight).dx, pt(corners.topRight).dy)
+      ..lineTo(pt(corners.bottomRight).dx, pt(corners.bottomRight).dy)
+      ..lineTo(pt(corners.bottomLeft).dx, pt(corners.bottomLeft).dy)
+      ..close();
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = const Color(0xFF10B981).withValues(alpha: 0.85)
+        ..strokeWidth = 0.9
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LoupeQuadLinePainter oldDelegate) =>
+      oldDelegate.corners != corners;
 }
 
 class _CrosshairPainter extends CustomPainter {
@@ -1807,22 +2962,26 @@ class _CrosshairPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final p = Paint()
       ..color = const Color(0xFF10B981)
-      ..strokeWidth = 1.2;
+      ..strokeWidth = 1.4;
     final cx = size.width / 2;
     final cy = size.height / 2;
     canvas.drawLine(Offset(cx, 0), Offset(cx, cy - 4), p);
     canvas.drawLine(Offset(cx, cy + 4), Offset(cx, size.height), p);
     canvas.drawLine(Offset(0, cy), Offset(cx - 4, cy), p);
     canvas.drawLine(Offset(cx + 4, cy), Offset(size.width, cy), p);
+    canvas.drawCircle(
+      Offset(cx, cy),
+      2.2,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-
-// -----------------------------------------------------------------------------
-// Small Helper Widgets
-// -----------------------------------------------------------------------------
 
 class _ScannerFeatureCard extends StatelessWidget {
   final IconData icon;
@@ -1840,76 +2999,44 @@ class _ScannerFeatureCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final size = MediaQuery.of(context).size;
-    final isDesktop = size.width >= 900;
-
-    if (!isDesktop) {
-      return AppCard(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: color, size: 22),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    description,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
     return AppCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
+      padding: const EdgeInsets.all(14),
+      borderRadius: 14,
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: color, size: 22),
+            child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              description,
-              style: TextStyle(
-                fontSize: 11.5,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                height: 1.35,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.15,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color:
+                        theme.colorScheme.onSurface.withValues(alpha: 0.62),
+                    height: 1.38,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -1947,7 +3074,7 @@ class _MetricBadge extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
               color: color,
             ),
           ),

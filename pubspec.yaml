@@ -33,6 +33,7 @@ dependencies:
   flutter_ocr_native:
     path: plugins/flutter_ocr_native
   cunning_document_scanner: ^3.0.4
+  camera: ^0.12.2
 
 dev_dependencies:
   flutter_test:
