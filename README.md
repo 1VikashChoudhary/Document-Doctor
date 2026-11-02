@@ -177,8 +177,8 @@ lib/
 
 ```bash
 # Clone the repository
-git clone https://github.com/1VikashChoudhary/Image_to_PDF.git
-cd Image_to_PDF
+git clone https://github.com/1VikashChoudhary/Document-Doctor.git
+cd Document-Doctor
 
 # Install dependencies
 flutter pub get

@@ -779,7 +779,7 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ),
                       subtitle: const Text(
-                        '1VikashChoudhary/Image_to_PDF • Open Source',
+                        '1VikashChoudhary/Document-Doctor • Open Source',
                         style: TextStyle(fontSize: 12),
                       ),
                       trailing: const Icon(Icons.open_in_new_rounded, size: 18),

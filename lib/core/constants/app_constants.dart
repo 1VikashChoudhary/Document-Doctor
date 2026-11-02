@@ -3,7 +3,7 @@ class AppConstants {
   static const String appTagline = 'AI Document Scanner, PDF & Image Studio';
   static const String appVersion = '1.0.0';
   static const String appAuthor = 'Vikash Choudhary';
-  static const String appGithubUrl = 'https://github.com/1VikashChoudhary/Image_to_PDF';
+  static const String appGithubUrl = 'https://github.com/1VikashChoudhary/Document-Doctor';
 
   // Supported image formats
   static const List<String> supportedImageExtensions = [
