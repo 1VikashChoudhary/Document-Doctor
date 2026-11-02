@@ -356,10 +356,11 @@ class _Detector {
 
     final acc = Float32List(nTheta * nRho);
 
-    // Vote from NMS gradient peaks (ignoring 3px outer border)
-    for (int y = 3; y < h - 3; y++) {
+    // Vote from NMS gradient peaks across the full valid 1px Sobel interior
+    // so close-up documents near the frame border still form strong Hough lines.
+    for (int y = 1; y < h - 1; y++) {
       final row = y * w;
-      for (int x = 3; x < w - 3; x++) {
+      for (int x = 1; x < w - 1; x++) {
         final i = row + x;
         final m = nms[i];
         if (m < 14.0) continue;
@@ -1003,7 +1004,7 @@ class _Detector {
       if (cr <= 0) return false;
     }
     final area = _area(q);
-    if (area < minAreaRatio * w * h || area > 0.985 * w * h) return false;
+    if (area < minAreaRatio * w * h || area > 0.992 * w * h) return false;
 
     final minSide = minDim * 0.12;
     final lens = <double>[];
@@ -1059,9 +1060,10 @@ class _Detector {
         final px = a.x + (b.x - a.x) * f;
         final py = a.y + (b.y - a.y) * f;
         final ix = (px + nx * off).round(), iy = (py + ny * off).round();
-        final ox = (px - nx * off).round(), oy = (py - ny * off).round();
-        if (ix >= 0 && iy >= 0 && ix < w && iy < h &&
-            ox >= 0 && oy >= 0 && ox < w && oy < h) {
+        final ox = (px - nx * off).round().clamp(0, w - 1);
+        final oy = (py - ny * off).round().clamp(0, h - 1);
+        final extSep = (px - ox) * nx + (py - oy) * ny;
+        if (ix >= 0 && iy >= 0 && ix < w && iy < h && extSep >= 1.0) {
           sum += blur[iy * w + ix] - blur[oy * w + ox];
         }
       }
@@ -1263,9 +1265,13 @@ class _Detector {
         final px = a.x + (b.x - a.x) * f;
         final py = a.y + (b.y - a.y) * f;
         final ix = (px + nx * off).round(), iy = (py + ny * off).round();
-        final ox = (px - nx * off).round(), oy = (py - ny * off).round();
         if (ix < 0 || iy < 0 || ix >= w || iy >= h) continue;
-        if (ox < 0 || oy < 0 || ox >= w || oy >= h) continue;
+        // Clamp exterior sample to the frame border when the document is held
+        // close to the camera, provided the clamped sample still lies strictly
+        // outside the candidate edge by >= 1.0 px along the outward normal.
+        final ox = (px - nx * off).round().clamp(0, w - 1);
+        final oy = (py - ny * off).round().clamp(0, h - 1);
+        if ((px - ox) * nx + (py - oy) * ny < 1.0) continue;
         final dv = blur[iy * w + ix].toDouble() - blur[oy * w + ox].toDouble();
         double gPos = -1e9;
         double gNeg = -1e9;
@@ -1287,10 +1293,10 @@ class _Detector {
         // Macro interior-vs-exterior check beyond text line spacing
         final mix = (px + nx * offMacro).round();
         final miy = (py + ny * offMacro).round();
-        final mox = (px - nx * offMacro).round();
-        final moy = (py - ny * offMacro).round();
+        final mox = (px - nx * offMacro).round().clamp(0, w - 1);
+        final moy = (py - ny * offMacro).round().clamp(0, h - 1);
         if (mix >= 0 && miy >= 0 && mix < w && miy < h &&
-            mox >= 0 && moy >= 0 && mox < w && moy < h) {
+            (px - mox) * nx + (py - moy) * ny >= 1.5) {
           macroDiffs[idx] =
               blur[miy * w + mix].toDouble() - blur[moy * w + mox].toDouble();
           macroValid[idx] = 1;

@@ -1441,6 +1441,17 @@ class _DocumentScannerScreenState extends ConsumerState<DocumentScannerScreen> {
           child: imageWidget,
         );
 
+      case DocumentScanFilter.colorPro:
+        return ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            1.10, 0,    0,    0, -7,
+            0,    1.10, 0,    0, -7,
+            0,    0,    1.10, 0, -7,
+            0,    0,    0,    1,  0,
+          ]),
+          child: imageWidget,
+        );
+
       case DocumentScanFilter.blackAndWhite:
         return ColorFiltered(
           colorFilter: const ColorFilter.matrix(<double>[

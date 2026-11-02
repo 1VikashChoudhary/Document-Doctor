@@ -248,6 +248,38 @@ void main() {
     expectCornersNear(rDark!, quad, 0.015);
   });
 
+  test('detects close-up frame-filling documents near camera border', () {
+    const m = 0.012;
+    final closeQuad = [
+      [m, m + 0.004],
+      [1 - m, m],
+      [1 - m - 0.004, 1 - m],
+      [m + 0.003, 1 - m - 0.003],
+    ];
+    final closePaper = renderScene(w: w, h: h, quad: closeQuad, seed: 31);
+    final res = DocumentEdgeDetector.detect(closePaper, w, h);
+    expect(res, isNotNull);
+    expect(res!.area, greaterThan(0.92));
+    expect(res.confidence, greaterThan(0.75));
+    expectCornersNear(res, closeQuad, 0.018);
+
+    // Close-up dark passport/card on light desk (tests clamped exterior polarity)
+    final closeDark = renderScene(
+      w: w,
+      h: h,
+      quad: closeQuad,
+      paper: 46,
+      background: 228,
+      textureAmp: 6,
+      withText: false,
+      seed: 37,
+    );
+    final resDark = DocumentEdgeDetector.detect(closeDark, w, h);
+    expect(resDark, isNotNull);
+    expect(resDark!.area, greaterThan(0.92));
+    expectCornersNear(resDark, closeQuad, 0.018);
+  });
+
   test('runs fast enough for real-time use', () {
     final quad = [
       [0.18, 0.14],

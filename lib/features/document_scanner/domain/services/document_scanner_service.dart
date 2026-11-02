@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'document_edge_detector.dart';
 
 enum DocumentScanFilter {
   magicColor('Magic Color', 'Eliminates shadows, whitens paper & deepens ink', Icons.auto_fix_high_rounded),
+  colorPro('Color Pro', 'Balanced lighting & crisp text with natural colors', Icons.palette_outlined),
   blackAndWhite('B&W Clean', 'Shadow-free laser monochrome for crisp text', Icons.filter_b_and_w_rounded),
   grayscale('Grayscale', 'Illumination-balanced smooth tonal reproduction', Icons.monochrome_photos_rounded),
   original('Original', 'Preserves unmodified original document colors', Icons.image_outlined);
@@ -303,7 +305,7 @@ Future<DetectedDocumentInfo> _runAutoDetectIsolate(String imagePath) async {
 
       if (corners.isConvex &&
           corners.normalizedArea >= 0.06 &&
-          corners.normalizedArea <= 0.99) {
+          corners.normalizedArea <= 0.996) {
         return DetectedDocumentInfo(
           corners: corners,
           imageWidth: origW,
@@ -409,7 +411,7 @@ Future<DocumentScannerResult> _runScannerIsolate(
 
     if (params.exportAsPdf) {
       final pdf = pw.Document();
-      final jpgBytes = Uint8List.fromList(img.encodeJpg(filtered, quality: 93));
+      final jpgBytes = Uint8List.fromList(img.encodeJpg(filtered, quality: 95));
       final pwImg = pw.MemoryImage(jpgBytes);
 
       pdf.addPage(
@@ -432,7 +434,7 @@ Future<DocumentScannerResult> _runScannerIsolate(
       if (ext == 'png') {
         encoded = Uint8List.fromList(img.encodePng(filtered));
       } else {
-        encoded = Uint8List.fromList(img.encodeJpg(filtered, quality: 95));
+        encoded = Uint8List.fromList(img.encodeJpg(filtered, quality: 96));
       }
       await File(params.outputPath).writeAsBytes(encoded);
     }
@@ -508,7 +510,7 @@ Future<BatchDocumentScanResult> _runBatchScannerIsolate(
       final pdf = pw.Document();
 
       for (final image in processedImages) {
-        final jpgBytes = Uint8List.fromList(img.encodeJpg(image, quality: 93));
+        final jpgBytes = Uint8List.fromList(img.encodeJpg(image, quality: 95));
         final pwImg = pw.MemoryImage(jpgBytes);
 
         late PdfPageFormat pageFormat;
@@ -544,14 +546,14 @@ Future<BatchDocumentScanResult> _runBatchScannerIsolate(
       final rawName = fileObj.uri.pathSegments.last.replaceAll(RegExp(r'\.[^.]+$'), '');
 
       if (processedImages.length == 1) {
-        final jpgBytes = img.encodeJpg(processedImages[0], quality: 95);
+        final jpgBytes = img.encodeJpg(processedImages[0], quality: 96);
         await File(params.outputPath).writeAsBytes(jpgBytes);
         generatedImagePaths.add(params.outputPath);
       } else {
         for (int i = 0; i < processedImages.length; i++) {
           final pageImg = processedImages[i];
           final pagePath = '$baseDir/${rawName}_page_${i + 1}.jpg';
-          final jpgBytes = img.encodeJpg(pageImg, quality: 95);
+          final jpgBytes = img.encodeJpg(pageImg, quality: 96);
           await File(pagePath).writeAsBytes(jpgBytes);
           generatedImagePaths.add(pagePath);
         }
@@ -581,7 +583,7 @@ Future<BatchDocumentScanResult> _runBatchScannerIsolate(
 }
 
 /// Perspective warp engine using closed-form 3x3 homography matrix projection
-/// with bilinear sub-pixel resampling.
+/// with Catmull-Rom bicubic sub-pixel resampling over flat RGB byte buffers.
 img.Image _warpQuadPerspective(
   img.Image srcImg,
   Offset topLeft,
@@ -609,8 +611,8 @@ img.Image _warpQuadPerspective(
   final leftH = math.sqrt(math.pow(p3x - p0x, 2) + math.pow(p3y - p0y, 2));
   final rightH = math.sqrt(math.pow(p2x - p1x, 2) + math.pow(p2y - p1y, 2));
 
-  final targetW = math.max(topW, botW).round().clamp(100, 4000);
-  final targetH = math.max(leftH, rightH).round().clamp(100, 4000);
+  final targetW = math.max(topW, botW).round().clamp(100, 4800);
+  final targetH = math.max(leftH, rightH).round().clamp(100, 4800);
 
   final dx1 = p1x - p2x;
   final dx2 = p3x - p2x;
@@ -645,56 +647,121 @@ img.Image _warpQuadPerspective(
     h22 = 1.0;
   }
 
-  final outputImg = img.Image(width: targetW, height: targetH);
   final imgW = srcImg.width;
   final imgH = srcImg.height;
+  final srcStride = imgW * 3;
+  final srcBytes = srcImg.getBytes(order: img.ChannelOrder.rgb);
+  final outBytes = Uint8List(targetW * targetH * 3);
+
   final denomW = math.max(1, targetW - 1).toDouble();
   final denomH = math.max(1, targetH - 1).toDouble();
 
+  int outOffset = 0;
   for (int y = 0; y < targetH; y++) {
     final v = y / denomH;
+    final rowH0 = h01 * v + h02;
+    final rowH1 = h11 * v + h12;
+    final rowH2 = h21 * v + h22;
+
     for (int x = 0; x < targetW; x++) {
       final u = x / denomW;
 
-      final wPrime = h20 * u + h21 * v + h22;
+      final wPrime = h20 * u + rowH2;
       final safeWPrime = wPrime.abs() < 1e-7 ? 1e-7 : wPrime;
 
-      final srcX = (h00 * u + h01 * v + h02) / safeWPrime;
-      final srcY = (h10 * u + h11 * v + h12) / safeWPrime;
+      final srcX = (h00 * u + rowH0) / safeWPrime;
+      final srcY = (h10 * u + rowH1) / safeWPrime;
 
       final xFloor = srcX.floor();
       final yFloor = srcY.floor();
-      final xCeil = xFloor + 1;
-      final yCeil = yFloor + 1;
-
       final fx = srcX - xFloor;
       final fy = srcY - yFloor;
 
-      final p00 = srcImg.getPixel(xFloor.clamp(0, imgW - 1), yFloor.clamp(0, imgH - 1));
-      final p10 = srcImg.getPixel(xCeil.clamp(0, imgW - 1), yFloor.clamp(0, imgH - 1));
-      final p01 = srcImg.getPixel(xFloor.clamp(0, imgW - 1), yCeil.clamp(0, imgH - 1));
-      final p11 = srcImg.getPixel(xCeil.clamp(0, imgW - 1), yCeil.clamp(0, imgH - 1));
+      if (xFloor >= 1 && xFloor < imgW - 2 && yFloor >= 1 && yFloor < imgH - 2) {
+        // Catmull-Rom 4x4 bicubic interpolation for crisp slanted text strokes
+        final wx0 = 0.5 * fx * (fx * (2.0 - fx) - 1.0);
+        final wx1 = 1.0 + 0.5 * fx * fx * (3.0 * fx - 5.0);
+        final wx2 = 0.5 * fx * (1.0 + fx * (4.0 - 3.0 * fx));
+        final wx3 = 0.5 * fx * fx * (fx - 1.0);
 
-      final w00 = (1 - fx) * (1 - fy);
-      final w10 = fx * (1 - fy);
-      final w01 = (1 - fx) * fy;
-      final w11 = fx * fy;
+        final wy0 = 0.5 * fy * (fy * (2.0 - fy) - 1.0);
+        final wy1 = 1.0 + 0.5 * fy * fy * (3.0 * fy - 5.0);
+        final wy2 = 0.5 * fy * (1.0 + fy * (4.0 - 3.0 * fy));
+        final wy3 = 0.5 * fy * fy * (fy - 1.0);
 
-      final r = (p00.r * w00 + p10.r * w10 + p01.r * w01 + p11.r * w11)
-          .round()
-          .clamp(0, 255);
-      final g = (p00.g * w00 + p10.g * w10 + p01.g * w01 + p11.g * w11)
-          .round()
-          .clamp(0, 255);
-      final b = (p00.b * w00 + p10.b * w10 + p01.b * w01 + p11.b * w11)
-          .round()
-          .clamp(0, 255);
+        double accR = 0.0, accG = 0.0, accB = 0.0;
+        for (int ky = -1; ky <= 2; ky++) {
+          final wy = ky == -1
+              ? wy0
+              : (ky == 0 ? wy1 : (ky == 1 ? wy2 : wy3));
+          final base = (yFloor + ky) * srcStride + (xFloor - 1) * 3;
+          final rRow = srcBytes[base] * wx0 +
+              srcBytes[base + 3] * wx1 +
+              srcBytes[base + 6] * wx2 +
+              srcBytes[base + 9] * wx3;
+          final gRow = srcBytes[base + 1] * wx0 +
+              srcBytes[base + 4] * wx1 +
+              srcBytes[base + 7] * wx2 +
+              srcBytes[base + 10] * wx3;
+          final bRow = srcBytes[base + 2] * wx0 +
+              srcBytes[base + 5] * wx1 +
+              srcBytes[base + 8] * wx2 +
+              srcBytes[base + 11] * wx3;
+          accR += rRow * wy;
+          accG += gRow * wy;
+          accB += bRow * wy;
+        }
 
-      outputImg.setPixelRgb(x, y, r, g, b);
+        outBytes[outOffset] = accR.round().clamp(0, 255);
+        outBytes[outOffset + 1] = accG.round().clamp(0, 255);
+        outBytes[outOffset + 2] = accB.round().clamp(0, 255);
+      } else {
+        // Clamped bilinear fallback at outer 1px source border
+        final x0 = xFloor.clamp(0, imgW - 1) * 3;
+        final x1 = (xFloor + 1).clamp(0, imgW - 1) * 3;
+        final y0 = yFloor.clamp(0, imgH - 1) * srcStride;
+        final y1 = (yFloor + 1).clamp(0, imgH - 1) * srcStride;
+
+        final w00 = (1.0 - fx) * (1.0 - fy);
+        final w10 = fx * (1.0 - fy);
+        final w01 = (1.0 - fx) * fy;
+        final w11 = fx * fy;
+
+        final i00 = y0 + x0;
+        final i10 = y0 + x1;
+        final i01 = y1 + x0;
+        final i11 = y1 + x1;
+
+        outBytes[outOffset] = (srcBytes[i00] * w00 +
+                srcBytes[i10] * w10 +
+                srcBytes[i01] * w01 +
+                srcBytes[i11] * w11)
+            .round()
+            .clamp(0, 255);
+        outBytes[outOffset + 1] = (srcBytes[i00 + 1] * w00 +
+                srcBytes[i10 + 1] * w10 +
+                srcBytes[i01 + 1] * w01 +
+                srcBytes[i11 + 1] * w11)
+            .round()
+            .clamp(0, 255);
+        outBytes[outOffset + 2] = (srcBytes[i00 + 2] * w00 +
+                srcBytes[i10 + 2] * w10 +
+                srcBytes[i01 + 2] * w01 +
+                srcBytes[i11 + 2] * w11)
+            .round()
+            .clamp(0, 255);
+      }
+      outOffset += 3;
     }
   }
 
-  return outputImg;
+  return img.Image.fromBytes(
+    width: targetW,
+    height: targetH,
+    bytes: outBytes.buffer,
+    numChannels: 3,
+    order: img.ChannelOrder.rgb,
+  );
 }
 
 /// Estimates a smooth 2D local paper illumination envelope `(bgR, bgG, bgB)`
@@ -782,15 +849,18 @@ class _IlluminationField {
       }
     }
 
-    // 2. 5x5 morphological max-dilation by luminance so cells inside thick dark
-    //    logos/headers inherit the surrounding paper illumination
+    // 2. Morphological inpainting for cells inside thick dark logos/headers:
+    // Only inpaint cells whose paper luminance is significantly below surrounding
+    // cells (i.e. solid ink/photo blocks, preserving smooth paper gradients).
     final dilR = Float32List(n);
     final dilG = Float32List(n);
     final dilB = Float32List(n);
     for (int cy = 0; cy < gh; cy++) {
       for (int cx = 0; cx < gw; cx++) {
-        double bestL = -1;
-        int bestIdx = cy * gw + cx;
+        final curIdx = cy * gw + cx;
+        final curL = rawL[curIdx];
+        double bestL = curL;
+        int bestIdx = curIdx;
         for (int dy = -2; dy <= 2; dy++) {
           final ny = (cy + dy).clamp(0, gh - 1);
           for (int dx = -2; dx <= 2; dx++) {
@@ -802,10 +872,11 @@ class _IlluminationField {
             }
           }
         }
-        final idx = cy * gw + cx;
-        dilR[idx] = rawR[bestIdx];
-        dilG[idx] = rawG[bestIdx];
-        dilB[idx] = rawB[bestIdx];
+        final useBest = curL < bestL * 0.82;
+        final chosen = useBest ? bestIdx : curIdx;
+        dilR[curIdx] = rawR[chosen];
+        dilG[curIdx] = rawG[chosen];
+        dilB[curIdx] = rawB[chosen];
       }
     }
 
@@ -917,22 +988,54 @@ img.Image _applyDocumentFilter(img.Image input, DocumentScanFilter filter) {
           double nb = (b / bgB * 255.0).clamp(0.0, 255.0);
           final nLum = 0.299 * nr + 0.587 * ng + 0.114 * nb;
 
-          if (nLum >= 208.0) {
+          // C1-continuous tone curve across nLum == 194.0 (zero step banding)
+          if (nLum >= 194.0) {
             // Smoothly pull paper background & faint grain to pure crisp white
-            final t = ((nLum - 208.0) / 47.0).clamp(0.0, 1.0);
-            final s = t * t * (3.0 - 2.0 * t);
-            final pull = 0.35 + 0.65 * s;
+            final t = ((nLum - 194.0) / 48.0).clamp(0.0, 1.0);
+            final pull = t * t * (3.0 - 2.0 * t);
             nr = nr + (255.0 - nr) * pull;
             ng = ng + (255.0 - ng) * pull;
             nb = nb + (255.0 - nb) * pull;
           } else {
-            // Deepen ink & enrich colored stamps / signatures
-            final inkFactor = (0.70 + 0.30 * (nLum / 208.0)).clamp(0.68, 1.0);
+            // Deepen ink & enrich colored stamps / signatures smoothly up to 1.0 at 194
+            final u = (nLum / 194.0).clamp(0.0, 1.0);
+            final inkFactor = 0.66 + 0.34 * u;
             final dLum = nLum * inkFactor;
-            // Preserve & gently boost chroma saturation (1.16x)
-            nr = dLum + (nr - nLum) * 1.16;
-            ng = dLum + (ng - nLum) * 1.16;
-            nb = dLum + (nb - nLum) * 1.16;
+            final chromaBoost = 1.0 + 0.18 * (1.0 - u * u);
+            nr = dLum + (nr - nLum) * chromaBoost;
+            ng = dLum + (ng - nLum) * chromaBoost;
+            nb = dLum + (nb - nLum) * chromaBoost;
+          }
+
+          output.setPixelRgb(
+            x,
+            y,
+            nr.round().clamp(0, 255),
+            ng.round().clamp(0, 255),
+            nb.round().clamp(0, 255),
+          );
+          break;
+
+        case DocumentScanFilter.colorPro:
+          // Natural color fidelity: levels uneven shadows & mild indoor casts
+          // without bleaching pastel backgrounds, IDs, certificates, or photos.
+          final bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
+          final effBgR = math.max(58.0, 0.35 * bgR + 0.65 * bgLum);
+          final effBgG = math.max(58.0, 0.35 * bgG + 0.65 * bgLum);
+          final effBgB = math.max(58.0, 0.35 * bgB + 0.65 * bgLum);
+
+          double nr = (r / effBgR * 246.0).clamp(0.0, 255.0);
+          double ng = (g / effBgG * 246.0).clamp(0.0, 255.0);
+          double nb = (b / effBgB * 246.0).clamp(0.0, 255.0);
+          final nLum = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+
+          if (nLum < 168.0) {
+            final u = (nLum / 168.0).clamp(0.0, 1.0);
+            final dLum = nLum * (0.78 + 0.22 * u);
+            final chromaBoost = 1.0 + 0.08 * (1.0 - u);
+            nr = dLum + (nr - nLum) * chromaBoost;
+            ng = dLum + (ng - nLum) * chromaBoost;
+            nb = dLum + (nb - nLum) * chromaBoost;
           }
 
           output.setPixelRgb(
@@ -951,24 +1054,35 @@ img.Image _applyDocumentFilter(img.Image input, DocumentScanFilter filter) {
           final nLum = (lum / math.max(58.0, bgLum) * 255.0).clamp(0.0, 255.0);
 
           double val;
-          if (nLum >= 206.0) {
+          if (nLum >= 204.0) {
             val = 255.0;
-          } else if (nLum <= 112.0) {
-            val = (nLum * 0.22).clamp(0.0, 255.0);
+          } else if (nLum <= 118.0) {
+            val = (nLum * 0.18).clamp(0.0, 255.0);
           } else {
-            final t = (nLum - 112.0) / 94.0;
+            final t = (nLum - 118.0) / 86.0;
             final smoothT = t * t * (3.0 - 2.0 * t);
-            val = 24.6 + smoothT * (255.0 - 24.6);
+            val = 21.24 + smoothT * (255.0 - 21.24);
           }
           final bVal = val.round().clamp(0, 255);
           output.setPixelRgb(x, y, bVal, bVal, bVal);
           break;
 
         case DocumentScanFilter.grayscale:
+          // Full illumination-leveled grayscale (eliminates shadows while keeping smooth tones)
           final lum = 0.299 * r + 0.587 * g + 0.114 * b;
           final bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
-          final leveled = (lum / math.max(58.0, bgLum) * 250.0).clamp(0.0, 255.0);
-          final gray = (0.65 * leveled + 0.35 * lum).round().clamp(0, 255);
+          final nLum = (lum / math.max(58.0, bgLum) * 255.0).clamp(0.0, 255.0);
+
+          double gVal;
+          if (nLum >= 212.0) {
+            final t = ((nLum - 212.0) / 43.0).clamp(0.0, 1.0);
+            final pull = t * t * (3.0 - 2.0 * t);
+            gVal = nLum + (255.0 - nLum) * (0.88 * pull);
+          } else {
+            final u = (nLum / 212.0).clamp(0.0, 1.0);
+            gVal = nLum * (0.76 + 0.24 * u);
+          }
+          final gray = gVal.round().clamp(0, 255);
           output.setPixelRgb(x, y, gray, gray, gray);
           break;
 
@@ -978,5 +1092,79 @@ img.Image _applyDocumentFilter(img.Image input, DocumentScanFilter filter) {
     }
   }
 
+  // Edge-gated micro-sharpening enhances fine 7pt-10pt typography & signatures
+  // without amplifying flat paper noise or introducing bright halos.
+  final sharpenAmount = switch (filter) {
+    DocumentScanFilter.magicColor => 0.52,
+    DocumentScanFilter.colorPro => 0.46,
+    DocumentScanFilter.grayscale => 0.48,
+    DocumentScanFilter.blackAndWhite => 0.36,
+    DocumentScanFilter.original => 0.0,
+  };
+  if (sharpenAmount > 0) {
+    _sharpenDocumentText(output, amount: sharpenAmount);
+  }
+
   return output;
+}
+
+/// Fast separable 3x3 Gaussian edge-gated unsharp mask on luminance.
+/// Sharpens character strokes, serifs, and table lines while keeping flat paper
+/// completely noise-free via a dead-zone threshold and asymmetric halo clamp.
+void _sharpenDocumentText(img.Image image, {double amount = 0.50}) {
+  final w = image.width;
+  final h = image.height;
+  if (w < 4 || h < 4 || amount <= 0) return;
+
+  final n = w * h;
+  final lum = Uint8List(n);
+  for (int y = 0; y < h; y++) {
+    final row = y * w;
+    for (int x = 0; x < w; x++) {
+      final p = image.getPixel(x, y);
+      lum[row + x] =
+          ((77 * p.r.toInt() + 150 * p.g.toInt() + 29 * p.b.toInt()) >> 8)
+              .clamp(0, 255);
+    }
+  }
+
+  // Horizontal [1, 2, 1] pass
+  final tmp = Uint16List(n);
+  for (int y = 0; y < h; y++) {
+    final row = y * w;
+    tmp[row] = 3 * lum[row] + lum[row + 1];
+    for (int x = 1; x < w - 1; x++) {
+      tmp[row + x] = lum[row + x - 1] + (lum[row + x] << 1) + lum[row + x + 1];
+    }
+    tmp[row + w - 1] = lum[row + w - 2] + 3 * lum[row + w - 1];
+  }
+
+  // Vertical [1, 2, 1] pass + edge-gated luminance detail injection
+  for (int y = 1; y < h - 1; y++) {
+    final rPrev = (y - 1) * w;
+    final rCur = y * w;
+    final rNext = (y + 1) * w;
+    for (int x = 1; x < w - 1; x++) {
+      final idx = rCur + x;
+      final blurLum =
+          (tmp[rPrev + x] + (tmp[idx] << 1) + tmp[rNext + x] + 8) >> 4;
+      final diff = lum[idx] - blurLum;
+      final absDiff = diff < 0 ? -diff : diff;
+      if (absDiff <= 4) continue;
+
+      final ramp = absDiff >= 14 ? 1.0 : (absDiff - 4) / 10.0;
+      final rawBoost = diff * amount * ramp;
+      final delta = rawBoost.clamp(-38.0, 22.0).round();
+      if (delta == 0) continue;
+
+      final p = image.getPixel(x, y);
+      image.setPixelRgb(
+        x,
+        y,
+        (p.r.toInt() + delta).clamp(0, 255),
+        (p.g.toInt() + delta).clamp(0, 255),
+        (p.b.toInt() + delta).clamp(0, 255),
+      );
+    }
+  }
 }

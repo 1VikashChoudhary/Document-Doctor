@@ -40,7 +40,7 @@ class SmartCameraCapturedPage {
 enum ScannerCapturePreset {
   multiPageDoc('Document', Icons.description_outlined, DocumentScanFilter.magicColor, false),
   receipt('Receipt', Icons.receipt_long_outlined, DocumentScanFilter.blackAndWhite, true),
-  idCard('ID / Card', Icons.badge_outlined, DocumentScanFilter.magicColor, true),
+  idCard('ID / Card', Icons.badge_outlined, DocumentScanFilter.colorPro, true),
   bookNotes('Book / Notes', Icons.menu_book_outlined, DocumentScanFilter.grayscale, false);
 
   final String label;
@@ -78,6 +78,14 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   CameraController? _controller;
   CameraDescription? _activeCamera;
+  List<CameraDescription> _backCameras = const [];
+  int _activeBackCameraIndex = 0;
+
+  // Optical / multi-lens zoom controls (1.0x sharp main sensor by default)
+  double _minZoom = 1.0;
+  double _maxZoom = 1.0;
+  double _currentZoom = 1.0;
+  double _pinchBaseZoom = 1.0;
 
   bool _isInitializing = true;
   bool _permissionDenied = false;
@@ -228,7 +236,7 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
           bytes,
           width,
           height,
-          minAreaRatio: 0.09,
+          minAreaRatio: 0.08,
         );
         mainSendPort.send([detected?.toMessage(), meanLuma]);
       } catch (_) {
@@ -275,83 +283,149 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
         return;
       }
 
-      final backCam = cameras.firstWhere(
-        (c) => c.lensDirection == CameraLensDirection.back,
-        orElse: () => cameras.first,
-      );
-      _activeCamera = backCam;
-
-      // Try ultraHigh (4K crisp 300-DPI text) first, gracefully falling back to veryHigh/high
-      CameraController? initializedController;
-      final presets = [
-        ResolutionPreset.ultraHigh,
-        ResolutionPreset.veryHigh,
-        ResolutionPreset.high,
-      ];
-
-      Object? lastErr;
-      for (final preset in presets) {
-        final candidate = CameraController(
-          backCam,
-          preset,
-          enableAudio: false,
-          imageFormatGroup: Platform.isIOS
-              ? ImageFormatGroup.bgra8888
-              : ImageFormatGroup.yuv420,
-        );
-        try {
-          await candidate.initialize();
-          initializedController = candidate;
-          break;
-        } catch (e) {
-          lastErr = e;
-          try {
-            await candidate.dispose();
-          } catch (_) {}
-        }
+      final backCams = cameras
+          .where((c) => c.lensDirection == CameraLensDirection.back)
+          .toList();
+      _backCameras = backCams;
+      if (_activeBackCameraIndex >= backCams.length) {
+        _activeBackCameraIndex = 0;
       }
-
-      if (initializedController == null) {
-        if (mounted) {
-          setState(() {
-            _isInitializing = false;
-            _cameraError = 'Unable to start camera: $lastErr';
-          });
-        }
-        return;
-      }
-
-      try {
-        await initializedController.lockCaptureOrientation(
-          DeviceOrientation.portraitUp,
-        );
-      } catch (_) {}
-      try {
-        await initializedController.setFocusMode(FocusMode.auto);
-      } catch (_) {}
-      try {
-        await initializedController.setExposureMode(ExposureMode.auto);
-      } catch (_) {}
-      try {
-        await initializedController.setFlashMode(_flashMode);
-      } catch (_) {}
-
-      _controller = initializedController;
-
-      if (initializedController.supportsImageStreaming()) {
-        await initializedController.startImageStream(_onCameraImage);
-      }
-
-      if (mounted) {
-        setState(() {
-          _isInitializing = false;
-        });
-      }
+      final backCam = backCams.isNotEmpty
+          ? backCams[_activeBackCameraIndex]
+          : cameras.first;
+      await _startControllerForCamera(backCam);
     } catch (e) {
       if (mounted) {
         setState(() {
           _isInitializing = false;
           _cameraError = 'Camera initialization failed: $e';
+        });
+      }
+    }
+  }
+
+  Future<void> _startControllerForCamera(CameraDescription targetCam) async {
+    await _disposeCamera();
+    _activeCamera = targetCam;
+
+    // Prefer ResolutionPreset.max FIRST to unlock the full uncropped 4:3 native
+    // camera sensor (12MP+, 33% wider horizontal FOV than 16:9 ultraHigh/veryHigh),
+    // gracefully falling back if a device cannot stream + capture at max.
+    CameraController? initializedController;
+    const presets = [
+      ResolutionPreset.max,
+      ResolutionPreset.ultraHigh,
+      ResolutionPreset.veryHigh,
+      ResolutionPreset.high,
+    ];
+
+    Object? lastErr;
+    for (final preset in presets) {
+      final candidate = CameraController(
+        targetCam,
+        preset,
+        enableAudio: false,
+        imageFormatGroup: Platform.isIOS
+            ? ImageFormatGroup.bgra8888
+            : ImageFormatGroup.yuv420,
+      );
+      try {
+        await candidate.initialize();
+        initializedController = candidate;
+        break;
+      } catch (e) {
+        lastErr = e;
+        try {
+          await candidate.dispose();
+        } catch (_) {}
+      }
+    }
+
+    if (initializedController == null) {
+      if (mounted) {
+        setState(() {
+          _isInitializing = false;
+          _cameraError = 'Unable to start camera: $lastErr';
+        });
+      }
+      return;
+    }
+
+    try {
+      await initializedController.lockCaptureOrientation(
+        DeviceOrientation.portraitUp,
+      );
+    } catch (_) {}
+    try {
+      await initializedController.setFocusMode(FocusMode.auto);
+    } catch (_) {}
+    try {
+      await initializedController.setExposureMode(ExposureMode.auto);
+    } catch (_) {}
+    try {
+      await initializedController.setFlashMode(_flashMode);
+    } catch (_) {}
+
+    double minZ = 1.0;
+    double maxZ = 1.0;
+    try {
+      minZ = (await initializedController.getMinZoomLevel()).clamp(0.4, 1.0);
+      maxZ = (await initializedController.getMaxZoomLevel()).clamp(1.0, 6.0);
+    } catch (_) {}
+    final defaultZoom = 1.0.clamp(minZ, maxZ);
+    try {
+      await initializedController.setZoomLevel(defaultZoom);
+    } catch (_) {}
+
+    _minZoom = minZ;
+    _maxZoom = maxZ;
+    _currentZoom = defaultZoom;
+    _pinchBaseZoom = defaultZoom;
+    _controller = initializedController;
+
+    if (initializedController.supportsImageStreaming()) {
+      await initializedController.startImageStream(_onCameraImage);
+    }
+
+    if (mounted) {
+      setState(() {
+        _isInitializing = false;
+      });
+    }
+  }
+
+  Future<void> _setZoomLevel(double targetZoom, {bool haptic = false}) async {
+    final cam = _controller;
+    if (cam == null || !cam.value.isInitialized) return;
+    final clamped = targetZoom.clamp(_minZoom, _maxZoom);
+    if ((clamped - _currentZoom).abs() < 0.015) return;
+    if (haptic) HapticService.selection();
+    setState(() {
+      _currentZoom = clamped;
+    });
+    try {
+      await cam.setZoomLevel(clamped);
+    } catch (_) {}
+  }
+
+  Future<void> _switchBackLens() async {
+    if (_backCameras.length <= 1 || _isInitializing || _isCapturing) return;
+    HapticService.selection();
+    _resetSteadyLock();
+    _targetQuad = null;
+    _displayQuad = null;
+    setState(() {
+      _isInitializing = true;
+      _activeBackCameraIndex =
+          (_activeBackCameraIndex + 1) % _backCameras.length;
+    });
+    try {
+      await _startControllerForCamera(_backCameras[_activeBackCameraIndex]);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isInitializing = false;
+          _cameraError = 'Unable to switch lens: $e';
         });
       }
     }
@@ -391,7 +465,7 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
         rotation = 0;
       }
 
-      // Downsample right here to a compact ~320px GrayFrame (< 60 KB) for zero-copy isolate transfer
+      // Downsample right here to a compact ~360px GrayFrame (< 75 KB) for zero-copy isolate transfer
       final gray = DocumentEdgeDetector.prepareFrame(
         bytes: plane.bytes,
         width: image.width,
@@ -400,7 +474,7 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
         pixelStride: plane.bytesPerPixel ?? 1,
         rotation: rotation,
         mirrorHorizontal: isFront,
-        targetLongSide: 320,
+        targetLongSide: 360,
       );
 
       _workerSendPort!.send([
@@ -531,8 +605,8 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
       return;
     }
 
-    // 3. Guidance checks (distance & confidence)
-    if (quad.area < 0.13) {
+    // 3. Guidance checks (distance & confidence — supports close-up ~96% frame-filling scans)
+    if (quad.area < 0.10) {
       _resetSteadyLock();
       if (mounted) {
         setState(() {
@@ -542,7 +616,8 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
       return;
     }
 
-    if (quad.confidence < 0.63) {
+    final minLockConfidence = quad.area >= 0.55 ? 0.56 : 0.61;
+    if (quad.confidence < minLockConfidence) {
       _lockProgress = math.max(0.0, _lockProgress - 0.08);
       if (mounted) {
         setState(() {
@@ -804,10 +879,25 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // 1. Live Camera Viewfinder + Synchronized 1:1 Edge Polygon Overlay
-            _buildCameraStage(context),
+            // Dedicated 3-zone commercial layout:
+            // Top HUD + Full Uncropped 4:3 Sensor Viewfinder + Bottom Dock
+            Column(
+              children: [
+                _buildTopHud(context),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    child: _buildCameraStage(context),
+                  ),
+                ),
+                _buildBottomDock(context),
+              ],
+            ),
 
-            // 2. Crisp White Shutter Flash Feedback
+            // Crisp White Shutter Flash Feedback
             IgnorePointer(
               child: AnimatedBuilder(
                 animation: _shutterFlashController,
@@ -820,30 +910,6 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
                   );
                 },
               ),
-            ),
-
-            // 3. Top Glass Studio HUD Bar
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: _buildTopHud(context),
-            ),
-
-            // 4. Floating Dynamic Guidance & Auto-Lock Pill
-            Positioned(
-              left: 20,
-              right: 20,
-              bottom: 206 + MediaQuery.of(context).padding.bottom,
-              child: Center(child: _buildGuidancePill()),
-            ),
-
-            // 5. Bottom Pro Camera Dock (Presets + Shutter + Multi-Page Stack)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _buildBottomDock(context),
             ),
           ],
         ),
@@ -891,29 +957,54 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
 
     final cam = _controller!;
     // CameraController.value.aspectRatio is landscape (width / height > 1).
-    // In portraitUp, portrait aspect ratio is 1 / cam.value.aspectRatio.
+    // In portraitUp, portrait aspect ratio is 1 / cam.value.aspectRatio (~0.75 for full 4:3 sensor).
     final rawAspect = cam.value.aspectRatio;
     final portraitAspect = rawAspect > 1.0 ? (1.0 / rawAspect) : rawAspect;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Fill viewport edge-to-edge cleanly while keeping overlay strictly 1:1 with CameraPreview
-        final boxW = constraints.maxWidth;
-        final boxH = boxW / portraitAspect;
+        // Fit 100% of the native sensor FOV inside the stage (BoxFit.contain semantics)
+        // so zero horizontal or vertical cropping occurs and overlay maps 1:1 to takePicture().
+        final availW = math.max(1.0, constraints.maxWidth);
+        final availH = math.max(1.0, constraints.maxHeight);
+        double viewW = availW;
+        double viewH = viewW / portraitAspect;
+        if (viewH > availH) {
+          viewH = availH;
+          viewW = viewH * portraitAspect;
+        }
 
-        return ClipRect(
-          child: OverflowBox(
-            maxWidth: double.infinity,
-            maxHeight: double.infinity,
-            alignment: Alignment.center,
-            child: FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                width: boxW,
-                height: boxH,
+        final zoomStrip = _buildZoomControlsBar();
+
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            // Full uncropped 4:3 optical viewfinder frame
+            Container(
+              width: viewW,
+              height: viewH,
+              decoration: BoxDecoration(
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  width: 1.0,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(15),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTapUp: (d) => _onTapToFocus(d, Size(boxW, boxH)),
+                  onTapUp: (d) => _onTapToFocus(d, Size(viewW, viewH)),
+                  onScaleStart: (_) {
+                    _pinchBaseZoom = _currentZoom;
+                  },
+                  onScaleUpdate: (details) {
+                    if (details.pointerCount >= 2 ||
+                        (details.scale - 1.0).abs() > 0.02) {
+                      _setZoomLevel(_pinchBaseZoom * details.scale);
+                    }
+                  },
                   child: CameraPreview(
                     cam,
                     child: CustomPaint(
@@ -930,9 +1021,134 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
                 ),
               ),
             ),
-          ),
+
+            // Bottom-anchored Zoom / Wide-Lens Selector + Guidance Status Pill
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 8,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (zoomStrip != null) ...[
+                    zoomStrip,
+                    const SizedBox(height: 8),
+                  ],
+                  Center(child: _buildGuidancePill()),
+                ],
+              ),
+            ),
+          ],
         );
       },
+    );
+  }
+
+  String _formatZoomLabel(double z) {
+    final rounded10 = (z * 10).round() / 10.0;
+    if ((rounded10 - rounded10.roundToDouble()).abs() < 0.05) {
+      return '${rounded10.round()}×';
+    }
+    return '${rounded10.toStringAsFixed(1)}×';
+  }
+
+  Widget? _buildZoomControlsBar() {
+    final presets = <double>[];
+    if (_minZoom < 0.92) {
+      presets.add(double.parse(_minZoom.toStringAsFixed(1)));
+    }
+    presets.add(1.0.clamp(_minZoom, _maxZoom));
+    if (_maxZoom >= 1.5) presets.add(1.5);
+    if (_maxZoom >= 2.0) presets.add(2.0);
+
+    final showSeparateLensSwitch =
+        _minZoom >= 0.95 && _backCameras.length > 1;
+
+    if (presets.length <= 1 && !showSeparateLensSwitch) {
+      return null;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final z in presets)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: GestureDetector(
+                onTap: () => _setZoomLevel(z, haptic: true),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (_currentZoom - z).abs() < 0.14
+                        ? const Color(0xFF10B981).withValues(alpha: 0.28)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: (_currentZoom - z).abs() < 0.14
+                          ? const Color(0xFF34D399)
+                          : Colors.transparent,
+                    ),
+                  ),
+                  child: Text(
+                    _formatZoomLabel(
+                      (_currentZoom - z).abs() < 0.14 ? _currentZoom : z,
+                    ),
+                    style: TextStyle(
+                      color: (_currentZoom - z).abs() < 0.14
+                          ? const Color(0xFF6EE7B7)
+                          : Colors.white70,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (showSeparateLensSwitch) ...[
+            const SizedBox(width: 4),
+            GestureDetector(
+              onTap: _switchBackLens,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.cameraswitch_outlined,
+                      size: 13,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Lens ${_activeBackCameraIndex + 1}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -946,17 +1162,8 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
     final flashActive = _flashMode != FlashMode.off;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(14, topPad + 10, 14, 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.black.withValues(alpha: 0.78),
-            Colors.black.withValues(alpha: 0.0),
-          ],
-        ),
-      ),
+      padding: EdgeInsets.fromLTRB(12, topPad + 8, 12, 8),
+      color: const Color(0xFF05080F),
       child: Row(
         children: [
           // Close Button
@@ -971,107 +1178,126 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
               }
             },
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
 
-          // Auto / Manual Hands-Free Capture Pill Toggle
-          GestureDetector(
-            onTap: () {
-              HapticService.selection();
-              setState(() {
-                _autoCaptureEnabled = !_autoCaptureEnabled;
-                _resetSteadyLock();
-                _statusMessage = _autoCaptureEnabled
-                    ? 'Auto-Capture enabled • Point at document'
-                    : 'Manual mode • Tap shutter to capture';
-              });
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-              decoration: BoxDecoration(
-                color: _autoCaptureEnabled
-                    ? const Color(0xFF10B981).withValues(alpha: 0.22)
-                    : Colors.white.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: _autoCaptureEnabled
-                      ? const Color(0xFF10B981)
-                      : Colors.white.withValues(alpha: 0.24),
-                  width: 1.2,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _autoCaptureEnabled
-                        ? Icons.hdr_auto_rounded
-                        : Icons.touch_app_rounded,
-                    size: 16,
-                    color: _autoCaptureEnabled
-                        ? const Color(0xFF34D399)
-                        : Colors.white70,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _autoCaptureEnabled ? 'AUTO-CAPTURE' : 'MANUAL',
-                    style: TextStyle(
-                      color: _autoCaptureEnabled
-                          ? const Color(0xFF6EE7B7)
-                          : Colors.white,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
+          // Center Mode Pills wrapped in Expanded + FittedBox so narrow 340px screens never overflow
+          Expanded(
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Auto / Manual Hands-Free Capture Pill Toggle
+                    GestureDetector(
+                      onTap: () {
+                        HapticService.selection();
+                        setState(() {
+                          _autoCaptureEnabled = !_autoCaptureEnabled;
+                          _resetSteadyLock();
+                          _statusMessage = _autoCaptureEnabled
+                              ? 'Auto-Capture enabled • Point at document'
+                              : 'Manual mode • Tap shutter to capture';
+                        });
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _autoCaptureEnabled
+                              ? const Color(0xFF10B981).withValues(alpha: 0.22)
+                              : Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: _autoCaptureEnabled
+                                ? const Color(0xFF10B981)
+                                : Colors.white.withValues(alpha: 0.24),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _autoCaptureEnabled
+                                  ? Icons.hdr_auto_rounded
+                                  : Icons.touch_app_rounded,
+                              size: 16,
+                              color: _autoCaptureEnabled
+                                  ? const Color(0xFF34D399)
+                                  : Colors.white70,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              _autoCaptureEnabled ? 'AUTO-CAPTURE' : 'MANUAL',
+                              style: TextStyle(
+                                color: _autoCaptureEnabled
+                                    ? const Color(0xFF6EE7B7)
+                                    : Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+
+                    const SizedBox(width: 7),
+
+                    // Batch vs Single Page Toggle Pill
+                    GestureDetector(
+                      onTap: () {
+                        HapticService.selection();
+                        setState(() => _singlePageMode = !_singlePageMode);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.20),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _singlePageMode
+                                  ? Icons.crop_portrait_rounded
+                                  : Icons.dynamic_feed_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _singlePageMode ? '1-PAGE' : 'BATCH',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
 
           const SizedBox(width: 8),
-
-          // Batch vs Single Page Toggle Pill
-          GestureDetector(
-            onTap: () {
-              HapticService.selection();
-              setState(() => _singlePageMode = !_singlePageMode);
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.20),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _singlePageMode
-                        ? Icons.crop_portrait_rounded
-                        : Icons.dynamic_feed_rounded,
-                    size: 15,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    _singlePageMode ? '1-PAGE' : 'BATCH',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          const Spacer(),
 
           // Grid Toggle
           _GlassCircleButton(
@@ -1172,19 +1398,8 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
     final botPad = MediaQuery.of(context).padding.bottom;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(18, 16, 18, botPad + 18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [
-            const Color(0xFF05080F).withValues(alpha: 0.96),
-            const Color(0xFF05080F).withValues(alpha: 0.82),
-            Colors.transparent,
-          ],
-          stops: const [0.0, 0.72, 1.0],
-        ),
-      ),
+      padding: EdgeInsets.fromLTRB(16, 10, 16, botPad + 14),
+      color: const Color(0xFF05080F),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1254,7 +1469,7 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
             ),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
 
           // Main Camera Action Row: Gallery | Dual-Ring Auto/Manual Shutter | Page Stack & Done CTA
           Row(
@@ -1265,39 +1480,43 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
                 width: 104,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: InkWell(
-                    onTap: _isCapturing ? null : _importFromGallery,
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.18),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: InkWell(
+                      onTap: _isCapturing ? null : _importFromGallery,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 9,
                         ),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.photo_library_outlined,
-                            color: Colors.white,
-                            size: 19,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
                           ),
-                          SizedBox(width: 6),
-                          Text(
-                            'Gallery',
-                            style: TextStyle(
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.photo_library_outlined,
                               color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              size: 19,
                             ),
-                          ),
-                        ],
+                            SizedBox(width: 6),
+                            Text(
+                              'Gallery',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1369,62 +1588,66 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
                   alignment: Alignment.centerRight,
                   child: _capturedPages.isEmpty
                       ? const SizedBox.shrink()
-                      : GestureDetector(
-                          onTap: _finishSession,
-                          child: Container(
-                            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF10B981), Color(0xFF059669)],
-                              ),
-                              borderRadius: BorderRadius.circular(18),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF10B981)
-                                      .withValues(alpha: 0.40),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 4),
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: GestureDetector(
+                            onTap: _finishSession,
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF10B981), Color(0xFF059669)],
                                 ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: SizedBox(
-                                    width: 34,
-                                    height: 34,
-                                    child: Image.file(
-                                      File(_capturedPages.last.imagePath),
-                                      fit: BoxFit.cover,
+                                borderRadius: BorderRadius.circular(18),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF10B981)
+                                        .withValues(alpha: 0.40),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: SizedBox(
+                                      width: 34,
+                                      height: 34,
+                                      child: Image.file(
+                                        File(_capturedPages.last.imagePath),
+                                        fit: BoxFit.cover,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'Done (${_capturedPages.length})',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
+                                  const SizedBox(width: 8),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Done (${_capturedPages.length})',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                        ),
                                       ),
-                                    ),
-                                    const Text(
-                                      'Review →',
-                                      style: TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
+                                      const Text(
+                                        'Review →',
+                                        style: TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -1796,9 +2019,11 @@ class _LiveScannerHudPainter extends CustomPainter {
   }
 
   void _drawSearchingFrameBrackets(Canvas canvas, Size size) {
-    final marginX = size.width * 0.11;
-    final marginTop = size.height * 0.17;
-    final marginBot = size.height * 0.27;
+    // Full-frame commercial viewfinder guide brackets (~90% width x ~88% height)
+    // encouraging natural close-up scanning without wasted border margins.
+    final marginX = size.width * 0.05;
+    final marginTop = size.height * 0.05;
+    final marginBot = size.height * 0.10;
     final rect = Rect.fromLTRB(
       marginX,
       marginTop,

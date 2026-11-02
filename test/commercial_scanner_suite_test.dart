@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:image_to_pdf/features/document_scanner/domain/services/document_scanner_service.dart';
 import 'package:image_to_pdf/features/document_scanner/presentation/document_scanner_dialog.dart';
 import 'package:image_to_pdf/features/document_scanner/presentation/document_scanner_screen.dart';
+import 'package:image_to_pdf/features/document_scanner/presentation/smart_camera_scanner_screen.dart';
 import 'package:image_to_pdf/features/settings/data/settings_controller.dart';
 import 'package:image_to_pdf/main.dart';
 import 'package:path/path.dart' as p;
@@ -206,6 +207,172 @@ void main() {
         expect(previewImg.width, greaterThan(previewImg.height));
       },
     );
+
+    test(
+      'Grayscale filter completely removes 48% diagonal shadow while preserving crisp dark ink',
+      () async {
+        final det = await DocumentScannerService.autoDetectDocument(
+          shadowedDocPath,
+        );
+        final outJpg = p.join(tempDir.path, 'leveled_grayscale.jpg');
+
+        final scanRes = await DocumentScannerService.scanAndEnhanceDocument(
+          DocumentScannerParams(
+            inputPath: shadowedDocPath,
+            outputPath: outJpg,
+            topLeft: det.corners.topLeft,
+            topRight: det.corners.topRight,
+            bottomRight: det.corners.bottomRight,
+            bottomLeft: det.corners.bottomLeft,
+            filter: DocumentScanFilter.grayscale,
+            exportAsPdf: false,
+          ),
+        );
+
+        expect(scanRes.isSuccess, isTrue);
+        final enhanced = img.decodeImage(File(outJpg).readAsBytesSync())!;
+
+        double meanLum(int x0, int y0, int x1, int y1) {
+          double sum = 0;
+          int count = 0;
+          for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
+              final px = enhanced.getPixel(x, y);
+              sum += px.r.toDouble();
+              count++;
+            }
+          }
+          return sum / count;
+        }
+
+        final litPaperLum = meanLum(12, 12, 55, 55);
+        final shadowedPaperLum = meanLum(
+          enhanced.width - 55,
+          enhanced.height - 55,
+          enhanced.width - 12,
+          enhanced.height - 12,
+        );
+
+        expect(litPaperLum, greaterThan(238.0));
+        expect(shadowedPaperLum, greaterThan(235.0));
+        expect((litPaperLum - shadowedPaperLum).abs(), lessThan(12.0));
+
+        double minInkLum = 255.0;
+        for (int y = 60; y < enhanced.height - 60; y++) {
+          for (int x = 80; x < enhanced.width - 80; x += 3) {
+            final lum = enhanced.getPixel(x, y).r.toDouble();
+            if (lum < minInkLum) minInkLum = lum;
+          }
+        }
+        expect(minInkLum, lessThan(55.0));
+      },
+    );
+
+    test(
+      'Color Pro filter levels shadows while preserving natural pastel ID/certificate tint',
+      () async {
+        const w = 420;
+        const h = 280;
+        final cardImg = img.Image(width: w, height: h);
+        for (int y = 0; y < h; y++) {
+          for (int x = 0; x < w; x++) {
+            // Diagonal illumination drop from 1.0 down to 0.52
+            final illum = 1.0 - 0.48 * ((x / w) * 0.6 + (y / h) * 0.4);
+            // Pastel sky-blue ID security card surface
+            int r = (196 * illum).round().clamp(0, 255);
+            int g = (224 * illum).round().clamp(0, 255);
+            int b = (248 * illum).round().clamp(0, 255);
+            if (x > 50 && x < 360 && y > 70 && y < 210 && (y % 28 < 4)) {
+              r = (24 * illum).round();
+              g = (28 * illum).round();
+              b = (40 * illum).round();
+            }
+            cardImg.setPixelRgb(x, y, r, g, b);
+          }
+        }
+
+        final inPath = p.join(tempDir.path, 'pastel_id_card.png');
+        final outPath = p.join(tempDir.path, 'pastel_id_color_pro.png');
+        File(inPath).writeAsBytesSync(img.encodePng(cardImg));
+
+        final res = await DocumentScannerService.scanAndEnhanceDocument(
+          DocumentScannerParams(
+            inputPath: inPath,
+            outputPath: outPath,
+            topLeft: Offset.zero,
+            topRight: const Offset(1, 0),
+            bottomRight: const Offset(1, 1),
+            bottomLeft: const Offset(0, 1),
+            filter: DocumentScanFilter.colorPro,
+            exportAsPdf: false,
+          ),
+        );
+
+        expect(res.isSuccess, isTrue);
+        final out = img.decodeImage(File(outPath).readAsBytesSync())!;
+
+        // Sample top-left lit pastel corner vs bottom-right shadowed pastel corner
+        final tl = out.getPixel(20, 20);
+        final br = out.getPixel(w - 20, h - 20);
+        final tlLum = 0.299 * tl.r + 0.587 * tl.g + 0.114 * tl.b;
+        final brLum = 0.299 * br.r + 0.587 * br.g + 0.114 * br.b;
+
+        // Shadow is leveled evenly across the card
+        expect((tlLum - brLum).abs(), lessThan(10.0));
+        // Authentic pastel blue chroma (B > R) is preserved, NOT bleached to 255 white!
+        expect(tl.b - tl.r, greaterThan(22));
+        expect(br.b - br.r, greaterThan(22));
+      },
+    );
+
+    test(
+      'Magic Color tone curve is C1-continuous across paper transition with zero step banding',
+      () async {
+        const w = 320;
+        const h = 120;
+        final ramp = img.Image(width: w, height: h);
+        for (int y = 0; y < h; y++) {
+          for (int x = 0; x < w; x++) {
+            // Top & bottom borders at 250 white anchor uniform bg=250 across the sheet;
+            // center band sweeps smoothly from 165 to 250 across 320 columns.
+            final v = (y < 24 || y >= h - 24)
+                ? 250
+                : (165.0 + 85.0 * (x / (w - 1))).round();
+            ramp.setPixelRgb(x, y, v, v, v);
+          }
+        }
+        final inPath = p.join(tempDir.path, 'smooth_ramp_in.png');
+        final outPath = p.join(tempDir.path, 'smooth_ramp_magic.png');
+        File(inPath).writeAsBytesSync(img.encodePng(ramp));
+
+        final res = await DocumentScannerService.scanAndEnhanceDocument(
+          DocumentScannerParams(
+            inputPath: inPath,
+            outputPath: outPath,
+            topLeft: Offset.zero,
+            topRight: const Offset(1, 0),
+            bottomRight: const Offset(1, 1),
+            bottomLeft: const Offset(0, 1),
+            filter: DocumentScanFilter.magicColor,
+            exportAsPdf: false,
+          ),
+        );
+        expect(res.isSuccess, isTrue);
+        final out = img.decodeImage(File(outPath).readAsBytesSync())!;
+
+        double maxStep = 0.0;
+        const midY = h ~/ 2;
+        for (int x = 1; x < out.width; x++) {
+          final prev = out.getPixel(x - 1, midY).r.toDouble();
+          final curr = out.getPixel(x, midY).r.toDouble();
+          final step = (curr - prev).abs();
+          if (step > maxStep) {
+            maxStep = step;
+          }
+        }
+        expect(maxStep, lessThanOrEqualTo(3.5));
+      },
+    );
   });
 
   group('Commercial UI Alignment & Scanner Studio Widgets', () {
@@ -322,7 +489,16 @@ void main() {
         );
         await tester.pump();
 
-        expect(tester.takeException(), isNull);
+        final exc = tester.takeException();
+        if (exc != null) {
+          // ignore: avoid_print
+          print('TAKEN EXCEPTION: $exc');
+          if (exc is FlutterError) {
+            // ignore: avoid_print
+            print(exc.toStringDeep());
+          }
+        }
+        expect(exc, isNull);
       },
     );
 
@@ -351,7 +527,55 @@ void main() {
         expect(find.text('Receipt / Invoice'), findsOneWidget);
         expect(find.text('ID / Passport'), findsOneWidget);
         expect(find.text('Book / Notes'), findsOneWidget);
+        final exc = tester.takeException();
+        if (exc != null) {
+          // ignore: avoid_print
+          print('TAKEN EXCEPTION: $exc');
+          if (exc is FlutterError) {
+            // ignore: avoid_print
+            print(exc.toStringDeep());
+          }
+        }
+        expect(exc, isNull);
+      },
+    );
+
+    testWidgets(
+      'SmartCameraScannerScreen renders dedicated 3-zone uncropped HUD & dock without overflow on 340px width',
+      (tester) async {
+        expect(
+          ScannerCapturePreset.idCard.defaultFilter,
+          equals(DocumentScanFilter.colorPro),
+        );
+
+        tester.view.physicalSize = const Size(340, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: SmartCameraScannerScreen(
+              initialPreset: ScannerCapturePreset.idCard,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 80));
+
+        expect(find.text('AUTO-CAPTURE'), findsOneWidget);
+        expect(find.text('1-PAGE'), findsOneWidget);
+        expect(find.text('Document'), findsOneWidget);
+        expect(find.text('Receipt'), findsOneWidget);
+        expect(find.text('ID / Card'), findsOneWidget);
+        expect(find.text('Book / Notes'), findsOneWidget);
+        expect(find.text('Gallery'), findsOneWidget);
         expect(tester.takeException(), isNull);
+
+        // Unmount cleanly so repeating smoothTicker & worker isolate dispose deterministically
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
       },
     );
   });
