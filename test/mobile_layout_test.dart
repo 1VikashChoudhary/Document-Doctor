@@ -368,24 +368,25 @@ void main() {
   );
 
   testWidgets(
-    'DocumentScannerScreen renders cleanly on mobile screen dimensions (360x800) without overflow',
+    'DocumentScannerScreen renders cleanly on mobile screen dimensions (360x800 & 340x760) without overflow',
     (tester) async {
-      tester.view.physicalSize = const Size(360, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+      for (final size in [const Size(360, 800), const Size(340, 760)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
 
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: DocumentScannerScreen())),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          const ProviderScope(child: MaterialApp(home: DocumentScannerScreen())),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Smart Document Scanner'), findsOneWidget);
-      expect(find.text('Smart Camera Scan (Auto-Capture)'), findsOneWidget);
-      expect(find.text('Browse Images / Pages'), findsOneWidget);
-      expect(find.text('Smart Edge Detection'), findsOneWidget);
+        expect(find.text('Smart Document Scanner'), findsOneWidget);
+        expect(find.text('Smart Camera Scan (Auto-Capture)'), findsOneWidget);
+        expect(find.text('Browse Images / Pages'), findsOneWidget);
+        expect(find.text('Smart Edge Detection'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
     },
   );
 }

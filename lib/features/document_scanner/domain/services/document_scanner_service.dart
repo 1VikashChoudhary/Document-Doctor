@@ -241,6 +241,25 @@ class DocumentScannerService {
   ) async {
     return await compute(_runBatchScannerIsolate, params);
   }
+
+  /// Public perspective warping helper using Catmull-Rom bicubic interpolation.
+  static img.Image warpQuadPerspective(
+    img.Image srcImg,
+    Offset topLeft,
+    Offset topRight,
+    Offset bottomRight,
+    Offset bottomLeft,
+  ) {
+    return _warpQuadPerspective(srcImg, topLeft, topRight, bottomRight, bottomLeft);
+  }
+
+  /// Public document filter application (Magic Color, Color Pro, B&W Clean, Grayscale).
+  static img.Image applyDocumentFilter(
+    img.Image image,
+    DocumentScanFilter filter,
+  ) {
+    return _applyDocumentFilter(image, filter);
+  }
 }
 
 // ============================================================================

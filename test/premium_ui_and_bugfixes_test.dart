@@ -14,6 +14,7 @@ import 'package:image_to_pdf/features/common/widgets/digital_signature_dialog.da
 import 'package:image_to_pdf/features/common/widgets/image_preview_dialog.dart';
 import 'package:image_to_pdf/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:image_to_pdf/features/document_scanner/presentation/document_scanner_dialog.dart';
+import 'package:image_to_pdf/features/document_scanner/presentation/document_scanner_screen.dart';
 import 'package:image_to_pdf/features/history/data/history_repository.dart';
 import 'package:image_to_pdf/features/history/domain/models/history_entry.dart';
 import 'package:image_to_pdf/features/history/presentation/history_screen.dart';
@@ -325,6 +326,7 @@ void main() {
             onNavigate: (tabIndex, {int subTab = 0}) {},
             onQuickImport: (_) {},
           ),
+          const DocumentScannerScreen(),
           const ImageToPdfScreen(),
           const ImageToolsScreen(),
           const PdfToolsScreen(),

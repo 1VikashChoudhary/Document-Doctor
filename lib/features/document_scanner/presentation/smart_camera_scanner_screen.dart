@@ -138,12 +138,19 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
   final List<SmartCameraCapturedPage> _capturedPages = [];
   String _statusMessage = 'Position document inside frame';
 
+  // 2-Sided ID Card Workflow state
+  SmartCameraCapturedPage? _idCardFrontPage;
+  bool _awaitingFlipConfirmation = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _preset = widget.initialPreset;
     _singlePageMode = widget.initialPreset.defaultSinglePage;
+    if (widget.initialPreset == ScannerCapturePreset.idCard) {
+      _statusMessage = 'Align FRONT of ID Card within frame';
+    }
 
     _shutterFlashController = AnimationController(
       vsync: this,
@@ -530,6 +537,7 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
   }
 
   void _onDetectionResult(DetectedQuad? quad, double meanLuma) {
+    if (_awaitingFlipConfirmation) return;
     _lastMeanLuma = meanLuma;
     final now = DateTime.now();
 
@@ -754,6 +762,27 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
       );
 
       if (!mounted) return;
+
+      if (_preset == ScannerCapturePreset.idCard) {
+        if (_idCardFrontPage == null) {
+          _idCardFrontPage = capturedPage;
+          _resetSteadyLock();
+
+          setState(() {
+            _isCapturing = false;
+            _awaitingFlipConfirmation = true;
+            _statusMessage = 'Front captured! Turn card over to scan Back';
+          });
+          return;
+        } else {
+          final backPage = capturedPage;
+          if (!mounted) return;
+          HapticService.success();
+          // Return both front and back pages to studio for edge inspection/fine-tuning
+          Navigator.of(context).pop([_idCardFrontPage!, backPage]);
+          return;
+        }
+      }
 
       _capturedPages.add(capturedPage);
       _lastCapturedQuad = liveSnapshot;
@@ -1038,9 +1067,242 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
                 ],
               ),
             ),
+
+            // 2-Sided ID Card Flip Confirmation Overlay
+            if (_awaitingFlipConfirmation) _buildFlipCardConfirmationModal(),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildFlipCardConfirmationModal() {
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black.withValues(alpha: 0.85),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.45),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.70),
+                    blurRadius: 32,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Front Card Thumbnail with Verified Badge
+                  if (_idCardFrontPage != null) ...[
+                    Stack(
+                      alignment: Alignment.bottomCenter,
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 150,
+                          height: 94,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0xFF10B981),
+                              width: 2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF10B981).withValues(alpha: 0.30),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.file(
+                              File(_idCardFrontPage!.imagePath),
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: -11,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Front Captured',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                  ],
+
+                  // Headline & Instructions
+                  const Text(
+                    'Flip Card to Back Side',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Turn your physical card over so the BACK side faces the camera. When ready, tap below to scan.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.78),
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+
+                  // Primary Action: [ 🔄 Flip Card & Scan Back ]
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        HapticService.selection();
+                        setState(() {
+                          _awaitingFlipConfirmation = false;
+                          _waitingForSceneChange = true;
+                          _lastCaptureTime = DateTime.now();
+                          _noDocFramesSinceCapture = 0;
+                          _resetSteadyLock();
+                          _statusMessage = 'Align BACK of ID Card within frame';
+                        });
+                      },
+                      icon: const Icon(
+                        Icons.flip_camera_android_rounded,
+                        size: 19,
+                      ),
+                      label: const Text(
+                        'Flip Card & Scan Back',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF10B981),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        elevation: 0,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // Secondary Actions: [ ↺ Retake Front ] & [ Done (Front Only) ]
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            HapticService.selection();
+                            setState(() {
+                              _idCardFrontPage = null;
+                              _awaitingFlipConfirmation = false;
+                              _resetSteadyLock();
+                              _statusMessage =
+                                  'Align FRONT of ID Card within frame';
+                            });
+                          },
+                          icon: const Icon(Icons.refresh_rounded, size: 15),
+                          label: const Text(
+                            'Retake Front',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white70,
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.20),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () {
+                            if (_idCardFrontPage != null) {
+                              HapticService.selection();
+                              Navigator.of(context).pop([_idCardFrontPage!]);
+                            }
+                          },
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF34D399),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text(
+                            'Done (Front Only)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1171,7 +1433,9 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
             icon: Icons.close_rounded,
             tooltip: 'Close Scanner',
             onTap: () {
-              if (_capturedPages.isNotEmpty) {
+              if (_idCardFrontPage != null) {
+                Navigator.of(context).pop([_idCardFrontPage!]);
+              } else if (_capturedPages.isNotEmpty) {
                 _finishSession();
               } else {
                 Navigator.of(context).pop(<SmartCameraCapturedPage>[]);
@@ -1403,6 +1667,88 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // 2-Sided ID Card Step 2 Guidance Banner
+          if (_preset == ScannerCapturePreset.idCard && _idCardFrontPage != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFF38BDF8).withValues(alpha: 0.40),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.20),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 14,
+                            color: Color(0xFF34D399),
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'Front Saved',
+                            style: TextStyle(
+                              color: Color(0xFF6EE7B7),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Flip card to scan Back',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: const Color(0xFF38BDF8),
+                      ),
+                      onPressed: () {
+                        HapticService.selection();
+                        Navigator.of(context).pop([_idCardFrontPage!]);
+                      },
+                      child: const Text(
+                        'Done (1-Sided)',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
           // Workflow Preset Mode Selector Strip
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -1417,9 +1763,13 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
                       HapticService.selection();
                       setState(() {
                         _preset = p;
+                        _idCardFrontPage = null;
                         if (_capturedPages.isEmpty) {
                           _singlePageMode = p.defaultSinglePage;
                         }
+                        _statusMessage = _preset == ScannerCapturePreset.idCard
+                            ? 'Align FRONT of ID Card within frame'
+                            : 'Position document inside frame';
                       });
                     },
                     child: AnimatedContainer(
@@ -1484,7 +1834,9 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: InkWell(
-                      onTap: _isCapturing ? null : _importFromGallery,
+                      onTap: (_isCapturing || _awaitingFlipConfirmation)
+                          ? null
+                          : _importFromGallery,
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -1525,7 +1877,7 @@ class _SmartCameraScannerScreenState extends State<SmartCameraScannerScreen>
 
               // Center: Pro Dual-Ring Shutter with Live Auto-Capture Progress Arc
               GestureDetector(
-                onTap: _isCapturing
+                onTap: (_isCapturing || _awaitingFlipConfirmation)
                     ? null
                     : () => _capturePhoto(isAutoTriggered: false),
                 child: SizedBox(

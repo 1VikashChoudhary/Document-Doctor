@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_to_pdf/features/document_scanner/domain/models/document_quad_corners.dart';
 import 'package:image_to_pdf/features/document_scanner/domain/services/document_scanner_service.dart';
+import 'package:image_to_pdf/features/document_scanner/domain/services/id_card_stitcher_service.dart';
 import 'package:image_to_pdf/features/document_scanner/presentation/document_scanner_dialog.dart';
 import 'package:image_to_pdf/features/document_scanner/presentation/document_scanner_screen.dart';
 import 'package:image_to_pdf/features/document_scanner/presentation/smart_camera_scanner_screen.dart';
@@ -503,6 +505,35 @@ void main() {
     );
 
     testWidgets(
+      'DocumentScannerScreen studio provides prominent New Scan button and action modal',
+      (tester) async {
+        bool didTap = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NewScanOptionTile(
+                icon: Icons.camera_enhance_rounded,
+                iconColor: const Color(0xFF10B981),
+                title: 'Smart Camera Scan',
+                subtitle: 'Live edge boundary lock',
+                badge: 'AUTO',
+                badgeColor: const Color(0xFF10B981),
+                onTap: () => didTap = true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Smart Camera Scan'), findsOneWidget);
+        expect(find.text('AUTO'), findsOneWidget);
+        await tester.tap(find.text('Smart Camera Scan'));
+        await tester.pump();
+        expect(didTap, isTrue);
+      },
+    );
+
+    testWidgets(
       'DocumentScannerScreen renders commercial hero card, quick presets, and studio cards cleanly',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
@@ -576,6 +607,105 @@ void main() {
         // Unmount cleanly so repeating smoothTicker & worker isolate dispose deterministically
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
+      },
+    );
+
+    test(
+      'IdCardStitcherService stitches Front and Back ID cards onto 300-DPI A4 sheet with correct centering',
+      () async {
+        final frontImg = img.Image(width: 600, height: 378);
+        img.fill(frontImg, color: img.ColorRgb8(220, 240, 255));
+        img.fillRect(
+          frontImg,
+          x1: 30,
+          y1: 40,
+          x2: 150,
+          y2: 200,
+          color: img.ColorRgb8(100, 150, 200),
+        );
+        final frontPath = p.join(tempDir.path, 'test_id_front.jpg');
+        await File(frontPath).writeAsBytes(img.encodeJpg(frontImg, quality: 90));
+
+        final backImg = img.Image(width: 600, height: 378);
+        img.fill(backImg, color: img.ColorRgb8(250, 245, 235));
+        img.fillRect(
+          backImg,
+          x1: 50,
+          y1: 220,
+          x2: 550,
+          y2: 320,
+          color: img.ColorRgb8(40, 40, 40),
+        );
+        final backPath = p.join(tempDir.path, 'test_id_back.jpg');
+        await File(backPath).writeAsBytes(img.encodeJpg(backImg, quality: 90));
+
+        final outPath = p.join(tempDir.path, 'test_id_stitched_a4.jpg');
+        final resultPath = await IdCardStitcherService.stitchIdCardsToA4(
+          IdCardStitchParams(
+            frontImagePath: frontPath,
+            backImagePath: backPath,
+            filter: DocumentScanFilter.colorPro,
+            outputPath: outPath,
+            addFoldGuide: true,
+          ),
+        );
+
+        expect(File(resultPath).existsSync(), isTrue);
+        final resultBytes = await File(resultPath).readAsBytes();
+        final stitched = img.decodeJpg(resultBytes);
+        expect(stitched, isNotNull);
+        expect(stitched!.width, equals(IdCardStitcherService.a4Width));
+        expect(stitched.height, equals(IdCardStitcherService.a4Height));
+
+        // Top margin should be pure white A4 background
+        final topPixel = stitched.getPixel(1240, 100);
+        expect(topPixel.r, equals(255));
+        expect(topPixel.g, equals(255));
+        expect(topPixel.b, equals(255));
+
+        // Front card area should have colored pixels
+        final frontPixel = stitched.getPixel(1240, 1000);
+        expect(frontPixel.r, isNot(equals(255)));
+      },
+    );
+
+    test(
+      'IdCardStitcherService generates fast in-memory preview with custom rotation and quad corners',
+      () async {
+        final frontPath = p.join(tempDir.path, 'test_id_front.jpg');
+        final backPath = p.join(tempDir.path, 'test_id_back.jpg');
+
+        final previewBytes = await IdCardStitcherService.generateA4PreviewBytes(
+          IdCardStitchParams(
+            frontImagePath: frontPath,
+            backImagePath: backPath,
+            frontCorners: const DocumentQuadCorners(
+              topLeft: Offset(0.05, 0.05),
+              topRight: Offset(0.95, 0.05),
+              bottomRight: Offset(0.95, 0.95),
+              bottomLeft: Offset(0.05, 0.95),
+            ),
+            backCorners: const DocumentQuadCorners(
+              topLeft: Offset(0.1, 0.1),
+              topRight: Offset(0.9, 0.1),
+              bottomRight: Offset(0.9, 0.9),
+              bottomLeft: Offset(0.1, 0.9),
+            ),
+            frontRotationDegrees: 0,
+            backRotationDegrees: 0,
+            frontFilter: DocumentScanFilter.colorPro,
+            backFilter: DocumentScanFilter.magicColor,
+            outputPath: '',
+            addFoldGuide: true,
+          ),
+          maxDimension: 800,
+        );
+
+        expect(previewBytes, isNotEmpty);
+        final previewImg = img.decodeJpg(previewBytes);
+        expect(previewImg, isNotNull);
+        expect(previewImg!.height, equals(800));
+        expect(previewImg.width, lessThan(800)); // portrait A4 aspect ratio
       },
     );
   });
