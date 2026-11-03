@@ -582,7 +582,7 @@ class DashboardScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Commercial-grade smart document scanning, target-size PDF engineering, biometric ID studio & batch imaging.',
+                            'Smart document scanning, target-size PDF engineering, biometric ID studio & batch imaging.',
                             style: TextStyle(
                               fontSize: isCompact ? 12.5 : 13.8,
                               height: 1.38,

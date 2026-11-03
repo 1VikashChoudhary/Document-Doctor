@@ -15,6 +15,7 @@ import '../domain/models/pdf_tool_item.dart';
 import '../domain/services/pdf_tools_service.dart';
 import '../../common/widgets/digital_signature_dialog.dart';
 import 'widgets/pdf_visual_organizer_dialog.dart';
+import 'widgets/pdf_target_compress_dialog.dart';
 import '../../document_scanner/domain/services/document_scanner_service.dart';
 import '../../document_scanner/presentation/document_scanner_dialog.dart';
 
@@ -545,35 +546,36 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     final files = await FileService.pickPdfFiles(allowMultiple: false);
     if (!mounted || files.isEmpty) return;
 
-    final outDir = await FileService.getEffectiveOutputDirectory(ref.read(settingsProvider).defaultOutputDirectory);
+    final outDir = await FileService.getEffectiveOutputDirectory(
+      ref.read(settingsProvider).defaultOutputDirectory,
+    );
     final base = FileUtils.getFileNameWithoutExtension(files.first);
     final outPath = FileUtils.getSafeUniquePath(
       outDir,
-      '${base}_compressed',
+      '${base}_optimized',
       'pdf',
     );
 
-    setState(() => _isProcessing = true);
-    try {
-      final startTime = DateTime.now();
-      await PdfToolsService.compressPdf(
-        inputPath: files.first,
-        outputPath: outPath,
-      );
-      final duration = DateTime.now().difference(startTime);
+    if (!mounted) return;
 
-      await _recordHistory('Compress PDF', files, outPath, duration);
-      if (mounted) {
-        _showSuccessDialog('PDF Compressed Successfully', outPath);
-      }
-    } catch (e) {
-      _showError('Compression failed: $e');
-    } finally {
-      if (mounted) setState(() => _isProcessing = false);
-      for (final f in files) {
-        FileService.deleteFileIfCached(f).ignore();
-      }
-      FileService.cleanTempProcessingDirectory().ignore();
+    final res = await PdfTargetCompressDialog.show(
+      context: context,
+      inputPath: files.first,
+      outputPath: outPath,
+    );
+
+    if (res != null && res.isSuccess) {
+      await _recordHistory(
+        'Target-Size PDF Compress',
+        files,
+        res.outputPath,
+        res.duration,
+      );
+    }
+
+    // Cleanup cached file picker buffers
+    for (final f in files) {
+      FileService.deleteFileIfCached(f).ignore();
     }
   }
 
