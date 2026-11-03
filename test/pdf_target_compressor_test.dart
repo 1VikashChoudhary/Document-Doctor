@@ -57,23 +57,22 @@ void main() {
     } catch (_) {}
   });
 
-  group('Indian Government Portal Presets & Models', () {
-    test('Official Indian Gov Portal presets include all major ceilings', () {
-      final presets = GovPortalPreset.officialPresets;
+  group('Target Size Presets & Models', () {
+    test('Standard presets include all major size targets', () {
+      final presets = PdfTargetPreset.standardPresets;
       expect(presets.length, greaterThanOrEqualTo(7));
 
       final sizes = presets.map((p) => p.targetSizeKb).toList();
-      expect(sizes.contains(100), isTrue); // UPSC/SSC ID
-      expect(sizes.contains(200), isTrue); // UPSC/SSC Cert
-      expect(sizes.contains(300), isTrue); // Passport Seva
-      expect(sizes.contains(500), isTrue); // EPFO UAN
-      expect(sizes.contains(1024), isTrue); // ITR / GST
-      expect(sizes.contains(2048), isTrue); // Courts
-      expect(sizes.contains(5120), isTrue); // GeM Tenders
+      expect(sizes.contains(100), isTrue);
+      expect(sizes.contains(200), isTrue);
+      expect(sizes.contains(300), isTrue);
+      expect(sizes.contains(500), isTrue);
+      expect(sizes.contains(1024), isTrue);
+      expect(sizes.contains(2048), isTrue);
+      expect(sizes.contains(5120), isTrue);
 
       for (final p in presets) {
-        expect(p.tag.isNotEmpty, isTrue);
-        expect(p.description.isNotEmpty, isTrue);
+        expect(p.label.isNotEmpty, isTrue);
       }
     });
 

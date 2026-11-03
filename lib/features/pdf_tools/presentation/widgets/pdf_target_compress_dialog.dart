@@ -255,7 +255,7 @@ class _PdfTargetCompressDialogState extends State<PdfTargetCompressDialog> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Indian Gov & Institutional Portal Limit Optimizer',
+                  'Compress to Exact File Size Ceiling',
                   style: TextStyle(
                     fontSize: 12,
                     color: Colors.white.withValues(alpha: 0.70),
@@ -520,13 +520,13 @@ class _PdfTargetCompressDialogState extends State<PdfTargetCompressDialog> {
     );
   }
 
-  Widget _buildPresetChip(GovPortalPreset p, bool isSelected, bool isDark) {
+  Widget _buildPresetChip(PdfTargetPreset p, bool isSelected, bool isDark) {
     return InkWell(
       onTap: () => _onSelectPreset(p),
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.primaryBlue
@@ -547,36 +547,20 @@ class _PdfTargetCompressDialogState extends State<PdfTargetCompressDialog> {
                 ]
               : null,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  p.label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: isSelected ? Colors.white : null,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                if (isSelected)
-                  const Icon(Icons.check_circle_rounded,
-                      size: 14, color: Colors.white),
-              ],
-            ),
-            const SizedBox(height: 2),
+            if (isSelected) ...[
+              const Icon(Icons.check_circle_rounded,
+                  size: 15, color: Colors.white),
+              const SizedBox(width: 6),
+            ],
             Text(
-              p.tag,
+              p.label,
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: isSelected
-                    ? Colors.white.withValues(alpha: 0.85)
-                    : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: isSelected ? Colors.white : null,
               ),
             ),
           ],
@@ -591,7 +575,7 @@ class _PdfTargetCompressDialogState extends State<PdfTargetCompressDialog> {
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: _isCustom
               ? AppColors.primaryBlue
@@ -612,34 +596,21 @@ class _PdfTargetCompressDialogState extends State<PdfTargetCompressDialog> {
                 ]
               : null,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.tune_rounded, size: 14),
-                const SizedBox(width: 4),
-                Text(
-                  'Custom',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: _isCustom ? Colors.white : null,
-                  ),
-                ),
-              ],
+            Icon(
+              Icons.tune_rounded,
+              size: 15,
+              color: _isCustom ? Colors.white : null,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(width: 6),
             Text(
-              'Any KB / MB',
+              'Custom',
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: _isCustom
-                    ? Colors.white.withValues(alpha: 0.85)
-                    : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: _isCustom ? Colors.white : null,
               ),
             ),
           ],
@@ -756,7 +727,7 @@ class _PdfTargetCompressDialogState extends State<PdfTargetCompressDialog> {
                   children: [
                     Text(
                       isTargetAchieved
-                          ? 'Eligible for Government Portal Upload'
+                          ? 'Optimized Within Target Limit'
                           : 'Target Size Optimization Complete',
                       style: TextStyle(
                         fontSize: 13.5,
@@ -768,7 +739,7 @@ class _PdfTargetCompressDialogState extends State<PdfTargetCompressDialog> {
                     ),
                     Text(
                       isTargetAchieved
-                          ? 'Guaranteed <= $_effectiveTargetKb KB official ceiling'
+                          ? 'Guaranteed <= $_effectiveTargetKb KB ceiling'
                           : 'Achieved smallest legible text size for ${res.totalPages} pages',
                       style: TextStyle(
                         fontSize: 11,

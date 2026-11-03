@@ -13,7 +13,7 @@ enum PdfColorStrategy {
     Icons.palette_outlined,
   ),
   forceGrayscale(
-    'Crisp Grayscale (Gov Recommended)',
+    'Crisp Grayscale (Recommended)',
     'Converts to 8-bit grayscale for maximum ink sharpness and 60% smaller size',
     Icons.filter_b_and_w_rounded,
   ),
@@ -30,74 +30,32 @@ enum PdfColorStrategy {
   const PdfColorStrategy(this.label, this.description, this.icon);
 }
 
-/// Official Indian Government & Institutional Portal Ceiling Presets
-class GovPortalPreset {
+/// Standard Target Size Ceilings (100 KB, 200 KB, 300 KB, 500 KB, 1 MB, 2 MB, 5 MB)
+class PdfTargetPreset {
   final String label;
   final int targetSizeKb;
-  final String tag;
-  final String description;
-  final IconData icon;
 
-  const GovPortalPreset({
+  const PdfTargetPreset({
     required this.label,
     required this.targetSizeKb,
-    required this.tag,
-    required this.description,
-    required this.icon,
   });
 
-  static const List<GovPortalPreset> officialPresets = [
-    GovPortalPreset(
-      label: '100 KB',
-      targetSizeKb: 100,
-      tag: 'UPSC / SSC ID',
-      description: 'Photos, signatures, identity cards, caste certificates',
-      icon: Icons.badge_outlined,
-    ),
-    GovPortalPreset(
-      label: '200 KB',
-      targetSizeKb: 200,
-      tag: 'UPSC / SSC Cert',
-      description: '10th/12th marksheets, graduation degrees, affidavits',
-      icon: Icons.school_outlined,
-    ),
-    GovPortalPreset(
-      label: '300 KB',
-      targetSizeKb: 300,
-      tag: 'Passport / Visa',
-      description: 'Passport Seva uploads, Visa support documentation',
-      icon: Icons.flight_takeoff_outlined,
-    ),
-    GovPortalPreset(
-      label: '500 KB',
-      targetSizeKb: 500,
-      tag: 'EPFO / Welfare',
-      description: 'EPFO UAN portal, Jeevan Pramaan, state scholarships',
-      icon: Icons.account_balance_outlined,
-    ),
-    GovPortalPreset(
-      label: '1 MB',
-      targetSizeKb: 1024,
-      tag: 'Income Tax / GST',
-      description: 'ITR attachments, GST registration, MCA corporate e-filing',
-      icon: Icons.receipt_long_outlined,
-    ),
-    GovPortalPreset(
-      label: '2 MB',
-      targetSizeKb: 2048,
-      tag: 'Courts / Banking',
-      description: 'High Court e-filings, bank loan KYC, legal petitions',
-      icon: Icons.gavel_outlined,
-    ),
-    GovPortalPreset(
-      label: '5 MB',
-      targetSizeKb: 5120,
-      tag: 'GeM / Tenders',
-      description: 'GeM portal tender submissions, government procurement',
-      icon: Icons.business_outlined,
-    ),
+  static const List<PdfTargetPreset> standardPresets = [
+    PdfTargetPreset(label: '100 KB', targetSizeKb: 100),
+    PdfTargetPreset(label: '200 KB', targetSizeKb: 200),
+    PdfTargetPreset(label: '300 KB', targetSizeKb: 300),
+    PdfTargetPreset(label: '500 KB', targetSizeKb: 500),
+    PdfTargetPreset(label: '1 MB', targetSizeKb: 1024),
+    PdfTargetPreset(label: '2 MB', targetSizeKb: 2048),
+    PdfTargetPreset(label: '5 MB', targetSizeKb: 5120),
   ];
+
+  // Backward compatibility alias
+  static List<PdfTargetPreset> get officialPresets => standardPresets;
 }
+
+// Backward compatibility alias
+typedef GovPortalPreset = PdfTargetPreset;
 
 /// Input parameters for PDF Target-Size Compression
 class PdfTargetCompressParams {

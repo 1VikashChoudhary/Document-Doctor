@@ -8,7 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import '../models/pdf_target_compression_config.dart';
 
-/// Commercial-grade Indian Government Portal & Institutional PDF Target-Size Optimizer
+/// Professional Target-Size PDF Optimizer & Quality Preserver
 class PdfTargetCompressorService {
   /// Compresses a PDF to strictly achieve [params.targetSizeBytes] while preserving
   /// the highest possible legibility, text sharpness, and visual fidelity.
