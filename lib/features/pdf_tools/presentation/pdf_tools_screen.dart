@@ -2506,6 +2506,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _buildFeaturedCompressorCard(theme, isMobile),
         for (final cat in [
           PdfToolCategory.organize,
           PdfToolCategory.edit,
@@ -2513,11 +2514,15 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
         ]) ...[
           _buildSectionHeader(
             cat,
-            PdfToolType.values.where((t) => t.category == cat).length,
+            cat == PdfToolCategory.security
+                ? PdfToolType.values.where((t) => t.category == cat && t != PdfToolType.compress).length
+                : PdfToolType.values.where((t) => t.category == cat).length,
             theme,
           ),
           _buildGrid(
-            PdfToolType.values.where((t) => t.category == cat).toList(),
+            cat == PdfToolCategory.security
+                ? PdfToolType.values.where((t) => t.category == cat && t != PdfToolType.compress).toList()
+                : PdfToolType.values.where((t) => t.category == cat).toList(),
             theme,
             isMobile,
             cols,
@@ -2526,6 +2531,195 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
           SizedBox(height: isMobile ? 18 : 26),
         ],
       ],
+    );
+  }
+
+  Widget _buildFeaturedCompressorCard(ThemeData theme, bool isMobile) {
+    final isDark = theme.brightness == Brightness.dark;
+    const accentColor = Color(0xFF10B981); // Emerald Green
+    const gradientColors = [Color(0xFF059669), Color(0xFF10B981)];
+
+    return Container(
+      margin: EdgeInsets.only(bottom: isMobile ? 18 : 24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isDark
+              ? [
+                  const Color(0xFF064E3B).withValues(alpha: 0.35),
+                  const Color(0xFF0B1924),
+                ]
+              : [
+                  const Color(0xFFF0FDF4),
+                  Colors.white,
+                ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(isMobile ? 16 : 20),
+        border: Border.all(
+          color: accentColor.withValues(alpha: isDark ? 0.35 : 0.45),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accentColor.withValues(alpha: isDark ? 0.12 : 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _isProcessing ? null : () => _handleToolSelected(PdfToolType.compress),
+          borderRadius: BorderRadius.circular(isMobile ? 16 : 20),
+          child: Padding(
+            padding: EdgeInsets.all(isMobile ? 14 : 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: isMobile ? 38 : 46,
+                      height: isMobile ? 38 : 46,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: gradientColors,
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(isMobile ? 11 : 13),
+                        boxShadow: [
+                          BoxShadow(
+                            color: accentColor.withValues(alpha: 0.36),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.tune_rounded,
+                        color: Colors.white,
+                        size: isMobile ? 20 : 24,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                'Compress PDF',
+                                style: TextStyle(
+                                  fontSize: isMobile ? 16 : 18,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: accentColor.withValues(alpha: isDark ? 0.22 : 0.15),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: accentColor.withValues(alpha: 0.4),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Target Size',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: accentColor,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Strict Target Limit Optimizer',
+                            style: TextStyle(
+                              fontSize: isMobile ? 11 : 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: accentColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: EdgeInsets.all(isMobile ? 7 : 9),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: isDark ? 0.20 : 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.arrow_forward_rounded,
+                        size: isMobile ? 16 : 18,
+                        color: accentColor,
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: isMobile ? 10 : 12),
+                Text(
+                  'Reduce PDF to strict target sizes (100 KB, 500 KB, 1 MB, 2 MB, etc.) with lossless text and smart multi-pass offline optimization.',
+                  style: TextStyle(
+                    fontSize: isMobile ? 11.5 : 12.8,
+                    height: 1.35,
+                    color: isDark ? Colors.white.withValues(alpha: 0.72) : const Color(0xFF475569),
+                  ),
+                ),
+                SizedBox(height: isMobile ? 12 : 14),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final size in ['100 KB', '200 KB', '500 KB', '1 MB', '2 MB', 'Custom'])
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isMobile ? 8 : 10,
+                          vertical: isMobile ? 4 : 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : const Color(0xFFCBD5E1),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          size,
+                          style: TextStyle(
+                            fontSize: isMobile ? 10.5 : 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white70 : const Color(0xFF334155),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

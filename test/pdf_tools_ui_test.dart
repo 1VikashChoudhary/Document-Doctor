@@ -116,5 +116,20 @@ void main() {
       expect(find.text('Merge PDFs'), findsOneWidget);
       expect(find.text('Split PDF'), findsOneWidget);
     });
+
+    testWidgets('Featured Target-Size Compressor Card is prominent at top of PDF Tools', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      await tester.pumpWidget(createTestContainer(const PdfToolsScreen()));
+      await tester.pumpAndSettle();
+
+      // Top featured card exists and shows strict target limits
+      expect(find.text('Compress PDF'), findsOneWidget);
+      expect(find.text('Target Size'), findsOneWidget);
+      expect(find.text('Strict Target Limit Optimizer'), findsOneWidget);
+      expect(find.text('100 KB'), findsOneWidget);
+      expect(find.text('500 KB'), findsOneWidget);
+      expect(find.text('1 MB'), findsOneWidget);
+      expect(find.text('2 MB'), findsOneWidget);
+    });
   });
 }
