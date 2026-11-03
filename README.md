@@ -21,7 +21,7 @@
 
 ---
 
-## 📸 Application Preview
+## 📸 Mobile Application Preview
 <img width="365" height="812" alt="Screenshot_20261103-070704_Document Doctor" src="https://github.com/user-attachments/assets/00da2260-8615-4fa9-98e7-afa487cf1c6d" />
 <img width="365" height="812" alt="Screenshot_20261103-070657_Document Doctor" src="https://github.com/user-attachments/assets/6b9a7a08-9cce-4867-b643-5f17bfffc827" />
 <img width="365" height="812" alt="Screenshot_20261103-070711_Document Doctor" src="https://github.com/user-attachments/assets/9a519ffb-160b-495a-88e3-2e4c5aa8485f" />
@@ -32,7 +32,7 @@
 <img width="365" height="812" alt="Screenshot_20261103-070809_Document Doctor" src="https://github.com/user-attachments/assets/63375652-5ea5-4e29-ba3a-882ad45b52cc" />
 <img width="365" height="812" alt="Screenshot_20261103-070756_Document Doctor" src="https://github.com/user-attachments/assets/5c6163d8-b381-4fea-a62b-6c886a0a08ec" />
 
-
+## 📸 Desktop Application Preview
 <img width="1266" height="793" alt="Document Doctor Studio Overview" src="https://github.com/user-attachments/assets/0dadf2a0-5619-459f-8859-d9fa67ff971f" />
 <img width="1266" height="793" alt="Document Scanner & Deskew" src="https://github.com/user-attachments/assets/12f267aa-0792-414c-8eb1-7a19555fb46c" />
 <img width="1266" height="793" alt="Target File Size PDF Optimizer" src="https://github.com/user-attachments/assets/7772e1b0-46a9-4995-bbfa-e1afbcb1e9e4" />
@@ -41,14 +41,6 @@
 <img width="1266" height="793" alt="Screenshot 2026-11-03 071316" src="https://github.com/user-attachments/assets/bc1228c9-1289-4244-b16a-525a129a8e28" />
 
 <img width="1266" height="793" alt="Screenshot 2026-11-03 071308" src="https://github.com/user-attachments/assets/35569c04-d1e6-410a-b56a-f0e5f7e8d9a3" />
-
-<img width="1266" height="793" alt="Document Doctor Studio Overview" src="https://github.com/user-attachments/assets/6af77a2f-575b-4d2d-8cc2-cc7856e34916" />
-<img width="1266" height="793" alt="Document Scanner & Deskew" src="https://github.com/user-attachments/assets/5ad515f3-6f59-43f2-b309-dea76eb99bf5" />
-<img width="1266" height="793" alt="Target File Size PDF Optimizer" src="https://github.com/user-attachments/assets/32e82b69-be15-4196-b893-6881c703a91c" />
-<img width="1266" height="793" alt="Biometric Passport Photo Studio" src="https://github.com/user-attachments/assets/2e11db77-5851-459e-a82e-7e8963ce4a4f" />
-<img width="1266" height="793" alt="Batch Image Converter" src="https://github.com/user-attachments/assets/67baf350-85d8-42d3-b813-770f22224e43" />
-<img width="1266" height="793" alt="Image Resizer & Compressor" src="https://github.com/user-attachments/assets/5aa429cd-90a6-4f82-b697-99ab4bec8865" />
-<img width="1266" height="793" alt="15+ PDF Tools & History" src="https://github.com/user-attachments/assets/4d3b3241-51c1-4d0b-8b3f-c95d1577b472" />
 
 ---
 
