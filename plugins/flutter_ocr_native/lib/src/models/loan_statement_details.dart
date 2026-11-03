@@ -525,7 +525,7 @@ class LoanTransaction {
         }
       } else if (particularsLower.contains('payment')) {
         // Payment entry: first amount is interest paid, second is principal paid
-        if (amounts.length >= 1) interestPaid = _parseAmt(amounts[0]);
+        if (amounts.isNotEmpty) interestPaid = _parseAmt(amounts[0]);
         if (amounts.length >= 2) principalPaid = _parseAmt(amounts[1]);
         if (amounts.length >= 3) futurePrincipal = _parseAmt(amounts[amounts.length - 2]);
         if (amounts.length >= 2) runningBalance = _parseAmt(amounts.last);
@@ -533,7 +533,7 @@ class LoanTransaction {
                  particularsLower.contains('penal') ||
                  particularsLower.contains('overdue')) {
         // ODC/Penalty entry
-        if (amounts.length >= 1) odcDue = _parseAmt(amounts[0]);
+        if (amounts.isNotEmpty) odcDue = _parseAmt(amounts[0]);
         if (amounts.length >= 3) {
           futurePrincipal = _parseAmt(amounts[amounts.length - 2]);
           runningBalance = _parseAmt(amounts.last);
@@ -541,7 +541,7 @@ class LoanTransaction {
       } else if (particularsLower.contains('bounce') || 
                  particularsLower.contains('dishonour')) {
         // Bounce charge
-        if (amounts.length >= 1) bounceDue = _parseAmt(amounts[0]);
+        if (amounts.isNotEmpty) bounceDue = _parseAmt(amounts[0]);
         if (amounts.length >= 3) {
           futurePrincipal = _parseAmt(amounts[amounts.length - 2]);
           runningBalance = _parseAmt(amounts.last);

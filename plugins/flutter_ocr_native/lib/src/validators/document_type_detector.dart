@@ -190,7 +190,9 @@ class DocumentTypeDetector {
     // Maker/Model keywords
     if (upper.contains('MARUTI') || upper.contains('HYUNDAI') || upper.contains('TATA') ||
         upper.contains('MAHINDRA') || upper.contains('HONDA') || upper.contains('TOYOTA') ||
-        upper.contains('BAJAJ') || upper.contains('HERO') || upper.contains('TVS')) score += 2;
+        upper.contains('BAJAJ') || upper.contains('HERO') || upper.contains('TVS')) {
+      score += 2;
+    }
     return score;
   }
 
@@ -202,7 +204,9 @@ class DocumentTypeDetector {
     if (upper.contains('OPENING BALANCE') || upper.contains('CLOSING BALANCE')) score += 4;
     if ((upper.contains('DEBIT') || upper.contains('WITHDRAWAL')) &&
         (upper.contains('CREDIT') || upper.contains('DEPOSIT')) &&
-        upper.contains('BALANCE')) score += 5;
+        upper.contains('BALANCE')) {
+      score += 5;
+    }
     if (upper.contains('VALUE DATE') || upper.contains('NARRATION')) score += 3;
     if (upper.contains('IFSC') && upper.contains('ACCOUNT')) score += 2;
     return score;
@@ -232,7 +236,9 @@ class DocumentTypeDetector {
     // Company names
     if (upper.contains('APTUS') || upper.contains('HDFC') || upper.contains('LIC HOUSING') ||
         upper.contains('PNB HOUSING') || upper.contains('BAJAJ FINANCE') ||
-        upper.contains('TATA CAPITAL') || upper.contains('ICICI HOME')) score += 5;
+        upper.contains('TATA CAPITAL') || upper.contains('ICICI HOME')) {
+      score += 5;
+    }
     // Loan account number pattern (alphanumeric with prefix)
     if (RegExp(r'\b[A-Z]{2,6}\d{6,12}\b').hasMatch(text.toUpperCase())) score += 2;
     return score;

@@ -16,5 +16,5 @@ class HandwrittenTextException extends OcrException {
 }
 
 class LowQualityImageException extends OcrException {
-  const LowQualityImageException(String detail) : super(detail);
+  const LowQualityImageException(super.detail);
 }

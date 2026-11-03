@@ -286,12 +286,16 @@ class OcrDocumentSaver {
       // ── Step 3: Otsu binarization ─────────────────────────────────────────
       // Build histogram
       final hist = List<int>.filled(256, 0);
-      for (final v in stretched) hist[v]++;
+      for (final v in stretched) {
+        hist[v]++;
+      }
       // Find optimal threshold that maximises inter-class variance
       double maxVar = 0;
       int threshold = 128;
       double sumAll = 0;
-      for (int i = 0; i < 256; i++) sumAll += i * hist[i];
+      for (int i = 0; i < 256; i++) {
+        sumAll += i * hist[i];
+      }
       double sumB = 0;
       int wB = 0;
       for (int t = 0; t < 256; t++) {
