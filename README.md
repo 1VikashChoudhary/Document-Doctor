@@ -22,6 +22,25 @@
 ---
 
 ## 📸 Application Preview
+<img width="365" height="812" alt="Screenshot_20261103-070704_Document Doctor" src="https://github.com/user-attachments/assets/00da2260-8615-4fa9-98e7-afa487cf1c6d" />
+<img width="365" height="812" alt="Screenshot_20261103-070657_Document Doctor" src="https://github.com/user-attachments/assets/6b9a7a08-9cce-4867-b643-5f17bfffc827" />
+<img width="365" height="812" alt="Screenshot_20261103-070711_Document Doctor" src="https://github.com/user-attachments/assets/9a519ffb-160b-495a-88e3-2e4c5aa8485f" />
+<img width="365" height="812" alt="Screenshot_20261103-070723_Document Doctor" src="https://github.com/user-attachments/assets/a061bd07-9056-432a-abe4-8cfe0f206c42" />
+<img width="365" height="812" alt="Screenshot_20261103-070716_Document Doctor" src="https://github.com/user-attachments/assets/f35d8c55-c42c-4470-ab62-46b33ccdef65" />
+<img width="365" height="812" alt="Screenshot_20261103-070730_Document Doctor" src="https://github.com/user-attachments/assets/7ddbebbc-086c-44a7-9918-c177c103af8b" />
+<img width="365" height="812" alt="Screenshot_20261103-070741_Document Doctor" src="https://github.com/user-attachments/assets/1592e58e-de9b-49be-a67d-9644ad77302f" />
+<img width="365" height="812" alt="Screenshot_20261103-070809_Document Doctor" src="https://github.com/user-attachments/assets/63375652-5ea5-4e29-ba3a-882ad45b52cc" />
+<img width="365" height="812" alt="Screenshot_20261103-070756_Document Doctor" src="https://github.com/user-attachments/assets/5c6163d8-b381-4fea-a62b-6c886a0a08ec" />
+
+
+<img width="1266" height="793" alt="Document Doctor Studio Overview" src="https://github.com/user-attachments/assets/0dadf2a0-5619-459f-8859-d9fa67ff971f" />
+<img width="1266" height="793" alt="Document Scanner & Deskew" src="https://github.com/user-attachments/assets/12f267aa-0792-414c-8eb1-7a19555fb46c" />
+<img width="1266" height="793" alt="Target File Size PDF Optimizer" src="https://github.com/user-attachments/assets/7772e1b0-46a9-4995-bbfa-e1afbcb1e9e4" />
+<img width="1266" height="793" alt="Biometric Passport Photo Studio" src="https://github.com/user-attachments/assets/85e7b701-96af-4fe2-a296-8ea96a4e24ec" />
+<img width="1266" height="793" alt="Screenshot 2026-11-03 071335" src="https://github.com/user-attachments/assets/84844be2-d796-4472-9cf6-91730ab09135" />
+<img width="1266" height="793" alt="Screenshot 2026-11-03 071316" src="https://github.com/user-attachments/assets/bc1228c9-1289-4244-b16a-525a129a8e28" />
+
+<img width="1266" height="793" alt="Screenshot 2026-11-03 071308" src="https://github.com/user-attachments/assets/35569c04-d1e6-410a-b56a-f0e5f7e8d9a3" />
 
 <img width="1266" height="793" alt="Document Doctor Studio Overview" src="https://github.com/user-attachments/assets/6af77a2f-575b-4d2d-8cc2-cc7856e34916" />
 <img width="1266" height="793" alt="Document Scanner & Deskew" src="https://github.com/user-attachments/assets/5ad515f3-6f59-43f2-b309-dea76eb99bf5" />
