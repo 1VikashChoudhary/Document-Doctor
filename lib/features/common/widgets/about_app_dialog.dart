@@ -205,30 +205,67 @@ Repository: ${AppConstants.appGithubUrl}
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Core Feature Badges
-                    const Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    // Core Feature Bento Matrix (2x2)
+                    Column(
                       children: [
-                        _FeaturePill(
-                          icon: Icons.shield_outlined,
-                          label: 'Zero Cloud Uploads',
-                          color: AppColors.primaryBlue,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _FeatureCard(
+                                icon: Icons.shield_outlined,
+                                title: '100% Offline',
+                                subtitle: 'Zero Cloud Uploads',
+                                accentColor: AppColors.primaryBlue,
+                                gradientColors: const [
+                                  Color(0xFF2563EB),
+                                  Color(0xFF3B82F6),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _FeatureCard(
+                                icon: Icons.memory_rounded,
+                                title: 'On-Device AI',
+                                subtitle: 'Hardware Accelerated',
+                                accentColor: AppColors.accentCyan,
+                                gradientColors: const [
+                                  Color(0xFF0891B2),
+                                  Color(0xFF06B6D4),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        _FeaturePill(
-                          icon: Icons.speed_outlined,
-                          label: 'Hardware Accelerated',
-                          color: AppColors.accentCyan,
-                        ),
-                        _FeaturePill(
-                          icon: Icons.compress_outlined,
-                          label: 'Strict Size Optimizer',
-                          color: AppColors.successGreen,
-                        ),
-                        _FeaturePill(
-                          icon: Icons.transform_outlined,
-                          label: 'Batch Image Converter',
-                          color: AppColors.accentPurple,
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _FeatureCard(
+                                icon: Icons.tune_rounded,
+                                title: 'Exact KB / MB',
+                                subtitle: 'Strict Size Optimizer',
+                                accentColor: AppColors.successGreen,
+                                gradientColors: const [
+                                  Color(0xFF059669),
+                                  Color(0xFF10B981),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _FeatureCard(
+                                icon: Icons.auto_awesome_mosaic_rounded,
+                                title: 'Batch Studio',
+                                subtitle: 'Batch Image Converter',
+                                accentColor: AppColors.accentPurple,
+                                gradientColors: const [
+                                  Color(0xFF7C3AED),
+                                  Color(0xFF8B5CF6),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -267,29 +304,33 @@ Repository: ${AppConstants.appGithubUrl}
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Developer & Author',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.grey,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Developer & Author',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.grey,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    AppConstants.appAuthor,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      AppConstants.appAuthor,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
+                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
@@ -314,36 +355,47 @@ Repository: ${AppConstants.appGithubUrl}
                           const SizedBox(height: 12),
                           const Divider(height: 1),
                           const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 10,
+                          Row(
                             children: [
-                              OutlinedButton.icon(
-                                onPressed: () => launchGithubUrl(context),
-                                icon: const Icon(Icons.open_in_new, size: 16),
-                                label: const Text('View GitHub Repository'),
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 10,
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => launchGithubUrl(context),
+                                  icon: const Icon(Icons.code_rounded, size: 15),
+                                  label: const Text(
+                                    'GitHub Repo',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 10,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
                                   ),
                                 ),
                               ),
-                              OutlinedButton.icon(
-                                onPressed: () =>
-                                    copySystemDiagnostics(context),
-                                icon: const Icon(Icons.copy_outlined, size: 16),
-                                label: const Text('Copy Diagnostics'),
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 10,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () =>
+                                      copySystemDiagnostics(context),
+                                  icon: const Icon(Icons.copy_outlined, size: 15),
+                                  label: const Text(
+                                    'Diagnostics',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 10,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -361,7 +413,7 @@ Repository: ${AppConstants.appGithubUrl}
 
             // Dialog Footer
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 14, 24, 18),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: Row(
                 children: [
                   Expanded(
@@ -370,24 +422,31 @@ Repository: ${AppConstants.appGithubUrl}
                         Navigator.of(context).pop();
                         LegalDisclaimerDialog.show(context, isMandatory: false);
                       },
-                      icon: const Icon(Icons.gavel_outlined, size: 16),
-                      label: const Text('Legal Terms & Privacy'),
+                      icon: const Icon(Icons.gavel_outlined, size: 15),
+                      label: const Text(
+                        'Legal & Privacy',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 11,
+                          horizontal: 8,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primaryBlue,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
+                        horizontal: 20,
+                        vertical: 11,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -405,37 +464,113 @@ Repository: ${AppConstants.appGithubUrl}
   }
 }
 
-class _FeaturePill extends StatelessWidget {
+class _FeatureCard extends StatelessWidget {
   final IconData icon;
-  final String label;
-  final Color color;
+  final String title;
+  final String subtitle;
+  final Color accentColor;
+  final List<Color> gradientColors;
 
-  const _FeaturePill({
+  const _FeatureCard({
     required this.icon,
-    required this.label,
-    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.accentColor,
+    required this.gradientColors,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+        color: isDark
+            ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35)
+            : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark
+              ? accentColor.withValues(alpha: 0.22)
+              : accentColor.withValues(alpha: 0.28),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accentColor.withValues(alpha: isDark ? 0.08 : 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: gradientColors,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accentColor.withValues(alpha: 0.32),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Icon(icon, size: 15, color: Colors.white),
+              ),
+              const Spacer(),
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: accentColor,
+                  boxShadow: [
+                    BoxShadow(
+                      color: accentColor.withValues(alpha: 0.6),
+                      blurRadius: 4,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Text(
-            label,
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: color,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.60)
+                  : const Color(0xFF64748B),
             ),
           ),
         ],

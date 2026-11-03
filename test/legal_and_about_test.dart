@@ -107,8 +107,8 @@ void main() {
       expect(find.text('Zero Cloud Uploads'), findsOneWidget);
       expect(find.text('Hardware Accelerated'), findsOneWidget);
       expect(find.text('Vikash Choudhary'), findsOneWidget);
-      expect(find.text('View GitHub Repository'), findsOneWidget);
-      expect(find.text('Legal Terms & Privacy'), findsOneWidget);
+      expect(find.textContaining('GitHub'), findsOneWidget);
+      expect(find.textContaining('Legal'), findsOneWidget);
 
       // Close dialog
       await tester.tap(find.text('Close'));
